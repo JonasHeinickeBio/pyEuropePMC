@@ -632,3 +632,54 @@ class TestEvaluateQueryTool:
             1,
             200,
         )
+
+
+class TestNormaliseSort:
+    """`sort` is normalised before the request (issue #440).
+
+    Europe PMC needs "<FIELD> <asc|desc>". A bare field name is not reported as a syntax
+    error: the API answers HTTP 503, the retry layer spends its budget and the caller
+    finally sees a network failure. So an invalid value has to be refused locally.
+    """
+
+    def test_empty_means_relevance(self):
+        assert srv._normalise_sort("") == ""
+        assert srv._normalise_sort("   ") == ""
+        assert srv._normalise_sort("relevance") == ""
+
+    @pytest.mark.parametrize(
+        ("given", "expected"),
+        [
+            ("cited", "CITED desc"),
+            ("CITED", "CITED desc"),
+            ("citations", "CITED desc"),
+            ("date", "P_PDATE_D desc"),
+            ("newest", "P_PDATE_D desc"),
+            ("oldest", "P_PDATE_D asc"),
+        ],
+    )
+    def test_shorthands_expand_to_field_and_direction(self, given, expected):
+        assert srv._normalise_sort(given) == expected
+
+    @pytest.mark.parametrize(
+        "given", ["CITED desc", "CITED asc", "P_PDATE_D desc", "FIRST_PDATE_D asc"]
+    )
+    def test_explicit_field_and_direction_passes_through(self, given):
+        assert srv._normalise_sort(given) == given
+
+    @pytest.mark.parametrize(
+        "given",
+        [
+            "FIRST_PDATE_D",  # a real field, but no direction: we will not guess one
+            "sideways",
+            "CITED sideways",
+            "cited desc desc",
+        ],
+    )
+    def test_invalid_values_are_refused_locally(self, given):
+        with pytest.raises(ToolError, match="Europe PMC needs a field and a direction"):
+            srv._normalise_sort(given)
+
+    def test_the_rejected_value_is_named_in_the_message(self):
+        with pytest.raises(ToolError, match="sideways"):
+            srv._normalise_sort("sideways")

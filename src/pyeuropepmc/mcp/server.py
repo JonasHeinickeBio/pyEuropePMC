@@ -675,6 +675,42 @@ def _with_filters(
         raise ToolError(str(exc)) from exc
 
 
+# Europe PMC sorts by "<FIELD> <asc|desc>". A bare field name such as "cited" is not a
+# syntax error it can report: the API answers HTTP 503, the retry layer spends its whole
+# budget on it and the caller finally sees a network error. So the value is normalised and
+# validated here, before any request is made.
+_SORT_ALIASES = {
+    "relevance": "",
+    "cited": "CITED desc",
+    "citations": "CITED desc",
+    "date": "P_PDATE_D desc",
+    "newest": "P_PDATE_D desc",
+    "oldest": "P_PDATE_D asc",
+}
+_SORT_RE = re.compile(r"^[A-Z][A-Z0-9_]* (?:asc|desc)$")
+
+
+def _normalise_sort(sort: str) -> str:
+    """Return a sort order Europe PMC accepts, or raise ``ToolError`` naming the valid forms.
+
+    An empty string means relevance, Europe PMC's default, and is passed through so the
+    parameter is simply omitted from the request.
+    """
+    value = sort.strip()
+    if not value:
+        return ""
+    alias = _SORT_ALIASES.get(value.lower())
+    if alias is not None:
+        return alias
+    if _SORT_RE.match(value):
+        return value
+    raise ToolError(
+        f"Invalid sort {sort!r}. Europe PMC needs a field and a direction, for example "
+        f"'CITED desc' or 'P_PDATE_D asc'. Shorthands: "
+        f"{', '.join(sorted(_SORT_ALIASES))}."
+    )
+
+
 def _s2_identifier(identifier: str) -> str:
     """Prefix a bare PMID/PMCID/DOI the way Semantic Scholar expects.
 
@@ -769,7 +805,14 @@ async def unified_search(
 async def search_papers(
     query: Annotated[str, Field(description="Search query")],
     limit: Annotated[int, Field(description="Number of results", ge=1, le=1000)] = 25,
-    sort: Annotated[str, Field(description="Sort order, e.g. 'cited' or 'date'")] = "",
+    sort: Annotated[
+        str,
+        Field(
+            description="Sort order as '<FIELD> asc|desc', e.g. 'CITED desc' or "
+            "'P_PDATE_D desc'; shorthands 'cited', 'date', 'newest', 'oldest' are "
+            "accepted. Default: relevance."
+        ),
+    ] = "",
     result_type: Annotated[str, Field(description="Europe PMC result type")] = "core",
     date_from: Annotated[
         str, Field(description="First publication date, from (YYYY, YYYY-MM or YYYY-MM-DD)")
@@ -796,9 +839,10 @@ async def search_papers(
         has_fulltext=has_fulltext,
         source=source,
     )
+    sort_order = _normalise_sort(sort)
     kwargs: dict[str, Any] = {"page_size": limit, "max_results": limit, "resultType": result_type}
-    if sort:
-        kwargs["sort"] = sort
+    if sort_order:
+        kwargs["sort"] = sort_order
     if synonym:
         kwargs["synonym"] = True
     results = await _run_blocking(client.search_all, full_query, **kwargs)
@@ -3166,7 +3210,11 @@ async def analyze_search(
         int, Field(description="Entries in each ranking (journals, authors, ...)", ge=1, le=100)
     ] = 10,
     sort: Annotated[
-        str, Field(description="Order of the records read, e.g. 'CITED desc' (default: relevance)")
+        str,
+        Field(
+            description="Order of the records read, e.g. 'CITED desc'; shorthands "
+            "'cited', 'date', 'newest', 'oldest' are accepted (default: relevance)"
+        ),
     ] = "",
     date_from: Annotated[
         str, Field(description="First publication date, from (YYYY, YYYY-MM or YYYY-MM-DD)")
@@ -3211,6 +3259,7 @@ async def analyze_search(
         withheld = {m: {"basis": "unavailable", "error": note} for m in from_records}
         from_records = []
     client = _get_client()
+    sort_order = _normalise_sort(sort)
     full_query = _with_filters(
         query,
         date_from=date_from,
@@ -3228,8 +3277,8 @@ async def analyze_search(
                 "max_results": limit,
                 "resultType": "core" if an.NEEDS_CORE & set(chosen) else "lite",
             }
-            if sort:
-                kwargs["sort"] = sort
+            if sort_order:
+                kwargs["sort"] = sort_order
             fetched = await _run_blocking(client.search_all, full_query, **kwargs)
             records = [_as_dict(r) for r in fetched]
         results = await _run_blocking(
@@ -3250,7 +3299,7 @@ async def analyze_search(
         "records_read": len(records),
     }
     if from_records and len(records) < total:
-        response["sample_note"] = an.sample_note(len(records), total, sort)
+        response["sample_note"] = an.sample_note(len(records), total, sort_order)
     results.update(withheld)
     response["metrics"] = {m: results[m] for m in chosen}
     return response
