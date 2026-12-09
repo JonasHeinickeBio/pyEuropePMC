@@ -119,10 +119,30 @@ class TestSearchPapers:
 
         result = _run(srv.search_papers(query="x", limit=10, sort="cited", result_type="lite"))
 
+        # "cited" is a shorthand: Europe PMC itself needs a field and a direction, and
+        # answers HTTP 503 to a bare field name (issue #440).
         client.search_all.assert_called_once_with(
-            "x", page_size=10, max_results=10, resultType="lite", sort="cited"
+            "x", page_size=10, max_results=10, resultType="lite", sort="CITED desc"
         )
         assert result == [{"title": "a"}]
+
+    def test_explicit_sort_is_passed_through(self):
+        client = MagicMock()
+        client.search_all.return_value = []
+        srv._client_cache.set(client)
+
+        _run(srv.search_papers(query="x", sort="P_PDATE_D asc"))
+
+        assert client.search_all.call_args.kwargs["sort"] == "P_PDATE_D asc"
+
+    def test_invalid_sort_is_refused_without_a_request(self):
+        client = MagicMock()
+        srv._client_cache.set(client)
+
+        with pytest.raises(ToolError, match="Europe PMC needs a field and a direction"):
+            _run(srv.search_papers(query="x", sort="sideways"))
+
+        client.search_all.assert_not_called()
 
     def test_no_sort_omits_kwarg(self):
         client = MagicMock()
