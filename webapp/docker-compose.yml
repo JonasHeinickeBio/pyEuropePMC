@@ -1,0 +1,11 @@
+services:
+  webapp:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - UNPAYWALL_EMAIL=${UNPAYWALL_EMAIL:-}
+      - CROSSREF_EMAIL=${CROSSREF_EMAIL:-}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
