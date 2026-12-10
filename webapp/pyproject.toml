@@ -1,0 +1,15 @@
+[tool.poetry]
+name = "pyeuropepmc-webapp"
+version = "0.1.0"
+description = "Local web app for searching, downloading and reading Europe PMC papers"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.10,<3.14"
+pyeuropepmc = "^4.7"
+fastapi = "^0.115"
+uvicorn = {extras = ["standard"], version = "^0.30"}
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
