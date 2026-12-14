@@ -13,6 +13,7 @@ Providers change, so the assertions are invariants (sums, equalities, ranges), n
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 import os
@@ -282,15 +283,19 @@ class TestTheBearerTokenOnARealSocket:
         assert requests.post(server, json=call, headers=stolen, timeout=20).status_code == 401
 
 
-async def _call_live(session, tool: str, args: dict, attempts: int = 3):
-    """``_call`` that retries a transient Europe PMC network error (it answers 503 now and then).
+async def _call_live(session, tool: str, args: dict, attempts: int = 3, base_delay: float = 3.0):
+    """``_call`` that retries a transient Europe PMC network error (it answers 502/503 now and then).
 
-    A tool error that is not a network error is not retried: it is what the test is about.
+    The wait doubles after each failure (3 s, 6 s). If the service is still failing on the last
+    attempt the test is skipped: an outage says nothing about the code under test. Any other tool
+    error is not retried, it is what the test is about.
     """
     for attempt in range(attempts):
         result = await session.call_tool(tool, args)
-        if is_error(result) and "[NET001]" in result.content[0].text and attempt < attempts - 1:
-            time.sleep(5)
+        if is_error(result) and "[NET001]" in result.content[0].text:
+            if attempt == attempts - 1:
+                pytest.skip("Europe PMC kept answering with a network error")
+            await asyncio.sleep(base_delay * 2**attempt)
             continue
         assert is_error(result) is False, wire(result)
         return structured(result)
@@ -300,6 +305,7 @@ def _cited(records: list[dict]) -> list[int]:
     return [int(r.get("citedByCount") or 0) for r in records]
 
 
+@pytest.mark.timeout(300)
 class TestSortAgainstTheLiveService:
     """What the server sends for ``sort`` is ordered by the real service, and a bad value never
     reaches it (a bare field name makes Europe PMC answer HTTP 503, which the retry layer turns
