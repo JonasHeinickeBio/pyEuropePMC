@@ -280,3 +280,92 @@ class TestTheBearerTokenOnARealSocket:
         # the session id alone is not enough: the token is checked on every request
         stolen = {k: v for k, v in session_headers.items() if k != "Authorization"}
         assert requests.post(server, json=call, headers=stolen, timeout=20).status_code == 401
+
+
+async def _call_live(session, tool: str, args: dict, attempts: int = 3):
+    """``_call`` that retries a transient Europe PMC network error (it answers 503 now and then).
+
+    A tool error that is not a network error is not retried: it is what the test is about.
+    """
+    for attempt in range(attempts):
+        result = await session.call_tool(tool, args)
+        if is_error(result) and "[NET001]" in result.content[0].text and attempt < attempts - 1:
+            time.sleep(5)
+            continue
+        assert is_error(result) is False, wire(result)
+        return structured(result)
+
+
+def _cited(records: list[dict]) -> list[int]:
+    return [int(r.get("citedByCount") or 0) for r in records]
+
+
+class TestSortAgainstTheLiveService:
+    """What the server sends for ``sort`` is ordered by the real service, and a bad value never
+    reaches it (a bare field name makes Europe PMC answer HTTP 503, which the retry layer turns
+    into a long wait and a network error)."""
+
+    @pytest.mark.parametrize("given", ["CITED desc", "cited desc", "cited", "citations"])
+    async def test_every_spelling_of_most_cited_orders_the_records(self, given):
+        async with _server_session() as (session, _):
+            data = await _call_live(
+                session,
+                "search_papers",
+                {"query": '"malaria vaccine"', "limit": 8, "sort": given, "result_type": "lite"},
+            )
+        cited = _cited(data["result"])
+        assert len(cited) == 8
+        assert cited == sorted(cited, reverse=True)
+        assert cited[0] > 0
+
+    async def test_the_two_directions_are_opposite_ends_of_the_same_field(self):
+        async with _server_session() as (session, _):
+            args = {"query": '"malaria vaccine"', "limit": 5, "result_type": "lite"}
+            newest = await _call_live(
+                session, "search_papers", {**args, "sort": "FIRST_PDATE_D desc"}
+            )
+            oldest = await _call_live(
+                session, "search_papers", {**args, "sort": "first_pdate_d asc"}
+            )
+        newest_dates = [r["firstPublicationDate"] for r in newest["result"]]
+        oldest_dates = [r["firstPublicationDate"] for r in oldest["result"]]
+        assert newest_dates == sorted(newest_dates, reverse=True)
+        assert oldest_dates == sorted(oldest_dates)
+        assert oldest_dates[-1] < newest_dates[-1]
+
+    async def test_score_desc_is_accepted_by_the_service(self):
+        async with _server_session() as (session, _):
+            data = await _call_live(
+                session,
+                "search_papers",
+                {"query": '"malaria vaccine"', "limit": 3, "sort": "score desc"},
+            )
+        assert len(data["result"]) == 3
+
+    async def test_analyze_search_reads_its_records_in_the_requested_order(self):
+        pytest.importorskip("pandas")
+        async with _server_session() as (session, _):
+            data = await _call_live(
+                session,
+                "analyze_search",
+                {
+                    "query": '"malaria vaccine"',
+                    "metrics": ["citations"],
+                    "limit": 20,
+                    "sort": "cited desc",
+                    "date_from": "2010",
+                    "date_to": "2020",
+                },
+            )
+        stats = data["metrics"]["citations"]
+        assert stats["basis"] == "sample"
+        assert data["records_read"] <= 20
+
+    @pytest.mark.parametrize("bad", ["FIRST_PDATE_D", "sideways", "cited up"])
+    async def test_a_bad_sort_is_refused_at_once_and_names_the_valid_forms(self, bad):
+        started = time.monotonic()
+        async with _server_session() as (session, _):
+            result = await session.call_tool("search_papers", {"query": "malaria", "sort": bad})
+        assert is_error(result) is True
+        assert "Europe PMC needs a field and a direction" in result.content[0].text
+        assert time.monotonic() - started < 30

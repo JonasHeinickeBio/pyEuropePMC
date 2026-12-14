@@ -144,6 +144,43 @@ class TestSearchPapers:
 
         client.search_all.assert_not_called()
 
+    @pytest.mark.parametrize(
+        ("given", "sent"),
+        [
+            ("score desc", "SCORE desc"),
+            ("cited DESC", "CITED desc"),
+            ("oldest", "P_PDATE_D asc"),
+            ("  p_pdate_d   asc ", "P_PDATE_D asc"),
+        ],
+    )
+    def test_the_normalised_sort_is_what_is_sent(self, given, sent):
+        client = MagicMock()
+        client.search_all.return_value = []
+        srv._client_cache.set(client)
+
+        _run(srv.search_papers(query="x", sort=given))
+
+        assert client.search_all.call_args.kwargs["sort"] == sent
+
+    @pytest.mark.parametrize("given", ["score", "first_pdate_d", "cited up", "cited desc extra"])
+    def test_a_sort_without_a_valid_direction_is_refused(self, given):
+        client = MagicMock()
+        srv._client_cache.set(client)
+
+        with pytest.raises(ToolError, match="Europe PMC needs a field and a direction"):
+            _run(srv.search_papers(query="x", sort=given))
+
+        client.search_all.assert_not_called()
+
+    def test_relevance_leaves_the_sort_out_of_the_request(self):
+        client = MagicMock()
+        client.search_all.return_value = []
+        srv._client_cache.set(client)
+
+        _run(srv.search_papers(query="x", sort="relevance"))
+
+        assert "sort" not in client.search_all.call_args.kwargs
+
     def test_no_sort_omits_kwarg(self):
         client = MagicMock()
         client.search_all.return_value = []
