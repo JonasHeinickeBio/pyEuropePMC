@@ -668,9 +668,22 @@ class TestNormaliseSort:
         assert srv._normalise_sort(given) == given
 
     @pytest.mark.parametrize(
+        ("given", "expected"),
+        [
+            ("score desc", "SCORE desc"),
+            ("cited desc", "CITED desc"),
+            ("p_pdate_d ASC", "P_PDATE_D asc"),
+            ("  First_Pdate_D   DESC ", "FIRST_PDATE_D desc"),
+        ],
+    )
+    def test_field_and_direction_case_is_normalised(self, given, expected):
+        assert srv._normalise_sort(given) == expected
+
+    @pytest.mark.parametrize(
         "given",
         [
             "FIRST_PDATE_D",  # a real field, but no direction: we will not guess one
+            "first_pdate_d",
             "sideways",
             "CITED sideways",
             "cited desc desc",

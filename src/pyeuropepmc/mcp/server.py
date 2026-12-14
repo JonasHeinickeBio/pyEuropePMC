@@ -702,8 +702,11 @@ def _normalise_sort(sort: str) -> str:
     alias = _SORT_ALIASES.get(value.lower())
     if alias is not None:
         return alias
-    if _SORT_RE.match(value):
-        return value
+    parts = value.split()
+    if len(parts) == 2:
+        candidate = f"{parts[0].upper()} {parts[1].lower()}"
+        if _SORT_RE.match(candidate):
+            return candidate
     raise ToolError(
         f"Invalid sort {sort!r}. Europe PMC needs a field and a direction, for example "
         f"'CITED desc' or 'P_PDATE_D asc'. Shorthands: "
