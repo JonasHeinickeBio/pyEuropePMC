@@ -18,5 +18,15 @@
     "success_rate": 100.0,
     "measured_methods": 10,
     "failed_methods": 0
+  },
+  {
+    "timestamp": "2026-12-14T17:56:59.208670+00:00",
+    "suite_name": "pyEuropePMC Benchmark Suite",
+    "mean_time": 5.417285976019052,
+    "p95_time": 23.116297711399984,
+    "total_requests": 161,
+    "success_rate": 70.0,
+    "measured_methods": 10,
+    "failed_methods": 3
   }
 ]
