@@ -274,7 +274,7 @@ description = "Simple LRU cache for asyncio"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "async_lru-2.5.0-py3-none-any.whl", hash = "sha256:2d14abccef499234ac89b36c2ef6e330c55ea0b923137c3d8181dd354116a9dc"},
     {file = "async_lru-2.5.0.tar.gz", hash = "sha256:5b56919feb734a54b9d7bd1b574628030e0ff3115b168d77b5a53580e486f45a"},
@@ -508,7 +508,7 @@ description = "Foreign Function Interface for Python calling C code."
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
-markers = "platform_python_implementation != \"PyPy\" or extra == \"standard\" or extra == \"all\""
+markers = "extra == \"standard\" or extra == \"all\" or platform_python_implementation != \"PyPy\""
 files = [
     {file = "cffi-2.1.1-cp310-cp310-macosx_10_15_x86_64.whl", hash = "sha256:baed1e86cc735622097354b9d1281406caf42ff42a886d29faa8e8d1630333be"},
     {file = "cffi-2.1.1-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:ca82be1a1d406ecfe1d25dc16cb33488e5a16bf4438c9fb590484ea29d92478b"},
@@ -1028,7 +1028,7 @@ description = "Python library for calculating contours of 2D quadrilateral grids
 optional = true
 python-versions = ">=3.12"
 groups = ["main"]
-markers = "(extra == \"visualization\" or extra == \"standard\" or extra == \"all\") and python_version >= \"3.12\""
+markers = "python_version >= \"3.12\" and (extra == \"visualization\" or extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "contourpy-1.4.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:186ba929df36d61b6127da2e89cd1357e4cb79aca647381ab1a6feb0b152877b"},
     {file = "contourpy-1.4.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:c76f3a5318164db7d9401132fc1b5364b784c613c93fa506e3b5e6d1bf353ec8"},
@@ -1454,7 +1454,7 @@ files = [
 
 [package.dependencies]
 cffi = [
-    {version = ">=2.0.0", markers = "python_full_version < \"3.15.0\" and platform_python_implementation != \"PyPy\""},
+    {version = ">=2.0.0", markers = "platform_python_implementation != \"PyPy\""},
     {version = ">=2.1.1", markers = "python_full_version >= \"3.15.0\" and platform_python_implementation != \"PyPy\""},
 ]
 typing-extensions = {version = ">=4.13.2", markers = "python_full_version < \"3.11.0\""}
@@ -1701,7 +1701,7 @@ files = [
     {file = "filelock-4.6.0-py3-none-any.whl", hash = "sha256:3ace890db0e3a1ac9491681fc86467f5f48cef4c90ffb82a2692aedd52f6fb15"},
     {file = "filelock-4.6.0.tar.gz", hash = "sha256:2551a23c23cc31420d022ffcbba97c6fc6999a1abb40a2ddeda38a72b91028c5"},
 ]
-markers = {main = "(extra == \"benchmark\" or extra == \"all\") and python_version >= \"3.11\"", dev = "python_version >= \"3.11\""}
+markers = {main = "python_version >= \"3.11\" and (extra == \"benchmark\" or extra == \"all\")", dev = "python_version >= \"3.11\""}
 
 [[package]]
 name = "flask"
@@ -1825,7 +1825,7 @@ description = "Tools to manipulate font files"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"visualization\" or extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"visualization\" or extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "fonttools-4.69.1-cp311-cp311-macosx_10_9_universal2.whl", hash = "sha256:1b7a214d39cd38e9904c4302ef3f3987c72c1a36577d91c04efa718cb61252b2"},
     {file = "fonttools-4.69.1-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:02f39e7bafb18cdf77aa918501d8176c7abb085cf5caa8c6700daf37f80405a3"},
@@ -1972,7 +1972,7 @@ description = "A pure-Python, bring-your-own-I/O implementation of HTTP/1.1"
 optional = false
 python-versions = ">=3.8"
 groups = ["main"]
-markers = "sys_platform != \"emscripten\" or python_version == \"3.10\" and (extra == \"agentic\" or extra == \"all\" or extra == \"semanticscholar\" or extra == \"enrichment\" or extra == \"standard\") or extra == \"agentic\" or extra == \"all\" or extra == \"semanticscholar\" or extra == \"enrichment\""
+markers = "sys_platform != \"emscripten\" or extra == \"agentic\" or extra == \"all\" or extra == \"semanticscholar\" or extra == \"enrichment\" or python_version == \"3.10\" and (extra == \"agentic\" or extra == \"all\" or extra == \"semanticscholar\" or extra == \"enrichment\" or extra == \"standard\")"
 files = [
     {file = "h11-0.16.0-py3-none-any.whl", hash = "sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"},
     {file = "h11-0.16.0.tar.gz", hash = "sha256:4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1"},
@@ -2296,7 +2296,7 @@ description = "IPython Kernel for Jupyter"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "ipykernel-7.4.0-py3-none-any.whl", hash = "sha256:a6757f790ddc5a6006b813d82da1a9dbb65b3a00f2b6607df776418c6566ec1c"},
     {file = "ipykernel-7.4.0.tar.gz", hash = "sha256:4330114d22b9b33575b2c7c68753fc8faabbbcfbc60b0cdff9f14dd4ce63742f"},
@@ -2363,7 +2363,7 @@ description = "IPython: Productive Interactive Computing"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "ipython-9.19.1-py3-none-any.whl", hash = "sha256:06158707d8bb83f0bb0f03cc358de185dcf2fe99187bbce03e9971c22616a7c5"},
     {file = "ipython-9.19.1.tar.gz", hash = "sha256:8d717edbe293adcb1b9fdeaad7ccfb1573f62d91bc10f0ae62604dbf31e6acac"},
@@ -2397,7 +2397,7 @@ description = "Defines a variety of Pygments lexers for highlighting IPython cod
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "ipython_pygments_lexers-1.2.0-py3-none-any.whl", hash = "sha256:6e3bff09c54a4f39050fcf99b4da5e07442831ba14cd1d1537728adf5222ad1f"},
     {file = "ipython_pygments_lexers-1.2.0.tar.gz", hash = "sha256:d610f5400a7a0d81db15fb96b0a066d422b574b1f1af7c93910435b5f4a34d68"},
@@ -2647,7 +2647,7 @@ description = "Fast iterable JSON parser."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "jiter-0.19.0-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:9e1773b9a58b76c6c5398557f9beeddc64fdbb31ba66ef940280a6d603e0b989"},
     {file = "jiter-0.19.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:af3ee9471733f88d1f13061fc58e4731a6b0141bf47e08c39a95a9bb391c3955"},
@@ -2792,7 +2792,7 @@ description = "Apply JSON-Patches (RFC 6902) "
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "jsonpatch-1.49-py3-none-any.whl", hash = "sha256:2d8558b2e1cb9a5a21b8cfadb295e22d447633673773e9e74b087bd156aa76b1"},
     {file = "jsonpatch-1.49.tar.gz", hash = "sha256:6cda5c2a85f8be92056a05122e57aedfe5e7580ff9e0c62624071cd5f45465cb"},
@@ -2889,7 +2889,7 @@ description = "JupyterLab build tools"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "jupyter_builder-1.4.0-py3-none-any.whl", hash = "sha256:ccf76aec76d30e3d70c959364a5827efeb027997caa24056f9746cae05d22d8a"},
     {file = "jupyter_builder-1.4.0.tar.gz", hash = "sha256:55ca9b5fe7710065a43c8efa144ef648370319765810fe365355ec878c94b4ef"},
@@ -3096,7 +3096,7 @@ description = "JupyterLab computational environment"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "jupyterlab-4.7.0-py3-none-any.whl", hash = "sha256:90370f33a822029fb5729f40a392883088b416cad3ad4611f44893b87cd20f39"},
     {file = "jupyterlab-4.7.0.tar.gz", hash = "sha256:e8b3b8fc9a95bfaaf8e25fea0d4bd5eb7735a62eab3cc13d54e04ff985486baf"},
@@ -3375,7 +3375,7 @@ description = "Building applications with LLMs through composability"
 optional = true
 python-versions = "<4.0.0,>=3.11.0"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "langchain-1.6.0-py3-none-any.whl", hash = "sha256:adf42e8cd619311b518ca8a1a588ad39d2fa89e05bad9187b3a9cb06d84d97b1"},
     {file = "langchain-1.6.0.tar.gz", hash = "sha256:efbdc7889c4b30a81da02bbc8387cf54b4c98b0abbecccebaa8f2f6a5815bcdc"},
@@ -3440,7 +3440,7 @@ description = "Building applications with LLMs through composability"
 optional = true
 python-versions = "<4.0.0,>=3.11.0"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "langchain_core-1.9.4-py3-none-any.whl", hash = "sha256:15d69607b6f25561d4c2ff3655d7a83e236af228fefc45814f4301f930ab720b"},
     {file = "langchain_core-1.9.4.tar.gz", hash = "sha256:024eab72cff607554e5e4ac87d06459c92124c60a17c0f6626a43258f36c3a29"},
@@ -3489,7 +3489,7 @@ description = "An integration package connecting OpenAI and LangChain"
 optional = true
 python-versions = "<4.0.0,>=3.11.0"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "langchain_openai-1.8.10-py3-none-any.whl", hash = "sha256:6d44725ae71b19dd5808571dd8aceeedfad62bc24232dbc39217562f86c64911"},
     {file = "langchain_openai-1.8.10.tar.gz", hash = "sha256:10417aff6366a9852cfb779ac657640a088344dab43a6273f5c8858dab801622"},
@@ -3548,7 +3548,7 @@ description = "Building stateful, multi-actor applications with LLMs"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "langgraph-1.3.3-py3-none-any.whl", hash = "sha256:33a43da1c942fa2bb8df911108fc879037663d181736f1ad2b417fb6c3f2cb94"},
     {file = "langgraph-1.3.3.tar.gz", hash = "sha256:971ad22dcb0c3e613ca58f1a1d63a1baa7661cec108ef23eb10b573e0ca5a978"},
@@ -3623,7 +3623,7 @@ description = "SDK for interacting with LangGraph API"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "langgraph_sdk-0.4.17-py3-none-any.whl", hash = "sha256:e73b9e9bc5724fd721a39cfe7e4cb8f2d9660595e2c6eb59bb878d271e725561"},
     {file = "langgraph_sdk-0.4.17.tar.gz", hash = "sha256:aab5b3e41c06c98f3d5e226506f7acb8605e88386c1c5289e57c51e5d425d4fa"},
@@ -3689,7 +3689,7 @@ description = "Client library to connect to the LangSmith Observability and Eval
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "langsmith-0.16.12-py3-none-any.whl", hash = "sha256:ec50cb512c089998425dd9fc44940929e4621dc85d8205ff12f817a8d3c55063"},
     {file = "langsmith-0.16.12.tar.gz", hash = "sha256:b65956df0c2719847422cc2fbc786b21c231d4d5f98d0c8ed543d0a087c87bb9"},
@@ -4158,7 +4158,7 @@ description = "Python plotting package"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"visualization\" or extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"visualization\" or extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "matplotlib-3.11.2-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:5e1e923a3fc3326b99ec0a6ff1ab1338ac6c6cc62ad9d8a9c944197c7f8c6221"},
     {file = "matplotlib-3.11.2-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:c27e577ece613ea12a0790e00b4eb80d901c59a3e16cad474f31d8b1529690b9"},
@@ -4333,7 +4333,7 @@ description = "A fast Python JSON library"
 optional = true
 python-versions = ">=3.10"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "meteorjson-3.13.0-cp310-cp310-macosx_10_15_universal2.macosx_10_15_x86_64.macosx_11_0_arm64.whl", hash = "sha256:6072443124072fd092a9bbe6b9e6243971407df847c641fe94615868083dd7bc"},
     {file = "meteorjson-3.13.0-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:2cda8c7f5f0963771cc65b8a944880660228e2eefcde0c651cdf753b4b9800ca"},
@@ -4582,7 +4582,7 @@ description = "Convert Jupyter Notebooks (.ipynb files) to other formats."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "nbconvert-7.18.0-py3-none-any.whl", hash = "sha256:c4162cfa558ac93d9db35accbb5cf0519ec535e68815330a0953223fea8ed46d"},
     {file = "nbconvert-7.18.0.tar.gz", hash = "sha256:f747dcacabe96a73c5ed119517bb393f66bc505574c8cd10d7bbe03db1a0cf4e"},
@@ -4699,7 +4699,7 @@ description = "Jupyter Notebook - A web-based notebook environment for interacti
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "notebook-7.7.0-py3-none-any.whl", hash = "sha256:57101923d0a2e5ab437b8debfecc4c9b5226e3b1b876c0fe7a35fc140e0043ef"},
     {file = "notebook-7.7.0.tar.gz", hash = "sha256:1d513b067d791010419cf343582ce7cb6e45a1555fc9fc7786286ebe3e83cb73"},
@@ -4893,7 +4893,7 @@ description = "Fundamental package for array computing in Python"
 optional = true
 python-versions = ">=3.12"
 groups = ["main"]
-markers = "(extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\") and python_version >= \"3.12\""
+markers = "python_version >= \"3.12\" and (extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "numpy-2.5.5-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:7da9a248f149cfbb220c6da964a59c8d051d516704f7758acfb81eb382a05d97"},
     {file = "numpy-2.5.5-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:b96e9ee49ccbdb5676359f852a4497f7a9c5df6c377d8877f5330d6fd3ff42e4"},
@@ -5144,7 +5144,7 @@ description = "Fast, correct Python msgpack library supporting dataclasses, date
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "ormsgpack-1.13.1-cp311-cp311-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", hash = "sha256:af9f3bf267a3c2adea8deee2ce42dcf373869cfc6a14ab4a4ecf4a380c433cc4"},
     {file = "ormsgpack-1.13.1-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:77cd52f023aeafac31fa94a3f583876ac4d59bad292e67ef8ed16b1fcd0788f8"},
@@ -5327,7 +5327,7 @@ description = "Powerful data structures for data analysis, time series, and stat
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "pandas-3.1.2-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:85cbe4d138db8270bc8dfbe25876aa5a5e2651e61f333e18f87ce1b582cc887b"},
     {file = "pandas-3.1.2-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:2f3e8dfbf4d71b4a149fbe0a3a1b9ce36f37b516da96fb48fe10ed519ab64e9d"},
@@ -5599,7 +5599,7 @@ description = "Python Imaging Library (fork)"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"visualization\" or extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"visualization\" or extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "pillow-13.0.0-cp311-cp311-macosx_10_10_x86_64.whl", hash = "sha256:6f38f3f885a09cafc93fd667b1173a92f379e43785d635e7983c893f0da319fb"},
     {file = "pillow-13.0.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:37290fbef0c73e2d51d594eb78fded7dc7170d1c3ad0a890269e6fd8c8c4e061"},
@@ -5718,7 +5718,7 @@ files = [
     {file = "platformdirs-4.15.0-py3-none-any.whl", hash = "sha256:163c3011ee2daaa9d328c98cbab692058fc4e2e1a87493ce6297cb799624cfd7"},
     {file = "platformdirs-4.15.0.tar.gz", hash = "sha256:9eec30ef2018b9ce6c5644a64c9d87b3dbc2329dd759747bc61e5683238971c4"},
 ]
-markers = {main = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\"", dev = "python_version >= \"3.11\""}
+markers = {main = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")", dev = "python_version >= \"3.11\""}
 
 [[package]]
 name = "pluggy"
@@ -5890,7 +5890,7 @@ description = "C parser in Python"
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
-markers = "python_version == \"3.10\" and (platform_python_implementation != \"PyPy\" or extra == \"standard\" or extra == \"all\") and implementation_name != \"PyPy\""
+markers = "python_version == \"3.10\" and (extra == \"standard\" or extra == \"all\" or platform_python_implementation != \"PyPy\") and implementation_name != \"PyPy\""
 files = [
     {file = "pycparser-3.11-py3-none-any.whl", hash = "sha256:51d5a8ba2be0bbe440b99d2112604c95bbbc3c2748a64260186c541e1729cd80"},
     {file = "pycparser-3.11.tar.gz", hash = "sha256:d875f09c3507d00e1aba0eecc6dcadc1352f30fff09dc6bff2f1c2935e97c2bc"},
@@ -5903,7 +5903,7 @@ description = "C parser in Python"
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(platform_python_implementation != \"PyPy\" or extra == \"standard\" or extra == \"all\") and implementation_name != \"PyPy\" and python_version >= \"3.11\""
+markers = "(extra == \"standard\" or extra == \"all\" or platform_python_implementation != \"PyPy\") and implementation_name != \"PyPy\" and python_version >= \"3.11\""
 files = [
     {file = "pycparser-3.12-py3-none-any.whl", hash = "sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"},
     {file = "pycparser-3.12.tar.gz", hash = "sha256:f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6"},
@@ -6308,7 +6308,7 @@ description = "Extensions to the standard Python datetime module"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "python_dateutil-4.0.0-py3-none-any.whl", hash = "sha256:a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c"},
     {file = "python_dateutil-4.0.0.tar.gz", hash = "sha256:d7295ff14fdc0f92f662100bfb6c551d160ca090f2939f1ec5b9794265c03f06"},
@@ -6681,7 +6681,7 @@ description = "Python wrapper for the Zotero API"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"zotero\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"zotero\" or extra == \"all\")"
 files = [
     {file = "pyzotero-1.18.0-py3-none-any.whl", hash = "sha256:0332c3d5e4557964591273bdaf496f890a4fef5fe32c338fde78cafaf250111e"},
     {file = "pyzotero-1.18.0.tar.gz", hash = "sha256:a58bb25727c4bd750048dc18cf6d12a5b597995be7c4454b6e4b3dae817fa6aa"},
@@ -7115,7 +7115,7 @@ description = "Alternative regular expression module, to replace re."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "regex-2026.12.10-cp311-cp311-macosx_10_9_universal2.whl", hash = "sha256:9c2df6b8411de799b2ad32a2b62f128e410a51936c6898ca535925100b569742"},
     {file = "regex-2026.12.10-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:bccd3a19bb3676401d307f4f86144e969fe73ea1a02f2e2984d5e124a5179725"},
@@ -7994,7 +7994,7 @@ description = "Tornado websocket backend for the Xterm.js Javascript terminal em
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "terminado-0.19.0-py3-none-any.whl", hash = "sha256:ffaf84487b91737eb0a5e761786b6fdfba1d8f24f7b659c9a1d56bd31050882a"},
     {file = "terminado-0.19.0.tar.gz", hash = "sha256:735bfd8122589505f79e3a4f4145b980bbcc2217fe8355afb07f157507e549a4"},
@@ -8216,7 +8216,7 @@ description = "Tornado is a Python web framework and asynchronous networking lib
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"ui\" or extra == \"all\" or extra == \"standard\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"ui\" or extra == \"all\" or extra == \"standard\")"
 files = [
     {file = "tornado-6.6.2-cp311-abi3-macosx_10_9_universal2.whl", hash = "sha256:c1df9d6fec69771228f74a597e1d06b54828f6270ab67226c3ccbd27b5d6b86f"},
     {file = "tornado-6.6.2-cp311-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:5fa3f777a5679422e6147a730cc6fec4eb08affc2683716e6e3a297e18b2c4eb"},
@@ -8321,7 +8321,7 @@ description = "A fast, fully typed HTML toolkit for Python, powered by a C-accel
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "turbohtml-1.17.2-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:a6d299380e61351a0c261de940dc5a505566074c0ba3c8abf791a737826df985"},
     {file = "turbohtml-1.17.2-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:a0f367e13928059b1d4783113c4267b2eaf0646fa0a80b0c6828abbd981c9a15"},
@@ -8477,7 +8477,7 @@ description = "Provider of IANA time zone data"
 optional = true
 python-versions = ">=2"
 groups = ["main"]
-markers = "(platform_system == \"Windows\" or extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\" or extra == \"zotero\") and (platform_system == \"Windows\" or extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\" or sys_platform == \"win32\") and (extra == \"zotero\" or extra == \"all\" or extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\") and (sys_platform != \"darwin\" and sys_platform != \"linux\" or extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\") and (python_full_version >= \"3.15.0\" or extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\" or extra == \"zotero\")"
+markers = "(extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\" or platform_system == \"Windows\" or sys_platform == \"win32\") and (python_version <= \"3.14\" or extra == \"zotero\" or extra == \"all\" or extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\") and (python_version <= \"3.14\" or sys_platform != \"darwin\" and sys_platform != \"linux\" or extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\") and (extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\" or extra == \"zotero\") and (extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\" or sys_platform == \"win32\" or sys_platform == \"emscripten\" or sys_platform != \"darwin\" and sys_platform != \"linux\") and (extra == \"analytics\" or extra == \"visualization\" or extra == \"export\" or extra == \"standard\" or extra == \"all\" or sys_platform == \"win32\" or sys_platform == \"emscripten\" or sys_platform != \"emscripten\" and sys_platform != \"darwin\" and sys_platform != \"linux\" or python_version < \"3.14\" or python_version >= \"3.15\")"
 files = [
     {file = "tzdata-2026.6-py2.py3-none-any.whl", hash = "sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"},
     {file = "tzdata-2026.6.tar.gz", hash = "sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d"},
@@ -8545,7 +8545,7 @@ description = "URL normalization for Python"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"standard\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"standard\" or extra == \"all\")"
 files = [
     {file = "url_normalize-4.0.0-py3-none-any.whl", hash = "sha256:dea616fc9c3d4c8bcd46fcaa783bb4e402b4f272789650919e473c5a86a7b3eb"},
     {file = "url_normalize-4.0.0.tar.gz", hash = "sha256:52ad9004d6278ea4b581f1cf2f4d016c4873bf3d81fd749b7472ac0206355d05"},
@@ -8921,7 +8921,7 @@ description = "An implementation of the WebSocket Protocol (RFC 6455 & 7692)"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "websockets-17.4-cp311-cp311-macosx_10_9_universal2.whl", hash = "sha256:06ea46717553cdd10f2682126cf7a66e91c8ed17b6969f4a95e94b4e01d06188"},
     {file = "websockets-17.4-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:75b32cf33ea40f945f226f97bc1d43151e1a5adff21f420b5e63c468b1a28114"},
@@ -9608,7 +9608,7 @@ description = "Zstandard bindings for Python"
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
-markers = "(extra == \"agentic\" or extra == \"all\") and python_version >= \"3.11\""
+markers = "python_version >= \"3.11\" and (extra == \"agentic\" or extra == \"all\")"
 files = [
     {file = "zstandard-0.26.0-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:88a56cb98e85d682980ea6ae3e0774ab008a1ce86e92bf40abf28c533571f072"},
     {file = "zstandard-0.26.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:820522a414bd1e3765496b37213c14aac6100999daa337f9a20cfb17dffb0fca"},
@@ -9706,4 +9706,4 @@ zotero = ["pyzotero"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<4.0"
-content-hash = "a8e0778ad7e47d91d4aabec7eaf3ac5917753186c4579d49042430369f39f9ba"
+content-hash = "8b1030605deb613a0fc0e6e474feec74d9bd47efbe7a9808cfd0f643cdb21de9"
