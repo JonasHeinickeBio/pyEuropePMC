@@ -894,11 +894,19 @@ async def get_paper_details(
     doi: Annotated[str, Field(description="DOI")] = "",
 ) -> dict[str, Any]:
     """Get detailed paper information by PMID, PMCID, or DOI (Europe PMC)."""
+    # The ID goes into a Europe PMC query, so it must not carry query syntax of its own.
     if pmid:
-        query = f"ext_id:{pmid}"
+        if not pmid.strip().isdigit():
+            raise ToolError(f"pmid must be digits only, got {pmid!r}")
+        query = f"ext_id:{pmid.strip()}"
     elif pmcid:
-        query = f"ext_id:{pmcid}"
+        match = _PMC_ID_RE.match(pmcid.strip())
+        if not match:
+            raise ToolError(f"pmcid must look like PMC1234567, got {pmcid!r}")
+        query = f"ext_id:PMC{match.group(1)}"
     elif doi:
+        if re.search(r'[\s"]', doi):
+            raise ToolError(f"doi must not contain spaces or quotes, got {doi!r}")
         query = f"doi:{doi}"
     else:
         raise ToolError("At least one ID (pmid, pmcid, doi) is required")

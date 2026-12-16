@@ -360,9 +360,11 @@ def _print_claim_detail(idx: int, claim: dict) -> None:
 
     if evidence:
         for j, ev in enumerate(evidence[:3]):
+            score = ev.get("relevance_score")
+            relevance = f"{score:.2f}" if isinstance(score, int | float) else "N/A"
             console.print(
                 f"  [dim]Evidence {j + 1}:[/] {ev.get('paper_title', '?')}  "
-                f"(relevance: {ev.get('relevance_score', 'N/A'):.2f})"
+                f"(relevance: {relevance})"
             )
             snippet = str(ev.get("text", ""))[:120]
             if snippet:

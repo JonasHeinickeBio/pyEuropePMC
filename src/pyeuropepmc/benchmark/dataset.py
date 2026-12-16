@@ -528,7 +528,7 @@ def _extract_archive(archive_path: Path, target_dir: Path) -> None:
             # Validate all member paths before extraction
             for member_name in zf.namelist():
                 resolved = (target_dir / member_name).resolve()
-                if not str(resolved).startswith(str(target_dir.resolve())):
+                if not resolved.is_relative_to(target_dir.resolve()):
                     raise ValueError(f"Zip entry escapes target directory: {member_name}")
             zf.extractall(target_dir)  # nosec B202
     elif tarfile.is_tarfile(archive_path):
@@ -536,7 +536,7 @@ def _extract_archive(archive_path: Path, target_dir: Path) -> None:
             # Validate all member paths before extraction
             for member in tf.getmembers():
                 resolved = (target_dir / member.name).resolve()
-                if not str(resolved).startswith(str(target_dir.resolve())):
+                if not resolved.is_relative_to(target_dir.resolve()):
                     raise ValueError(f"Tar entry escapes target directory: {member.name}")
             tf.extractall(target_dir)  # nosec B202
     else:
