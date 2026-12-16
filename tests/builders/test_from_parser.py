@@ -411,7 +411,7 @@ class TestBuildPaperEntitiesExtended:
             "hasSuppl": "Y",
             "hasReferences": "Y",
             "hasTextMinedTerms": "Y",
-            "hasDbCrossReferences": "N",
+            "hasDbCrossReferences": "Y",
             "hasLabsLinks": "Y",
             "hasTMAccessionNumbers": "Y",
             "firstIndexDate": "2021-01-01",
@@ -431,8 +431,6 @@ class TestBuildPaperEntitiesExtended:
         assert paper.has_supplementary is True
         assert paper.has_references is True
         assert paper.has_text_mined_terms is True
-        # NOTE: the code sets has_db_cross_references = True when hasDbCrossReferences == "N"
-        # (see comment in from_parser.py about API using "N" for no)
         assert paper.has_db_cross_references is True
         assert paper.first_index_date == "2021-01-01"
         assert paper.publication_year == 2021
