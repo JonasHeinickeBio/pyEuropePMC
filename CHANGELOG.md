@@ -4,6 +4,29 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+## [4.8.1] - 2026-12-16
+
+### Fixed
+
+- **mcp:** `search_papers` and `analyze_search` check the `sort` argument before sending a request.
+  Europe PMC sorts by `<FIELD> <asc|desc>`; a bare field such as `cited` made the API answer
+  HTTP 503, the retry layer used its whole budget on it, and the caller saw a misleading `NET001`
+  network error. The shorthands `cited`/`citations`, `date`/`newest` and `oldest` expand to
+  `CITED desc`, `P_PDATE_D desc` and `P_PDATE_D asc`, `relevance` leaves the order out, and
+  `<FIELD> asc|desc` is passed on with the field in upper case and the direction in lower case
+  (`score desc` works). Any other value raises a `ToolError` that names the valid forms, without a
+  request. `analyze_search` reports the order it applied. Closes #440.
+
+### Changed
+
+- **deps:** `poetry update`: the lock file moves every package to its latest release, except
+  `uuid-utils`, which `langchain-core` keeps below 1.0. `cachetools` 8 (Python 3.11 and later;
+  Python 3.10 stays on 7.3) and `cryptography` 51 are allowed, and every upper bound on the
+  runtime, extra and development dependencies is one major version higher (one minor for 0.x
+  packages), so a new major of a dependency is no longer held back by the declared range.
+- **deps:** `ruff` is 0.17.7 in the lock file and in the pre-commit hook. `bibtexparser` 2.x is
+  installed with the `bibliography` extra; the bibliography code supports 1.x and 2.x.
+
 ## [4.8.0] - 2026-11-08
 
 ### Added
