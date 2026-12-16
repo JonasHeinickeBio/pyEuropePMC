@@ -2991,9 +2991,9 @@ class FullTextClient(BaseAPIClient):
         """Extract PMC IDs from papers list."""
         pmcids = []
         for paper in papers:
-            if isinstance(paper, dict) and "pmcid" in paper:
-                pmcid = paper["pmcid"].replace("PMC", "")
-                pmcids.append(pmcid)
+            pmcid = paper.get("pmcid") if isinstance(paper, dict) else None
+            if pmcid:  # Europe PMC sends "pmcid": null for records without a PMC ID
+                pmcids.append(pmcid.replace("PMC", ""))
         return pmcids
 
     def _filter_available_pmcids(self, pmcids: list[str], format_type: str) -> list[str]:
@@ -3198,8 +3198,9 @@ class FullTextClient(BaseAPIClient):
             )
             report.overall_status = "failed"
             if output_dir:
-                output_path = Path(output_dir) / f"PMC{normalized_pmcid}_analysis.json"
-                report.save(output_path)
+                # The ID did not validate, so there is no normalised form to name the file by.
+                file_stem = re.sub(r"[^A-Za-z0-9_-]", "_", str(pmcid))
+                report.save(Path(output_dir) / f"{file_stem}_analysis.json")
             return report
 
         output_dir_path = Path(output_dir) if output_dir else Path.cwd()

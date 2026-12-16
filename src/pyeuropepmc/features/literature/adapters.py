@@ -597,12 +597,15 @@ class OpenAlexLiteratureAdapter:
         abstract = None
         inverted = data.get("abstract_inverted_index")
         if inverted and isinstance(inverted, dict):
-            words = []
-            for word, _ in sorted(inverted.items(), key=lambda x: x[1][0] if x[1] else 0):
-                if word:
-                    words.append(word)
-            if words:
-                abstract = " ".join(words)
+            # Each word maps to every position it occupies, so a repeated word has several.
+            placed = [
+                (pos, word)
+                for word, positions in inverted.items()
+                if word
+                for pos in positions or ()
+            ]
+            if placed:
+                abstract = " ".join(word for _, word in sorted(placed))
 
         # --- Citation count ---
         citation_count = data.get("cited_by_count")

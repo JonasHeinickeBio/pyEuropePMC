@@ -534,8 +534,14 @@ class FTPDownloader(BaseAPIClient):
             with zipfile.ZipFile(zip_path, "r") as zip_ref:
                 for file_info in zip_ref.infolist():
                     if file_info.filename.endswith(".pdf"):
-                        # Extract to extract_dir
                         extracted_path = extract_dir / file_info.filename
+                        if not extracted_path.resolve().is_relative_to(extract_dir.resolve()):
+                            logger.warning(
+                                "Skipping zip entry outside %s: %s",
+                                extract_dir,
+                                file_info.filename,
+                            )
+                            continue
                         with (
                             zip_ref.open(file_info) as source,
                             open(extracted_path, "wb") as target,
