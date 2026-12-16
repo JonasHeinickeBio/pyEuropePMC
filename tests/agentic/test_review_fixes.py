@@ -8,7 +8,7 @@ pytestmark = pytest.mark.unit
 
 
 def test_human_in_the_loop_pause_is_not_turned_into_an_error():
-    pytest.importorskip("langgraph")
+    pytest.importorskip("langgraph.errors")
     from langgraph.errors import GraphInterrupt
 
     from pyeuropepmc.agentic.langgraph.graph import SupervisorClaimWorkflow
