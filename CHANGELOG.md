@@ -4,6 +4,26 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **fulltext:** `ReferenceResolver` queries `https://www.ebi.ac.uk/europepmc/webservices/rest/search`.
+  The URL it used, `/europepmc/api/search`, answers 404, so every lookup by DOI, PMID or title
+  failed and returned `None` without a message.
+- **fulltext:** `get_text_without_inline_elements()` removes the matched elements instead of
+  deleting their text everywhere in the paragraph. Removing `<sup>1</sup>` used to turn "1.5 and
+  1.6" into ".5 and .6".
+- **fulltext:** the sentence offsets of `RhetoricalHighlighter.highlight()` point into the text it
+  was given; they drifted when sentences were separated by more than one space or by a newline.
+- **fulltext:** `FullTextClient.analyze_download()` returns its failed report for an invalid PMC ID
+  when `output_dir` is set (it raised `NameError`), and `search_and_download_fulltext()` skips
+  records whose `pmcid` is `null` instead of raising `AttributeError`.
+- **literature:** the OpenAlex adapter rebuilds the abstract from every position of every word, so
+  repeated words are kept and the order is right.
+- **literature:** `FTPDownloader.extract_pdf_from_zip()` skips archive entries that resolve outside
+  the target directory.
+- **search:** the DOAJ client URL-encodes the query in the request path, and the arXiv client uses
+  `https://export.arxiv.org/api`.
+
 ## [4.8.1] - 2026-12-16
 
 ### Fixed

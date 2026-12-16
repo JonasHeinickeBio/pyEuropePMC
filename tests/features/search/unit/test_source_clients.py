@@ -72,7 +72,7 @@ _ARXIV_ERROR_XML = """<?xml version="1.0" encoding="UTF-8"?>
 class TestArxivClient:
     def test_init_default(self):
         client = ArxivClient()
-        assert client.base_url == "http://export.arxiv.org/api"
+        assert client.base_url == "https://export.arxiv.org/api"
 
     @patch.object(ArxivClient, "_make_request", return_value=_ARXIV_XML)
     def test_search_parses_atom_feed(self, mock_request):

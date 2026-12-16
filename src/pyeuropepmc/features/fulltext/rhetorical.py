@@ -404,7 +404,8 @@ class RhetoricalHighlighter:
         HighlightedDocument
         """
         # Split into sentences
-        raw_sentences = _SENTENCE_SPLITTER.split(text.strip())
+        text = text.strip()
+        raw_sentences = _SENTENCE_SPLITTER.split(text)
         raw_sentences = [s.strip() for s in raw_sentences if s.strip()]
 
         annotations: list[SentenceAnnotation] = []
@@ -412,15 +413,19 @@ class RhetoricalHighlighter:
 
         for sent_text in raw_sentences:
             role, confidence = self._classify_sentence(sent_text)
+            # The gap between sentences can be any run of whitespace, so look the sentence up.
+            start = text.find(sent_text, char_pos)
+            if start < 0:
+                start = char_pos
             annotation = SentenceAnnotation(
                 text=sent_text,
                 role=role,
                 confidence=confidence,
-                start_char=char_pos,
-                end_char=char_pos + len(sent_text),
+                start_char=start,
+                end_char=start + len(sent_text),
             )
             annotations.append(annotation)
-            char_pos += len(sent_text) + 1  # +1 for space
+            char_pos = start + len(sent_text)
 
         doc = HighlightedDocument(
             sentences=annotations,

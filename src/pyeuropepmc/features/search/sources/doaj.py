@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import logging
 from typing import Any
+from urllib.parse import quote
 
 from pyeuropepmc.features.search.base import BaseLiteratureClient
 from pyeuropepmc.models.literature import LiteratureResult
@@ -77,7 +78,9 @@ class DOAJClient(BaseLiteratureClient):
             if s:
                 params["sort"] = s
 
-        data = self._make_request(endpoint=f"search/articles/{query}", params=params)
+        data = self._make_request(
+            endpoint=f"search/articles/{quote(query, safe='')}", params=params
+        )
         if not data:
             return []
 
