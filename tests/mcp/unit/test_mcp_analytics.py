@@ -496,3 +496,19 @@ class TestToolContract:
         assert (limit["minimum"], limit["maximum"], limit["default"]) == (1, 1000, 500)
         assert hint(tool.annotations, "readOnlyHint") is True
         assert hint(tool.annotations, "openWorldHint") is True
+
+
+class TestSortOfTheRecordsRead:
+    @pytest.mark.parametrize(
+        ("given", "sent"), [("score desc", "SCORE desc"), ("newest", "P_PDATE_D desc")]
+    )
+    def test_the_normalised_sort_reaches_the_search(self, client, given, sent):
+        _analyze(metrics=["journals"], limit=2, sort=given)
+
+        assert client.searched[-1][1]["sort"] == sent
+
+    def test_an_invalid_sort_is_refused_before_any_request(self, client):
+        with pytest.raises(ToolError, match="Europe PMC needs a field and a direction"):
+            _analyze(metrics=["journals"], sort="cited sideways")
+
+        assert client.searched == []
