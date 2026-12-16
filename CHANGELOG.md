@@ -4,6 +4,8 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+## [4.8.2] - 2026-12-16
+
 ### Fixed
 
 - **agentic:** the decisions node of the LangGraph claim workflow lets LangGraph's pause (`GraphInterrupt`)
