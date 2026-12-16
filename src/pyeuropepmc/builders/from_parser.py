@@ -230,9 +230,7 @@ def build_paper_entities(
             "has_supplementary": search_data.get("hasSuppl") == "Y",
             "has_references": search_data.get("hasReferences") == "Y",
             "has_text_mined_terms": search_data.get("hasTextMinedTerms") == "Y",
-            "has_db_cross_references": (
-                search_data.get("hasDbCrossReferences") == "N"
-            ),  # API uses "N" for no
+            "has_db_cross_references": search_data.get("hasDbCrossReferences") == "Y",
             "has_labs_links": search_data.get("hasLabsLinks") == "Y",
             "has_tm_accession_numbers": search_data.get("hasTMAccessionNumbers") == "Y",
             "first_index_date": search_data.get("firstIndexDate"),
