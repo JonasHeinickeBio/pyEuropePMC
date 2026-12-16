@@ -20,7 +20,7 @@ from urllib.parse import quote
 logger = logging.getLogger(__name__)
 
 # Europe PMC API endpoint for article lookup
-EUROPE_PMC_API = "https://www.ebi.ac.uk/europepmc/api/search"
+EUROPE_PMC_API = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 
 
 @dataclass
