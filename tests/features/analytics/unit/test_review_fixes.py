@@ -6,8 +6,14 @@ from pyeuropepmc.features.analytics.analytics import (
     disease_comparison_trends,
     remove_duplicates,
 )
+from pyeuropepmc.utils.dependencies import is_dependency_available
 
-pytestmark = pytest.mark.unit
+pytestmark = [
+    pytest.mark.unit,
+    pytest.mark.skipif(
+        not is_dependency_available("pandas"), reason="skipped due to missing pandas"
+    ),
+]
 
 
 def _papers():
