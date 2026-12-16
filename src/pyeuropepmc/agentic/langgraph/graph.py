@@ -44,11 +44,16 @@ from pyeuropepmc.agentic.langgraph.state import ClaimState, create_initial_state
 logger = logging.getLogger(__name__)
 
 try:
+    from langgraph.errors import GraphBubbleUp
     from langgraph.graph import END, START, StateGraph
     from langgraph.types import Command, interrupt
 
     LANGGRAPH_AVAILABLE = True
 except ImportError:
+
+    class GraphBubbleUp(Exception):  # type: ignore[no-redef]
+        """Stand-in so the except clauses below work without langgraph."""
+
     END = "__end__"
     START = "__start__"
     StateGraph = None  # type: ignore[assignment]
@@ -446,6 +451,9 @@ class SupervisorClaimWorkflow:
             if state.get("auto_accept"):
                 return self._auto_decisions(state)
             return self._human_decisions(state)
+        except GraphBubbleUp:
+            # interrupt() pauses the graph by raising this; it is not a failure of the node.
+            raise
         except Exception as e:
             logger.error("[decisions] Failed: %s", e)
             return {"errors": [f"decisions: {e}"]}

@@ -1020,3 +1020,33 @@ class TestGetPaperCitations:
         srv._article_client_cache.set(client)
         with pytest.raises(ToolError):
             _run(srv.get_paper_citations(pmid="1"))
+
+
+class TestGetPaperDetailsIdValidation:
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            {"pmid": "123 OR TITLE:cancer"},
+            {"pmid": "*cancer"},
+            {"pmcid": "PMC1 OR cancer"},
+            {"doi": '10.1/x" OR TITLE:cancer'},
+            {"doi": "10.1/x OR cancer"},
+        ],
+    )
+    def test_ids_with_query_syntax_are_refused_without_a_request(self, arguments):
+        client = MagicMock()
+        srv._client_cache.set(client)
+
+        with pytest.raises(ToolError):
+            _run(srv.get_paper_details(**arguments))
+
+        client.search_all.assert_not_called()
+
+    def test_pmcid_without_prefix_is_normalised(self):
+        client = MagicMock()
+        client.search_all.return_value = [{"title": "a"}]
+        srv._client_cache.set(client)
+
+        _run(srv.get_paper_details(pmcid="123"))
+
+        client.search_all.assert_called_once_with("ext_id:PMC123", page_size=1, max_results=1)

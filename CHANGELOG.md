@@ -4,6 +4,21 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **agentic:** the decisions node of the LangGraph claim workflow lets LangGraph's pause (`GraphInterrupt`)
+  through. It caught every `Exception`, so a human-in-the-loop run recorded the pause as a failed
+  phase instead of waiting for the reviewer. The Jinja prompt templates no longer HTML-escape paper
+  data (`&` in a title reached the LLM as `&amp;`).
+- **claims:** the keyword fallback of the verdict parser reads "unsupported" and "not supported" as
+  insufficient evidence and "partially supported" as partial; both were read as supported.
+- **cli:** `pyeuropepmc claim verify` prints "N/A" for evidence without a relevance score instead of
+  raising `ValueError` after the verification has run.
+- **mcp:** `get_paper_details` validates `pmid`, `pmcid` and `doi` before it builds the Europe PMC
+  query. A value such as `123 OR TITLE:cancer` used to change the query.
+- **benchmark:** the archive path check compares paths instead of strings, so a member that resolves
+  to `bench_evil` next to the target `bench` is refused.
+
 ## [4.8.1] - 2026-12-16
 
 ### Fixed

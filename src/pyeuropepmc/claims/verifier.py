@@ -549,15 +549,19 @@ Respond ONLY with a valid JSON object of this exact form:
             pass
 
         # Fallback: scan for verdict keywords
+        # "unsupported" and "partially supported" contain "supported", so the negative and
+        # partial wordings are tested before the plain one.
         lower = llm_output.lower()
-        if "supported" in lower and "refuted" not in lower:
-            return Verdict.SUPPORTED, llm_output[:200]
-        elif "refuted" in lower or "contradict" in lower:
+        if "refuted" in lower or "contradict" in lower:
             return Verdict.REFUTED, llm_output[:200]
-        elif "insufficient" in lower or "not enough" in lower:
+        elif any(
+            w in lower for w in ("insufficient", "not enough", "unsupported", "not supported")
+        ):
             return Verdict.INSUFFICIENT_EVIDENCE, llm_output[:200]
         elif "partially" in lower:
             return Verdict.PARTIALLY_SUPPORTED, llm_output[:200]
+        elif "supported" in lower:
+            return Verdict.SUPPORTED, llm_output[:200]
         else:
             return Verdict.INSUFFICIENT_EVIDENCE, llm_output[:200]
 
