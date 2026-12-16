@@ -18,6 +18,18 @@ All notable changes to PyEuropePMC are documented here.
   query. A value such as `123 OR TITLE:cancer` used to change the query.
 - **benchmark:** the archive path check compares paths instead of strings, so a member that resolves
   to `bench_evil` next to the target `bench` is refused.
+- **analytics:** `remove_duplicates()` keeps every paper that has no value in the key column. It used
+  to reduce all papers without a DOI, PMID, PMCID or title to a single row. `disease_comparison_trends()`
+  counts no paper for a disease with an empty term list; it counted all of them.
+- **cache:** the default key of the `cached()` decorator depends on the order of the arguments.
+  `f(1, 2)` and `f(2, 1)`, or `f(items=[1, 2])` and `f(items=[2, 1])`, used to share one cache entry.
+- **builders:** `has_db_cross_references` is `True` when Europe PMC reports `hasDbCrossReferences: "Y"`;
+  it was inverted.
+- **mappers:** an enrichment result whose merged block contains `authors` is converted again;
+  `_determine_enrichment_data_structure()` returned no paper for it.
+- **models:** `TableRowEntity.normalize()` and `TableEntity.normalize()` keep empty cells and headers
+  so the columns stay aligned, and `JournalEntity.from_enrichment_dict()` reads `title` as well as
+  `display_name`, so `PaperEntity.from_enrichment_result()` no longer loses the journal title.
 - **fulltext:** `ReferenceResolver` queries `https://www.ebi.ac.uk/europepmc/webservices/rest/search`.
   The URL it used, `/europepmc/api/search`, answers 404, so every lookup by DOI, PMID or title
   failed and returned `None` without a message.

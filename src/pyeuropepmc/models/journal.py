@@ -247,7 +247,7 @@ class JournalEntity(BaseEntity):
             Journal entity with enrichment data
         """
         return cls(
-            title=journal_dict.get("display_name", ""),
+            title=journal_dict.get("display_name") or journal_dict.get("title") or "",
             issn=journal_dict.get("issn"),
             openalex_id=journal_dict.get("id"),
             publisher=journal_dict.get("publisher"),

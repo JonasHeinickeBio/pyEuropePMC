@@ -13,7 +13,7 @@ from collections import Counter
 from itertools import combinations
 import logging
 import re
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -390,15 +390,22 @@ def remove_duplicates(
     else:
         subset_col = column
 
+    # Papers without the key are all kept: drop_duplicates would treat their missing values
+    # as equal to each other and reduce them to one row.
+    def drop_repeated(frame: pd.DataFrame, keep_value: Any) -> pd.DataFrame:
+        has_key = frame[subset_col].notna() & (frame[subset_col].astype(str).str.strip() != "")
+        repeated = frame.duplicated(subset=subset_col, keep=keep_value) & has_key
+        return frame[~repeated]
+
     if keep == "most_cited":
         # Sort by citations descending, then keep first (most cited)
         df = df.sort_values("citedByCount", ascending=False)
-        df = df.drop_duplicates(subset=subset_col, keep="first")
+        df = drop_repeated(df, "first")
         df = df.sort_index()
     else:
         # keep should be "first" or "last"
         keep_value = "first" if keep not in ["first", "last"] else keep
-        df = df.drop_duplicates(subset=subset_col, keep=cast(Any, keep_value))
+        df = drop_repeated(df, keep_value)
 
     # Clean up temporary column
     if method == "title" and "_normalized" in df.columns:
@@ -1329,8 +1336,13 @@ def disease_comparison_trends(
 
     for disease_key, terms in disease_terms.items():
         # Create regex pattern for matching
-        pattern = "|".join(re.escape(term.lower()) for term in terms)
-        mask = df_text["combined_text"].str.contains(pattern, regex=True, na=False)
+        # An empty pattern matches every text, so a disease without terms matches nothing.
+        usable_terms = [term for term in terms if term and term.strip()]
+        if usable_terms:
+            pattern = "|".join(re.escape(term.lower()) for term in usable_terms)
+            mask = df_text["combined_text"].str.contains(pattern, regex=True, na=False)
+        else:
+            mask = pd.Series(False, index=df_text.index)
 
         matched = df_text[mask].dropna(subset=["pubYear"])
         total = len(matched)
