@@ -727,8 +727,8 @@ def _license_score(paper: dict[str, Any]) -> int:  # noqa: C901
     for raw_key in ("openalex_data", "unpaywall_data", "crossref_data"):
         raw = paper.get(raw_key)
         if isinstance(raw, dict):
-            for field in ("license", "license_url", "oa_status", "is_oa"):
-                v = raw.get(field)
+            for key in ("license", "license_url", "oa_status", "is_oa"):
+                v = raw.get(key)
                 if isinstance(v, str):
                     text += " " + v
                 elif isinstance(v, bool) and v:
