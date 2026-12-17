@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.3  # the ruff version poetry.lock resolves, which CI runs
+    rev: v0.17.7  # the ruff version poetry.lock resolves, which CI runs
     hooks:
       - id: ruff
         args: [--fix, src/, tests/]  # auto-fix issues where possible

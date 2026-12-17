@@ -35,7 +35,9 @@ class PromptTemplates:
             loader=FileSystemLoader(str(self.templates_dir)),
             trim_blocks=True,
             lstrip_blocks=True,
-            autoescape=True,
+            # The templates produce markdown for an LLM; HTML escaping would turn "&" in a
+            # title into "&amp;".
+            autoescape=False,  # nosec B701
         )
 
         # Register custom filters

@@ -120,7 +120,8 @@ class TestCitationConverterConvert:
     def test_convert_empty_bibtex(self, converter):
         pytest.importorskip("bibtexparser")
         result = converter.convert("@misc{empty,}", target_format="ris")
-        assert result == ""
+        # bibtexparser 1 drops an entry without fields, bibtexparser 2 keeps it as a bare record.
+        assert result in ("", "TY  - GEN\nER  - ")
 
     def test_convert_unknown_format_raises(self, converter):
         with pytest.raises(ValueError):

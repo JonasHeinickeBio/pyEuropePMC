@@ -571,13 +571,13 @@ class TestTableEntity:
         table = TableEntity(rows=[TableRowEntity(cells=["A"])])
         table.validate()  # Should not raise (TableRowEntity lacks indices)
 
-    def test_validate_headers_trimmed_when_empty(self):
-        """Test normalize removes empty headers."""
+    def test_normalize_keeps_empty_headers_in_place(self):
+        """Empty headers stay in place so the columns still line up with the cells."""
         table = TableEntity(
             headers=["Name", "", "Value", ""], rows=[TableRowEntity(cells=["A", "1", "B", "2"])]
         )
         table.normalize()
-        assert table.headers == ["Name", "Value"]
+        assert table.headers == ["Name", "", "Value", ""]
 
 
 class TestTableRowEntity:

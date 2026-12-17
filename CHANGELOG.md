@@ -4,6 +4,75 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+## [4.8.2] - 2026-12-16
+
+### Fixed
+
+- **agentic:** the decisions node of the LangGraph claim workflow lets LangGraph's pause (`GraphInterrupt`)
+  through. It caught every `Exception`, so a human-in-the-loop run recorded the pause as a failed
+  phase instead of waiting for the reviewer. The Jinja prompt templates no longer HTML-escape paper
+  data (`&` in a title reached the LLM as `&amp;`).
+- **claims:** the keyword fallback of the verdict parser reads "unsupported" and "not supported" as
+  insufficient evidence and "partially supported" as partial; both were read as supported.
+- **cli:** `pyeuropepmc claim verify` prints "N/A" for evidence without a relevance score instead of
+  raising `ValueError` after the verification has run.
+- **mcp:** `get_paper_details` validates `pmid`, `pmcid` and `doi` before it builds the Europe PMC
+  query. A value such as `123 OR TITLE:cancer` used to change the query.
+- **benchmark:** the archive path check compares paths instead of strings, so a member that resolves
+  to `bench_evil` next to the target `bench` is refused.
+- **analytics:** `remove_duplicates()` keeps every paper that has no value in the key column. It used
+  to reduce all papers without a DOI, PMID, PMCID or title to a single row. `disease_comparison_trends()`
+  counts no paper for a disease with an empty term list; it counted all of them.
+- **cache:** the default key of the `cached()` decorator depends on the order of the arguments.
+  `f(1, 2)` and `f(2, 1)`, or `f(items=[1, 2])` and `f(items=[2, 1])`, used to share one cache entry.
+- **builders:** `has_db_cross_references` is `True` when Europe PMC reports `hasDbCrossReferences: "Y"`;
+  it was inverted.
+- **mappers:** an enrichment result whose merged block contains `authors` is converted again;
+  `_determine_enrichment_data_structure()` returned no paper for it.
+- **models:** `TableRowEntity.normalize()` and `TableEntity.normalize()` keep empty cells and headers
+  so the columns stay aligned, and `JournalEntity.from_enrichment_dict()` reads `title` as well as
+  `display_name`, so `PaperEntity.from_enrichment_result()` no longer loses the journal title.
+- **fulltext:** `ReferenceResolver` queries `https://www.ebi.ac.uk/europepmc/webservices/rest/search`.
+  The URL it used, `/europepmc/api/search`, answers 404, so every lookup by DOI, PMID or title
+  failed and returned `None` without a message.
+- **fulltext:** `get_text_without_inline_elements()` removes the matched elements instead of
+  deleting their text everywhere in the paragraph. Removing `<sup>1</sup>` used to turn "1.5 and
+  1.6" into ".5 and .6".
+- **fulltext:** the sentence offsets of `RhetoricalHighlighter.highlight()` point into the text it
+  was given; they drifted when sentences were separated by more than one space or by a newline.
+- **fulltext:** `FullTextClient.analyze_download()` returns its failed report for an invalid PMC ID
+  when `output_dir` is set (it raised `NameError`), and `search_and_download_fulltext()` skips
+  records whose `pmcid` is `null` instead of raising `AttributeError`.
+- **literature:** the OpenAlex adapter rebuilds the abstract from every position of every word, so
+  repeated words are kept and the order is right.
+- **literature:** `FTPDownloader.extract_pdf_from_zip()` skips archive entries that resolve outside
+  the target directory.
+- **search:** the DOAJ client URL-encodes the query in the request path, and the arXiv client uses
+  `https://export.arxiv.org/api`.
+
+## [4.8.1] - 2026-12-16
+
+### Fixed
+
+- **mcp:** `search_papers` and `analyze_search` check the `sort` argument before sending a request.
+  Europe PMC sorts by `<FIELD> <asc|desc>`; a bare field such as `cited` made the API answer
+  HTTP 503, the retry layer used its whole budget on it, and the caller saw a misleading `NET001`
+  network error. The shorthands `cited`/`citations`, `date`/`newest` and `oldest` expand to
+  `CITED desc`, `P_PDATE_D desc` and `P_PDATE_D asc`, `relevance` leaves the order out, and
+  `<FIELD> asc|desc` is passed on with the field in upper case and the direction in lower case
+  (`score desc` works). Any other value raises a `ToolError` that names the valid forms, without a
+  request. `analyze_search` reports the order it applied. Closes #440.
+
+### Changed
+
+- **deps:** `poetry update`: the lock file moves every package to its latest release, except
+  `uuid-utils`, which `langchain-core` keeps below 1.0. `cachetools` 8 (Python 3.11 and later;
+  Python 3.10 stays on 7.3) and `cryptography` 51 are allowed, and every upper bound on the
+  runtime, extra and development dependencies is one major version higher (one minor for 0.x
+  packages), so a new major of a dependency is no longer held back by the declared range.
+- **deps:** `ruff` is 0.17.7 in the lock file and in the pre-commit hook. `bibtexparser` 2.x is
+  installed with the `bibliography` extra; the bibliography code supports 1.x and 2.x.
+
 ## [4.8.0] - 2026-11-08
 
 ### Added

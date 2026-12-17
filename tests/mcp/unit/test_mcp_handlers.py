@@ -119,10 +119,67 @@ class TestSearchPapers:
 
         result = _run(srv.search_papers(query="x", limit=10, sort="cited", result_type="lite"))
 
+        # "cited" is a shorthand: Europe PMC itself needs a field and a direction, and
+        # answers HTTP 503 to a bare field name (issue #440).
         client.search_all.assert_called_once_with(
-            "x", page_size=10, max_results=10, resultType="lite", sort="cited"
+            "x", page_size=10, max_results=10, resultType="lite", sort="CITED desc"
         )
         assert result == [{"title": "a"}]
+
+    def test_explicit_sort_is_passed_through(self):
+        client = MagicMock()
+        client.search_all.return_value = []
+        srv._client_cache.set(client)
+
+        _run(srv.search_papers(query="x", sort="P_PDATE_D asc"))
+
+        assert client.search_all.call_args.kwargs["sort"] == "P_PDATE_D asc"
+
+    def test_invalid_sort_is_refused_without_a_request(self):
+        client = MagicMock()
+        srv._client_cache.set(client)
+
+        with pytest.raises(ToolError, match="Europe PMC needs a field and a direction"):
+            _run(srv.search_papers(query="x", sort="sideways"))
+
+        client.search_all.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("given", "sent"),
+        [
+            ("score desc", "SCORE desc"),
+            ("cited DESC", "CITED desc"),
+            ("oldest", "P_PDATE_D asc"),
+            ("  p_pdate_d   asc ", "P_PDATE_D asc"),
+        ],
+    )
+    def test_the_normalised_sort_is_what_is_sent(self, given, sent):
+        client = MagicMock()
+        client.search_all.return_value = []
+        srv._client_cache.set(client)
+
+        _run(srv.search_papers(query="x", sort=given))
+
+        assert client.search_all.call_args.kwargs["sort"] == sent
+
+    @pytest.mark.parametrize("given", ["score", "first_pdate_d", "cited up", "cited desc extra"])
+    def test_a_sort_without_a_valid_direction_is_refused(self, given):
+        client = MagicMock()
+        srv._client_cache.set(client)
+
+        with pytest.raises(ToolError, match="Europe PMC needs a field and a direction"):
+            _run(srv.search_papers(query="x", sort=given))
+
+        client.search_all.assert_not_called()
+
+    def test_relevance_leaves_the_sort_out_of_the_request(self):
+        client = MagicMock()
+        client.search_all.return_value = []
+        srv._client_cache.set(client)
+
+        _run(srv.search_papers(query="x", sort="relevance"))
+
+        assert "sort" not in client.search_all.call_args.kwargs
 
     def test_no_sort_omits_kwarg(self):
         client = MagicMock()
@@ -963,3 +1020,33 @@ class TestGetPaperCitations:
         srv._article_client_cache.set(client)
         with pytest.raises(ToolError):
             _run(srv.get_paper_citations(pmid="1"))
+
+
+class TestGetPaperDetailsIdValidation:
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            {"pmid": "123 OR TITLE:cancer"},
+            {"pmid": "*cancer"},
+            {"pmcid": "PMC1 OR cancer"},
+            {"doi": '10.1/x" OR TITLE:cancer'},
+            {"doi": "10.1/x OR cancer"},
+        ],
+    )
+    def test_ids_with_query_syntax_are_refused_without_a_request(self, arguments):
+        client = MagicMock()
+        srv._client_cache.set(client)
+
+        with pytest.raises(ToolError):
+            _run(srv.get_paper_details(**arguments))
+
+        client.search_all.assert_not_called()
+
+    def test_pmcid_without_prefix_is_normalised(self):
+        client = MagicMock()
+        client.search_all.return_value = [{"title": "a"}]
+        srv._client_cache.set(client)
+
+        _run(srv.get_paper_details(pmcid="123"))
+
+        client.search_all.assert_called_once_with("ext_id:PMC123", page_size=1, max_results=1)

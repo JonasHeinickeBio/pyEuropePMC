@@ -1656,7 +1656,13 @@ def cached(
                 cache_key = key_func(*args, **kwargs)
             else:
                 # Default: use function name + args/kwargs
-                key_parts = {"func": func.__name__, "args": args, "kwargs": kwargs}
+                # repr keeps argument order: _normalize_value sorts lists and tuples, which
+                # would give f(1, 2) and f(2, 1) the same key.
+                key_parts = {
+                    "func": func.__name__,
+                    "args": repr(args),
+                    "kwargs": repr(sorted(kwargs.items())),
+                }
                 cache_key = cache_backend._normalize_key(key_prefix, None, **key_parts)
 
             # Try cache first

@@ -74,7 +74,7 @@ class ArxivClient(BaseLiteratureClient):
     ...     print(f"{paper.title} ({paper.source_id})")
     """
 
-    BASE_URL = "http://export.arxiv.org/api"
+    BASE_URL = "https://export.arxiv.org/api"
 
     def __init__(
         self,

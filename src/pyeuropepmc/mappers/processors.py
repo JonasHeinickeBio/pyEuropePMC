@@ -760,7 +760,7 @@ def _determine_enrichment_data_structure(
     if paper_data:
         # Direct paper structure (test compatibility)
         return paper_data, enrichment_data.get("authors", [])
-    elif merged_data and isinstance(merged_data, dict) and "authors" not in merged_data:
+    elif merged_data and isinstance(merged_data, dict):
         # Merged data is paper data
         return merged_data, merged_data.get("authors", [])
     else:

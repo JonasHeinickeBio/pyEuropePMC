@@ -1897,11 +1897,11 @@ class TestDetermineEnrichmentDataStructure:
         assert authors == []
 
     def test_merged_with_authors(self):
-        """Test merged data with authors key (falls to else, returns None)."""
+        """Merged data that carries the authors is the paper and the authors come with it."""
         data = {"merged": {"title": "Merged", "authors": [{"name": "Auth"}]}}
         paper, authors = _determine_enrichment_data_structure(data)
-        assert paper is None
-        assert authors == []
+        assert paper == data["merged"]
+        assert authors == [{"name": "Auth"}]
 
     def test_no_data(self):
         """Test with no matching keys."""

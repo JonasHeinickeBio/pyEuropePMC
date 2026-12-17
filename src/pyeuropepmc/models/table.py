@@ -52,7 +52,8 @@ class TableRowEntity(BaseEntity):
         """Normalize table row data (trim whitespace)."""
         from pyeuropepmc.models.utils import normalize_string_field
 
-        self.cells = [normalize_string_field(c) for c in self.cells if c]
+        # Empty cells stay: dropping them would shift the cells after them out of their columns.
+        self.cells = [normalize_string_field(c) or "" for c in self.cells]
 
         super().normalize()
 
@@ -130,7 +131,7 @@ class TableEntity(BaseEntity):
 
         # Normalize headers
         if self.headers:
-            self.headers = [normalize_string_field(h) for h in self.headers if h]
+            self.headers = [normalize_string_field(h) or "" for h in self.headers]
 
         # Normalize rows
         for row in self.rows:
