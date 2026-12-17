@@ -1,5 +1,7 @@
 # pyEuropePMC
 
+<p><a href="https://serverdex.io/server/io-github-jonasheinickebio-pyeuropepmc?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="PyEuropePMC — listed on Serverdex" width="123" height="40" loading="lazy"></a></p>
+
 pyEuropePMC is a Python library for searching Europe PMC, downloading full-text articles and turning their JATS XML into structured data. This page shows the first three things most people do with it and where to read next.
 
 ## What it does
