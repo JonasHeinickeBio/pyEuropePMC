@@ -8,6 +8,7 @@
 [![MCP server](https://img.shields.io/badge/MCP-server-30A46C?logo=modelcontextprotocol&logoColor=white)](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/src/pyeuropepmc/mcp/README.md)
 
 [![PyEuropePMC MCP server](https://mcprush.com/badge/pyeuropepmc-mcp/card.svg)](https://mcprush.com/to/pyeuropepmc-mcp?ref=badge)
+[![PyEuropePMC — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-jonasheinickebio-pyeuropepmc?utm_source=badge)
 
 **PyEuropePMC** is a Python client for [Europe PMC](https://europepmc.org/). It searches the literature, downloads open-access full text, and parses JATS XML into metadata, plain text and structured sections. It also ships a command-line tool and an MCP server for AI agents.
 
