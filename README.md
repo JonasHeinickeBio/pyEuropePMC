@@ -6,8 +6,16 @@
 [![codecov](https://codecov.io/gh/JonasHeinickeBio/pyEuropePMC/branch/main/graph/badge.svg)](https://codecov.io/gh/JonasHeinickeBio/pyEuropePMC)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/LICENSE)
 [![MCP server](https://img.shields.io/badge/MCP-server-30A46C?logo=modelcontextprotocol&logoColor=white)](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/src/pyeuropepmc/mcp/README.md)
+[![Downloads](https://img.shields.io/pypi/dm/pyeuropepmc.svg)](https://pypi.org/project/pyeuropepmc/)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://jonasheinickebio.github.io/pyEuropePMC/)
+[![Latest release](https://img.shields.io/github/v/release/JonasHeinickeBio/pyEuropePMC)](https://github.com/JonasHeinickeBio/pyEuropePMC/releases/latest)
+[![Last commit](https://img.shields.io/github/last-commit/JonasHeinickeBio/pyEuropePMC)](https://github.com/JonasHeinickeBio/pyEuropePMC/commits/main)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
 
 [![PyEuropePMC MCP server](https://mcprush.com/badge/pyeuropepmc-mcp/card.svg)](https://mcprush.com/to/pyeuropepmc-mcp?ref=badge)
+[![PyEuropePMC — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-jonasheinickebio-pyeuropepmc?utm_source=badge)
 
 **PyEuropePMC** is a Python client for [Europe PMC](https://europepmc.org/). It searches the literature, downloads open-access full text, and parses JATS XML into metadata, plain text and structured sections. It also ships a command-line tool and an MCP server for AI agents.
 
