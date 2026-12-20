@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "PyEuropePMC"
+type: software
+authors:
+  - family-names: Heinicke
+    given-names: Jonas
+    affiliation: "Helmholtz Centre for Infection Research (HZI)"
+repository-code: "https://github.com/JonasHeinickeBio/pyEuropePMC"
+url: "https://jonasheinickebio.github.io/pyEuropePMC/"
+license: MIT
+abstract: "Python client for Europe PMC and an MCP server: search the literature, read open-access full text, parse JATS XML, trace citations and build bibliographies."
+keywords:
+  - europe pmc
+  - pubmed
+  - bioinformatics
+  - literature search
+  - jats
+  - model context protocol
