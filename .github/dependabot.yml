@@ -1,13 +1,19 @@
 version: 2
 updates:
-  # Python dependencies via Poetry
+  # Python dependencies via Poetry.
+  # Version-update PRs are off: Dependabot re-resolves poetry.lock in a single
+  # environment, which drops the Python 3.11 splits and the optional extras
+  # (about 940 lines of locked packages) and leaves requirements.txt stale.
+  # Update with `poetry update --lock <package>` using the Poetry and export
+  # plugin versions pinned in .pre-commit-config.yaml. Security updates for
+  # vulnerable packages are not affected by this limit.
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "03:00"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels:
       - "dependencies"
       - "python"
