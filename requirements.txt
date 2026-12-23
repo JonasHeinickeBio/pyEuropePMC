@@ -11,7 +11,7 @@ certifi==2026.11.20 ; python_version >= "3.10" and python_version < "4.0"
 cffi==2.1.1 ; python_version >= "3.10" and python_version < "4.0" and platform_python_implementation != "PyPy"
 charset-normalizer==3.5.3 ; python_version >= "3.10" and python_version < "4.0"
 click==8.5.1 ; python_version >= "3.10" and python_version < "4.0"
-colorama==0.4.6 ; python_version >= "3.10" and python_version < "4.0" and (platform_system == "Windows" or sys_platform == "win32")
+colorama==0.4.6 ; python_version >= "3.10" and python_version < "4.0" and (sys_platform == "win32" or platform_system == "Windows")
 cryptography==51.0.1 ; python_version >= "3.10" and python_version < "4.0"
 defusedxml==0.7.1 ; python_version >= "3.10" and python_version < "4.0"
 diskcache==5.6.4 ; python_version >= "3.10" and python_version < "4.0"
