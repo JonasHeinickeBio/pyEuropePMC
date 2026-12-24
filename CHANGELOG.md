@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **enrich:** `ICiteClient` reads `field_citation_rate`, the name the iCite API uses;
+  `field_citation_ratio` was always `None` for live responses.
+- **enrich:** `DataCiteClient` keeps the `media` relationship, a single object in the DataCite
+  response; it came out as an empty list.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
