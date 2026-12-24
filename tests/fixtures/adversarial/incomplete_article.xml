@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<article>
+  <front><article-meta>
+    <title-group><article-title>Incomplete article</article-title></title-group>
+    <contrib-group><contrib contrib-type="author"><name/></contrib><contrib contrib-type="author"/></contrib-group>
+  </article-meta></front>
+  <body><sec/><table-wrap/><fig/></body>
+  <back><ref-list>
+    <ref><element-citation><article-title>Suffixed year</article-title><year>2020a</year></element-citation></ref>
+    <ref><element-citation><article-title>No year yet</article-title><year>in press</year></element-citation></ref>
+    <ref/>
+  </ref-list></back>
+</article>

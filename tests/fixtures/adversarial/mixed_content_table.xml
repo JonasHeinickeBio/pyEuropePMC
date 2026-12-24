@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<article xmlns:xlink="http://www.w3.org/1999/xlink">
+  <front><article-meta><article-id pub-id-type="doi">10.1234/adv</article-id><title-group><article-title>Adversarial fixture</article-title></title-group></article-meta></front>
+  <body><sec><title>Results</title>
+    <table-wrap id="t1"><label>Table 1</label><table>
+      <thead><tr><th colspan="100000">Drug <italic>and</italic> dose</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="999999">Alpha<sup>a</sup></td><td><list><list-item><p>first</p></list-item><list-item><p>second</p></list-item></list></td></tr>
+        <tr><td colspan="-3">5 <inline-formula>mg</inline-formula></td></tr>
+        <tr><td colspan="wide"><inline-graphic xlink:href="cell.gif"/></td></tr>
+        <tr/>
+        <tr><td><table><tbody><tr><td>inner</td></tr></tbody></table></td></tr>
+      </tbody>
+    </table></table-wrap>
+  </sec></body>
+</article>
