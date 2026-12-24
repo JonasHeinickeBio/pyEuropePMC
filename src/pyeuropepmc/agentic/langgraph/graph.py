@@ -309,14 +309,16 @@ class SupervisorClaimWorkflow:
 
         graph = self.compile()
         final_state: dict[str, Any] = {}
-        for step in graph.stream(
+        for mode, chunk in graph.stream(
             initial_state,
             config=config or {"configurable": {"thread_id": initial_state["workflow_id"]}},
+            stream_mode=["updates", "values"],
         ):
-            yield step
-            for _node_name, update in step.items():
-                if isinstance(update, dict):
-                    final_state.update(update)
+            # "values" chunks are the full state with the list reducers applied.
+            if mode == "values":
+                final_state = chunk
+            else:
+                yield chunk
 
         return final_state
 
@@ -338,15 +340,19 @@ class SupervisorClaimWorkflow:
         retry_count = state.get("retry_count", 0)
         max_retries = state.get("max_retries", 2)
 
-        # If a sub-agent just failed, handle retry
-        errors = state.get("errors", [])
-        recent_errors = [e for e in errors if self._is_recent_subagent_error(e, phase)]
+        # A phase's errors count only while it is incomplete, so a successful retry ends them.
+        # One error per failed attempt gives each sub-agent its own retry budget.
+        failures = 0
+        flag = SUPERVISOR_PHASE_TO_FLAG.get(phase)
+        if flag and not state.get(flag):
+            errors = state.get("errors", [])
+            failures = sum(self._is_recent_subagent_error(e, phase) for e in errors)
 
-        if recent_errors and retry_count < max_retries:
+        if failures and failures <= max_retries:
             logger.warning(
                 "[supervisor] Retrying phase '%s' (attempt %d/%d)",
                 phase,
-                retry_count + 1,
+                failures,
                 max_retries,
             )
             return {
@@ -357,12 +363,22 @@ class SupervisorClaimWorkflow:
             }
 
         # If too many retries, mark as failed
-        if recent_errors and retry_count >= max_retries:
+        if failures:
             logger.error("[supervisor] Max retries reached for phase '%s'", phase)
             return {
                 "supervisor_phase": "failed",
                 "workflow_progress": -1.0,
                 "errors": [f"supervisor: max retries reached for {phase}"],
+                "current_node": "supervisor",
+            }
+
+        # A sub-agent that skipped for lack of claims would be routed to again forever.
+        last = (state.get("agent_messages") or [{}])[-1]
+        if last.get("agent") == phase and last.get("action") == "skipped":
+            return {
+                "supervisor_phase": "done",
+                "workflow_progress": 1.0,
+                "improved_text": state.get("source_text", ""),
                 "current_node": "supervisor",
             }
 

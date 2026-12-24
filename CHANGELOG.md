@@ -4,6 +4,23 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **agentic:** the LangGraph claim workflow no longer repeats a phase whose retry succeeded and then
+  marks the run as failed. `max_retries` applies to each sub-agent separately; `retry_count` is
+  still the total for the run.
+- **claims:** `ClaimWriter` numbers bibliography entries in order, so ids are unique and the
+  `[refN]` markers in the text point at the right paper. Each entry's `claims` list now includes
+  every claim that cites the paper.
+- **claims:** `run_full_workflow(auto_accept=True)` (and a run without Rich) accepts only supported and
+  partially supported claims; it accepted everything that was not refuted. `ClaimWriter` leaves
+  out unchecked claims unless the user accepted them.
+- **agentic:** `run_supervisor_graph(progress_callback=...)` and the return value of
+  `SupervisorClaimWorkflow.stream()` hold the full final state; `errors` and `agent_messages`
+  kept only the last node's entries.
+- **agentic:** the claim workflow finishes with the text unchanged when no claims are found. It
+  looped until LangGraph raised `GraphRecursionError`.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

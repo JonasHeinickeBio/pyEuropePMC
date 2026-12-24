@@ -17,6 +17,7 @@ from typing import Any
 from pyeuropepmc.agentic.llm_client import LLMClient, create_llm_client
 from pyeuropepmc.claims.models import (
     Claim,
+    ClaimEvidence,
     ClaimReport,
     ClaimSet,
     Verdict,
@@ -140,7 +141,7 @@ class ClaimWriter:
                 continue
 
             # No explicit user decision: auto-filter based on verdict + evidence
-            if claim.verdict in (Verdict.REFUTED, Verdict.UNVERIFIABLE):
+            if claim.verdict in (Verdict.REFUTED, Verdict.UNVERIFIABLE, Verdict.NOT_CHECKED):
                 continue
             if claim.verdict == Verdict.SUPPORTED and not claim.evidence:
                 continue
@@ -151,32 +152,46 @@ class ClaimWriter:
 
     def _build_bibliography(self, claims: list[Claim]) -> list[dict[str, Any]]:
         """Build a bibliography from claim evidence."""
-        seen_sources: set[str] = set()
-        bibliography = []
+        entries: dict[str, dict[str, Any]] = {}
 
-        for i, claim in enumerate(claims):
+        for claim in claims:
             for ev in claim.evidence:
-                source_key = ev.source or f"{ev.paper_title}_{ev.authors}"
-                if source_key in seen_sources:
-                    continue
-                seen_sources.add(source_key)
+                key = self._source_key(ev.source, ev.paper_title, ev.authors)
+                entry = entries.get(key)
+                if entry is None:
+                    entry = entries[key] = {
+                        "id": f"ref{len(entries) + 1}",
+                        "type": "article",
+                        "title": ev.paper_title,
+                        "author": ev.authors,
+                        "year": str(ev.year) if ev.year else "",
+                        "journal": ev.journal or "",
+                        "source": ev.source,
+                        "source_type": ev.source_type,
+                        "url": ev.url or "",
+                        "citation_count": ev.citation_count,
+                        "claims": [],
+                    }
+                if claim.id not in entry["claims"]:
+                    entry["claims"].append(claim.id)
 
-                entry = {
-                    "id": f"ref{i + 1}",
-                    "type": "article",
-                    "title": ev.paper_title,
-                    "author": ev.authors,
-                    "year": str(ev.year) if ev.year else "",
-                    "journal": ev.journal or "",
-                    "source": ev.source,
-                    "source_type": ev.source_type,
-                    "url": ev.url or "",
-                    "citation_count": ev.citation_count,
-                    "claims": [claim.id for claim in claims if ev in claim.evidence],
-                }
-                bibliography.append(entry)
+        return list(entries.values())
 
-        return bibliography
+    @staticmethod
+    def _source_key(source: str, title: str, authors: str) -> str:
+        """Identify a paper; evidence without a source id falls back to title and authors."""
+        return source or f"{title}_{authors}"
+
+    def _ref_id(self, ev: ClaimEvidence, bibliography: list[dict[str, Any]]) -> str | None:
+        """Return the id of the bibliography entry for one piece of evidence."""
+        key = self._source_key(ev.source, ev.paper_title, ev.authors)
+        for entry in bibliography:
+            entry_key = self._source_key(
+                entry["source"], entry.get("title", ""), entry.get("author", "")
+            )
+            if entry_key == key:
+                return str(entry["id"])
+        return None
 
     def _llm_improve_text(
         self,
@@ -192,24 +207,15 @@ class ClaimWriter:
         """
         claims_text = []
         for i, claim in enumerate(claims):
-            evidence_refs = []
-            for _j, ev in enumerate(claim.evidence[:2]):
-                bib_idx = next(
-                    (
-                        k
-                        for k, b in enumerate(bibliography)
-                        if b["source"] == ev.source or b["id"] == f"ref{k + 1}"
-                    ),
-                    None,
-                )
-                if bib_idx is not None:
-                    evidence_refs.append(f"ref{bib_idx + 1}")
+            evidence_refs = [
+                ref for ev in claim.evidence[:2] if (ref := self._ref_id(ev, bibliography))
+            ]
 
             claims_text.append(
                 f"[Claim {i + 1}] {claim.text}\n"
                 f"  Verdict: {claim.verdict.value}\n"
                 f"  Evidence: {', '.join(f'[{r}]' for r in evidence_refs) if evidence_refs else 'No direct citation'}\n"
-                f"  Supporting papers: {ev.paper_title[:80] if claim.evidence else 'N/A'}"
+                f"  Supporting papers: {claim.evidence[0].paper_title[:80] if claim.evidence else 'N/A'}"
             )
 
         bib_text = "\n".join(
@@ -270,14 +276,11 @@ Improved text:
             if not claim.evidence:
                 continue
 
-            bib_refs = []
-            for ev in claim.evidence[:1]:  # Use top evidence
-                bib_idx = next(
-                    (k for k, b in enumerate(bibliography) if b["source"] == ev.source),
-                    None,
-                )
-                if bib_idx is not None:
-                    bib_refs.append(f"ref{bib_idx + 1}")
+            bib_refs = [
+                ref
+                for ev in claim.evidence[:1]  # Use top evidence
+                if (ref := self._ref_id(ev, bibliography))
+            ]
 
             if not bib_refs:
                 continue
