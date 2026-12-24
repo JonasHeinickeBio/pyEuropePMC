@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **agentic:** `screen_papers()` includes the papers in its cache key. A second call with the same
+  criteria and a different paper list returned the first list's screening.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

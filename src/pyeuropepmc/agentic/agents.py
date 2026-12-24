@@ -7,6 +7,8 @@ This module provides:
 """
 
 from abc import ABC, abstractmethod
+import hashlib
+import json
 import logging
 from typing import Any
 
@@ -475,7 +477,11 @@ class SmartCitationAnalysis(BaseAgent):
             logger.warning("No papers to screen")
             return None
 
-        cache_key = f"paper_screening:{hash(tuple(c for c in inclusion_criteria))}:{hash(tuple(c for c in exclusion_criteria))}"
+        # Paper order is part of the key because the result refers to papers by index.
+        screened = json.dumps(
+            [inclusion_criteria, exclusion_criteria, papers], sort_keys=True, default=str
+        )
+        cache_key = f"paper_screening:{hashlib.sha256(screened.encode()).hexdigest()}"
         if cache_key in self._analysis_cache:
             return self._analysis_cache[cache_key]
 
