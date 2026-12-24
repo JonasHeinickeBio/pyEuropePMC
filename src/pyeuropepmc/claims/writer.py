@@ -141,7 +141,7 @@ class ClaimWriter:
                 continue
 
             # No explicit user decision: auto-filter based on verdict + evidence
-            if claim.verdict in (Verdict.REFUTED, Verdict.UNVERIFIABLE):
+            if claim.verdict in (Verdict.REFUTED, Verdict.UNVERIFIABLE, Verdict.NOT_CHECKED):
                 continue
             if claim.verdict == Verdict.SUPPORTED and not claim.evidence:
                 continue

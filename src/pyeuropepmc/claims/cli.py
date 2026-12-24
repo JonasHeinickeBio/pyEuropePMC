@@ -57,7 +57,7 @@ def run_full_workflow(
     skip_llm : bool, optional
         Skip LLM-dependent steps (default: False)
     auto_accept : bool, optional
-        Auto-accept all claims without user interaction (default: False)
+        Accept supported and partially supported claims without asking (default: False)
     bibliography_format : str, optional
         Output format: "bibtex", "ris", or "csl" (default: "bibtex")
 
@@ -168,10 +168,10 @@ def _get_user_decisions(
 
     if auto_accept or not RICH_AVAILABLE:
         for claim in claim_set.claims:
-            if claim.verdict == Verdict.REFUTED:
-                decisions[claim.id] = False
-            else:
-                decisions[claim.id] = True
+            decisions[claim.id] = claim.verdict in (
+                Verdict.SUPPORTED,
+                Verdict.PARTIALLY_SUPPORTED,
+            )
         return decisions
 
     console = Console()
@@ -325,7 +325,9 @@ def cli_main():
     parser.add_argument("--file", "-f", help="Read text from file")
     parser.add_argument("--output", "-o", default="./claim_output", help="Output directory")
     parser.add_argument("--skip-llm", action="store_true", help="Skip LLM steps")
-    parser.add_argument("--auto-accept", action="store_true", help="Auto-accept all claims")
+    parser.add_argument(
+        "--auto-accept", action="store_true", help="Accept supported claims without asking"
+    )
     parser.add_argument("--bib-format", choices=["bibtex", "ris", "csl"], default="bibtex")
 
     args = parser.parse_args()
