@@ -299,21 +299,23 @@ class ReferenceResolver:
             self._search_client = SearchClient()
         return self._search_client
 
+    def _search_papers(self, query: str, limit: int) -> list[dict[str, Any]]:
+        """Return the hits of a Europe PMC JSON search."""
+        response = self._get_search_client().search(query, pageSize=limit)
+        if not isinstance(response, dict):
+            raise TypeError(
+                f"Europe PMC search returned {type(response).__name__}, expected a JSON object"
+            )
+        papers: list[dict[str, Any]] = response.get("resultList", {}).get("result", [])
+        return papers
+
     def _resolve_via_pmc(self, query: str) -> Reference | None:
         """Resolve via Europe PMC search."""
-        client = self._get_search_client()
-        results = client.search(query, pageSize=1)
-        papers = (
-            results.get("results", [])
-            if isinstance(results, dict)
-            else list(results)[:1]
-            if results
-            else []
-        )
+        papers = self._search_papers(query, 1)
         if not papers:
             return None
 
-        paper = papers[0] if isinstance(papers, list) else papers
+        paper = papers[0]
         if isinstance(paper, dict):
             ref = Reference(source="europe_pmc")
             ref.title = paper.get("title")
@@ -334,15 +336,7 @@ class ReferenceResolver:
 
     def _search_pmc(self, query: str, limit: int = 5) -> list[Reference]:
         """Search Europe PMC by title/author."""
-        client = self._get_search_client()
-        results = client.search(query, pageSize=limit)
-        papers = (
-            results.get("results", [])
-            if isinstance(results, dict)
-            else list(results)[:limit]
-            if results
-            else []
-        )
+        papers = self._search_papers(query, limit)
         refs: list[Reference] = []
         for paper in papers:
             if isinstance(paper, dict):

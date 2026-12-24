@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **bibliography:** `ReferenceResolver` reads Europe PMC hits from `resultList.result`. It read a
+  `results` key that the API does not send, so PMID, PMCID and `source="pmc"` lookups found nothing.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

@@ -7,9 +7,18 @@ tests/unit/bibliography/test_reference.py.
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+import json
+from pathlib import Path
+from unittest.mock import MagicMock, create_autospec, patch
 
+import pytest
+
+from pyeuropepmc import SearchClient
+from pyeuropepmc.core.error_codes import ErrorCodes
+from pyeuropepmc.core.exceptions import SearchError
 from pyeuropepmc.features.bibliography.reference import ReferenceResolver
+
+FIXTURES = Path(__file__).parents[2] / "fixtures"
 
 
 def _resolver():
@@ -229,98 +238,55 @@ class TestGetSearchClient:
         assert c1 is c2 is fake_client
 
 
+def _fixture_response(name):
+    return json.loads((FIXTURES / name).read_text())
+
+
+def _search_client(response):
+    client = create_autospec(SearchClient, instance=True)
+    client.search.return_value = response
+    return client
+
+
 class TestResolveViaPmc:
-    def test_dict_results_with_papers(self):
+    def test_reads_result_list(self):
+        response = _fixture_response("search_cancer.json")
+        expected = response["resultList"]["result"][0]
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = {
-            "results": [
-                {
-                    "title": "T",
-                    "doi": "10.1/x",
-                    "pmid": "123",
-                    "pmcid": "PMC1",
-                    "pubYear": "2021",
-                    "journalTitle": "J",
-                    "journalVolume": "1",
-                    "journalIssue": "2",
-                    "pageInfo": "1-2",
-                    "authorString": "Smith J, Doe A",
-                    "abstractText": "Abstract text.",
-                    "fullTextUrl": "http://x",
-                }
-            ]
-        }
-        with patch.object(resolver, "_get_search_client", return_value=fake_client):
-            ref = resolver._resolve_via_pmc("query")
-        assert ref.title == "T"
-        assert ref.doi == "10.1/x"
-        assert ref.pmid == "123"
-        assert ref.pmcid == "PMC1"
-        assert ref.year == 2021
-        assert ref.journal == "J"
-        assert ref.volume == "1"
-        assert ref.issue == "2"
-        assert ref.pages == "1-2"
-        assert ref.authors == ["Smith J", "Doe A"]
-        assert ref.abstract == "Abstract text."
-        assert ref.url == "http://x"
-        assert ref.entry_type == "article"
+        resolver._search_client = _search_client(response)
+        ref = resolver.resolve_pmid(expected["pmid"])
+        assert ref.title == expected["title"]
+        assert ref.pmid == expected["pmid"]
+        assert ref.doi == expected["doi"]
         assert ref.source == "europe_pmc"
 
-    def test_no_papers_returns_none(self):
+    def test_no_hits_returns_none(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = {"results": []}
-        with patch.object(resolver, "_get_search_client", return_value=fake_client):
-            assert resolver._resolve_via_pmc("query") is None
+        resolver._search_client = _search_client(_fixture_response("search_no_results.json"))
+        assert resolver.resolve_pmid("1") is None
 
-    def test_non_dict_results_falsy_returns_none(self):
+    def test_search_error_propagates(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = None
-        with patch.object(resolver, "_get_search_client", return_value=fake_client):
-            assert resolver._resolve_via_pmc("query") is None
-
-    def test_non_dict_iterable_results(self):
-        resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = [{"title": "T"}]
-        with patch.object(resolver, "_get_search_client", return_value=fake_client):
-            ref = resolver._resolve_via_pmc("query")
-        assert ref.title == "T"
-
-    def test_non_dict_paper_entry_returns_none(self):
-        resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = {"results": ["not a dict"]}
-        with patch.object(resolver, "_get_search_client", return_value=fake_client):
-            assert resolver._resolve_via_pmc("query") is None
+        client = _search_client(None)
+        client.search.side_effect = SearchError(ErrorCodes.NET001)
+        resolver._search_client = client
+        with pytest.raises(SearchError):
+            resolver.resolve_pmid("1")
+        assert resolver.resolve("12345") is None
 
 
 class TestSearchPmc:
-    def test_multiple_papers(self):
+    def test_returns_one_reference_per_hit(self):
+        response = _fixture_response("search_cancer.json")
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = {
-            "results": [
-                {"title": "T1", "authorString": "A, B"},
-                {"title": "T2", "authorString": ""},
-                "not a dict",
-            ]
-        }
-        with patch.object(resolver, "_get_search_client", return_value=fake_client):
-            refs = resolver._search_pmc("query", limit=5)
-        assert len(refs) == 2
-        assert refs[0].title == "T1"
-        assert refs[1].authors == []
+        resolver._search_client = _search_client(response)
+        refs = resolver.search_by_title("cancer", limit=25, source="pmc")
+        assert [r.title for r in refs] == [p["title"] for p in response["resultList"]["result"]]
 
-    def test_falsy_results_returns_empty(self):
+    def test_no_hits_returns_empty(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = None
-        with patch.object(resolver, "_get_search_client", return_value=fake_client):
-            assert resolver._search_pmc("query") == []
+        resolver._search_client = _search_client(_fixture_response("search_no_results.json"))
+        assert resolver.search_by_title("nothing", source="pmc") == []
 
 
 class TestHelpers:

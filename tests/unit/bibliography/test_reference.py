@@ -1,5 +1,6 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import create_autospec, patch
 
+from pyeuropepmc import SearchClient
 from pyeuropepmc.features.bibliography.models import Reference
 from pyeuropepmc.features.bibliography.reference import (
     IdentifierType,
@@ -41,19 +42,21 @@ class TestReferenceResolver:
 
     @patch("pyeuropepmc.features.bibliography.reference.ReferenceResolver._get_search_client")
     def test_resolve_pmid(self, mock_get_client):
-        mock_client = MagicMock()
+        mock_client = create_autospec(SearchClient, instance=True)
         mock_get_client.return_value = mock_client
         mock_client.search.return_value = {
-            "results": [
-                {
-                    "title": "PM Paper",
-                    "doi": "10.1234/b",
-                    "pmid": "12345678",
-                    "pubYear": "2020",
-                    "journalTitle": "J",
-                    "authorString": "Doe, J",
-                }
-            ]
+            "resultList": {
+                "result": [
+                    {
+                        "title": "PM Paper",
+                        "doi": "10.1234/b",
+                        "pmid": "12345678",
+                        "pubYear": "2020",
+                        "journalTitle": "J",
+                        "authorString": "Doe J.",
+                    }
+                ]
+            }
         }
         resolver = ReferenceResolver()
         result = resolver.resolve_pmid("12345678")
