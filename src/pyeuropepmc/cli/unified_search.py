@@ -41,7 +41,7 @@ def search(
             "-s",
             "--source",
             help="Sources to search (europepmc, pubmed, arxiv, semantic_scholar, openalex, "
-            "clinicaltrials, zenodo, doaj, dblp, hal, core)",
+            "biorxiv, medrxiv, clinicaltrials, zenodo, doaj, dblp, hal, core)",
         ),
     ] = ["europepmc", "pubmed", "arxiv"],
     limit: Annotated[int, typer.Option("-l", "--limit", help="Max results per source")] = 25,
