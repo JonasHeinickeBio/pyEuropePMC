@@ -132,6 +132,35 @@ class CrossRefClient(BaseEnrichmentClient):
             identifier=normalized_doi,
         )
 
+    def search(self, query: str, rows: int = 5) -> list[dict[str, Any]]:
+        """
+        Search CrossRef works by title or citation string.
+
+        Parameters
+        ----------
+        query : str
+            Title or partial citation.
+        rows : int, optional
+            Maximum number of records (default: 5).
+
+        Returns
+        -------
+        list of dict
+            Raw CrossRef work records, best match first.
+
+        Raises
+        ------
+        APIClientError
+            If the request fails.
+        """
+        response = self._make_request(
+            endpoint="", params={"query.bibliographic": query, "rows": rows}
+        )
+        if response is None:
+            return []
+        items: list[dict[str, Any]] = response.get("message", {}).get("items", [])
+        return items
+
     def _parse_crossref_response(self, message: dict[str, Any]) -> dict[str, Any] | None:
         """
         Parse CrossRef API response into normalized metadata.

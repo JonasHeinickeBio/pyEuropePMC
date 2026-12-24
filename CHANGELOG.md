@@ -4,6 +4,17 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **bibliography:** `ReferenceResolver` reads Europe PMC hits from `resultList.result`. It read a
+  `results` key that the API does not send, so PMID, PMCID and `source="pmc"` lookups found nothing.
+- **bibliography:** `ReferenceResolver.search_by_title()` works with the default `source="crossref"`.
+  It called a `CrossRefClient.search()` method that did not exist and raised `AttributeError`;
+  `CrossRefClient.search()` now queries CrossRef by title or citation.
+- **bibliography:** `ReferenceResolver` maps the fields its clients return. CrossRef results get
+  `year`, `pages` and organisation authors, which were empty. Europe PMC lookups request
+  `resultType="core"`, so journal, volume, issue, abstract and URL are filled.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
