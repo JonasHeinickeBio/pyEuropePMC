@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **mappers:** institution URIs built from author affiliations use a SHA-256 digest of the name instead of
+  Python's `hash()`, which gave a different URI in every process and only 10000 possible values. The
+  institution URIs of existing graphs change once.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
