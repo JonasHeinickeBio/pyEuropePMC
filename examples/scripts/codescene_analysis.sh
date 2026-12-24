@@ -5,6 +5,9 @@
 
 set -e
 
+# src/ and .env are relative to the repository root
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
 # Load environment variables from .env file if it exists
 if [ -f ".env" ]; then
     echo "🔧 Loading environment variables from .env file..."

@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 # Add src to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from pyeuropepmc.features.fulltext.fulltext_parser import FullTextXMLParser
 from pyeuropepmc.builders import build_paper_entities
@@ -23,10 +23,10 @@ from pyeuropepmc.mappers import RDFMapper
 def load_sample_xml():
     """Load a sample PMC XML file for demonstration."""
     # Try to find a test fixture
+    repo_root = Path(__file__).resolve().parents[2]
     fixture_paths = [
-        "tests/fixtures/fulltext_downloads/PMC3359999.xml",
-        "../tests/fixtures/fulltext_downloads/PMC3359999.xml",
-        "PMC3258128.xml",  # From project root
+        repo_root / "tests" / "fixtures" / "fulltext_downloads" / "PMC3359999.xml",
+        repo_root / "PMC3258128.xml",
     ]
 
     for path in fixture_paths:
