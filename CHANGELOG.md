@@ -4,6 +4,14 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **builders:** `build_paper_entities()` no longer raises `ValueError` or `TypeError` on a year that is
+  not a plain number. A reference year such as `2020a` gives 2020; `in press`, or a missing or empty
+  `pubYear` in the search record, gives no year.
+- **fulltext:** a failure in `get_full_text_sections_structured()` reports its cause. The message was
+  "Content cannot be None or empty".
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

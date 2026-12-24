@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<article xmlns:xlink="urn:not-xlink">
+  <front><article-meta><article-id pub-id-type="doi">10.1234/adv</article-id><title-group><article-title>Adversarial fixture</article-title></title-group></article-meta></front>
+  <body><sec><title>Results</title>
+    <fig id="f1"><label>Figure 1</label><graphic xlink:href="figure.jpg"/></fig>
+  </sec></body>
+</article>
