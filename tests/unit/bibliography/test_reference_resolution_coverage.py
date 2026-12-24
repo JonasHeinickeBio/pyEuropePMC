@@ -137,51 +137,60 @@ class TestGetCrossrefClient:
         assert client1 is client2 is fake_client
 
 
+def _crossref_client(message):
+    """A real CrossRefClient whose HTTP session answers with ``message``."""
+    client = CrossRefClient(rate_limit_delay=0)
+    response = create_autospec(requests.Response, instance=True)
+    response.status_code = 200
+    response.json.return_value = {"status": "ok", "message": message}
+    client.session.get = create_autospec(client.session.get, return_value=response)
+    return client
+
+
 class TestResolveViaCrossref:
     def test_no_data_returns_none(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.enrich.return_value = None
-        with patch.object(resolver, "_get_crossref_client", return_value=fake_client):
-            assert resolver._resolve_via_crossref("10.1/x") is None
+        client = create_autospec(CrossRefClient, instance=True)
+        client.enrich.return_value = None
+        resolver._crossref_client = client
+        assert resolver._resolve_via_crossref("10.1234/x") is None
+        client.enrich.assert_called_once_with(doi="10.1234/x")
 
-    def test_full_mapping(self):
+    def test_maps_the_client_output(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.enrich.return_value = {
-            "title": "A Title",
-            "journal": "Nature",
-            "volume": "10",
-            "issue": "2",
-            "pages": "1-10",
-            "publisher": "NPG",
-            "authors": [{"family": "Smith", "given": "J"}, "Doe A"],
-            "abstract": "An abstract.",
-            "url": "http://x",
-            "type": "journal-article",
-            "issued": {"date-parts": [[2020, 1]]},
-        }
-        with patch.object(resolver, "_get_crossref_client", return_value=fake_client):
-            ref = resolver._resolve_via_crossref("10.1/x")
-        assert ref.doi == "10.1/x"
+        resolver._crossref_client = _crossref_client(
+            {
+                "title": ["A Title"],
+                "container-title": ["Nature"],
+                "volume": "10",
+                "issue": "2",
+                "page": "1-10",
+                "publisher": "NPG",
+                "author": [{"family": "Smith", "given": "J"}, {"name": "The Consortium"}],
+                "abstract": "An abstract.",
+                "type": "journal-article",
+                "published": {"date-parts": [[2020, 1, 5]]},
+            }
+        )
+        ref = resolver.resolve_doi("10.1234/x")
+        assert ref.source == "crossref"
+        assert ref.doi == "10.1234/x"
         assert ref.title == "A Title"
         assert ref.journal == "Nature"
         assert ref.volume == "10"
         assert ref.issue == "2"
         assert ref.pages == "1-10"
         assert ref.publisher == "NPG"
-        assert ref.authors == ["Smith, J", "Doe A"]
+        assert ref.authors == ["Smith, J", "The Consortium"]
         assert ref.abstract == "An abstract."
-        assert ref.url == "http://x"
         assert ref.entry_type == "article"
         assert ref.year == 2020
 
-    def test_authors_not_a_list_left_default(self):
+    def test_missing_date_leaves_year_empty(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.enrich.return_value = {"title": "T", "authors": "not a list"}
-        with patch.object(resolver, "_get_crossref_client", return_value=fake_client):
-            ref = resolver._resolve_via_crossref("10.1/x")
+        resolver._crossref_client = _crossref_client({"title": ["T"]})
+        ref = resolver.resolve_doi("10.1234/x")
+        assert ref.year is None
         assert ref.authors == []
 
 
@@ -257,8 +266,27 @@ def _search_client(response):
 
 
 class TestResolveViaPmc:
+    def test_maps_a_core_record(self):
+        response = _fixture_response("search_cancer_core.json")
+        paper = response["resultList"]["result"][0]
+        resolver = _resolver()
+        resolver._search_client = _search_client(response)
+        ref = resolver.resolve_pmid(paper["pmid"])
+        resolver._search_client.search.assert_called_once_with(
+            f"EXT_ID:{paper['pmid']} AND SRC:MED", pageSize=1, resultType="core"
+        )
+        info = paper["journalInfo"]
+        assert ref.journal == info["journal"]["title"]
+        assert ref.volume == info["volume"]
+        assert ref.issue == info["issue"]
+        assert ref.pages == paper["pageInfo"]
+        assert ref.abstract == paper.get("abstractText")
+        assert ref.url == paper["fullTextUrlList"]["fullTextUrl"][0]["url"]
+        assert ref.authors == ["Schoenfeld JD", "Haas-Kogan DA", "O'Neill AF"]
+        assert ref.entry_type == "article"
+
     def test_reads_result_list(self):
-        response = _fixture_response("search_cancer.json")
+        response = _fixture_response("search_cancer_core.json")
         expected = response["resultList"]["result"][0]
         resolver = _resolver()
         resolver._search_client = _search_client(response)
@@ -285,7 +313,7 @@ class TestResolveViaPmc:
 
 class TestSearchPmc:
     def test_returns_one_reference_per_hit(self):
-        response = _fixture_response("search_cancer.json")
+        response = _fixture_response("search_cancer_core.json")
         resolver = _resolver()
         resolver._search_client = _search_client(response)
         refs = resolver.search_by_title("cancer", limit=25, source="pmc")
@@ -318,25 +346,6 @@ class TestHelpers:
 
     def test_safe_int_invalid(self):
         assert ReferenceResolver._safe_int("not a number") is None
-
-    def test_extract_year_published_print(self):
-        data = {"published_print": {"date-parts": [[2019, 6]]}}
-        assert ReferenceResolver._extract_year(data) == 2019
-
-    def test_extract_year_falls_through_keys(self):
-        data = {"issued": {"date-parts": [[2018]]}}
-        assert ReferenceResolver._extract_year(data) == 2018
-
-    def test_extract_year_no_date_fields(self):
-        assert ReferenceResolver._extract_year({}) is None
-
-    def test_extract_year_empty_date_parts(self):
-        data = {"created": {"date-parts": []}}
-        assert ReferenceResolver._extract_year(data) is None
-
-    def test_extract_year_bad_value(self):
-        data = {"created": {"date-parts": [["not-a-year"]]}}
-        assert ReferenceResolver._extract_year(data) is None
 
     def test_parse_author_string_empty(self):
         assert ReferenceResolver._parse_author_string("") == []
