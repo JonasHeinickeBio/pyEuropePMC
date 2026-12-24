@@ -250,6 +250,8 @@ class RDFMapper:
         """
         Map entity fields to RDF triples based on configuration.
 
+        Relationships are not mapped here; see :meth:`map_relationships`.
+
         Parameters
         ----------
         g : Graph
@@ -280,32 +282,6 @@ class RDFMapper:
             # Map multi-value fields
             self._map_multi_value_fields(g, subject, entity, mapping, context)
 
-            # Map relationships
-            self._map_relationships(g, subject, entity, mapping, context)
-
-    def _map_relationships(
-        self,
-        g: Any,
-        subject: URIRef,
-        entity: Any,
-        mapping: dict[str, Any],
-        context: URIRef | None = None,
-    ) -> None:
-        """Map entity relationships to RDF triples."""
-
-        relationships_mapping = mapping.get("relationships", {})
-
-        for rel_name, rel_config in relationships_mapping.items():
-            predicate_str = rel_config.get("predicate")
-            inverse_predicate = rel_config.get("inverse")
-
-            if predicate_str:
-                related_objs = self._get_related_objects(entity, rel_name, None)
-                if related_objs:
-                    self._add_relationship_triples(
-                        g, subject, related_objs, predicate_str, inverse_predicate, context
-                    )
-
     def _get_related_objects(
         self, entity: Any, rel_name: str, related_entities: dict[str, Any] | None = None
     ) -> list[Any] | None:
@@ -329,6 +305,7 @@ class RDFMapper:
         predicate_str: str,
         inverse_predicate: str | None,
         context: URIRef | None,
+        extraction_info: dict[str, Any] | None,
     ) -> None:
         """Add relationship triples for related objects."""
         predicate = self._resolve_predicate(predicate_str)
@@ -362,7 +339,7 @@ class RDFMapper:
                     g,
                     uri=related_uri,
                     mapper=self,
-                    extraction_info=None,
+                    extraction_info=extraction_info,
                     parent_uri=subject,
                 )
 
@@ -605,7 +582,7 @@ class RDFMapper:
                                     )
                                 )
 
-    def map_relationships(  # noqa: C901
+    def map_relationships(
         self,
         g: Any,
         subject: URIRef,
@@ -616,6 +593,9 @@ class RDFMapper:
     ) -> None:
         """
         Map entity relationships to RDF triples based on configuration.
+
+        Relationships configured for the entity's class and its parent classes
+        are each mapped once; the entity's own class wins on a name clash.
 
         Parameters
         ----------
@@ -628,7 +608,8 @@ class RDFMapper:
         related_entities : Optional[dict[str, list[Any]]]
             Dictionary of related entities by relationship name
         extraction_info : Optional[dict[str, Any]]
-            Additional extraction metadata for provenance
+            Additional extraction metadata for provenance, also applied to the
+            related entities
 
         Examples
         --------
@@ -643,63 +624,26 @@ class RDFMapper:
         >>> mapper.map_relationships(g, subject, paper, related)
         """
 
-        entity_class_name = entity.__class__.__name__
-        mapping = self.config.get(entity_class_name, {})
-        related_entities = related_entities or {}
+        relationships: dict[str, Any] = {}
+        for mapping in reversed(self._get_entity_mappings(entity)):
+            relationships.update(mapping.get("relationships", {}))
 
-        # Map relationships
-        relationships_mapping = mapping.get("relationships", {})
-        for rel_name, rel_config in relationships_mapping.items():
+        for rel_name, rel_config in relationships.items():
             predicate_str = rel_config.get("predicate")
-            inverse_predicate = rel_config.get("inverse")
+            if not predicate_str:
+                continue
 
-            if predicate_str:
-                # Check if related objects are provided in related_entities dict
-                related_objs = related_entities.get(rel_name) if related_entities else None
-
-                # If not in related_entities, check if it's an attribute of the entity
-                if related_objs is None and hasattr(entity, rel_name):
-                    attr_value = getattr(entity, rel_name)
-                    if attr_value is not None:
-                        related_objs = attr_value if isinstance(attr_value, list) else [attr_value]
-
-                if related_objs:
-                    predicate = self._resolve_predicate(predicate_str)
-
-                    for related_obj in related_objs:
-                        # Skip dict objects - they should be flattened, not treated as entities
-                        if related_obj is None or isinstance(related_obj, dict):
-                            continue
-
-                        # Only process actual Entity instances
-                        if hasattr(related_obj, "to_rdf"):
-                            # Generate URI for related object
-                            related_uri = self._generate_entity_uri(
-                                related_obj, parent_uri=subject
-                            )
-
-                            # Add relationship triple
-                            if context:
-                                g.graph(context).add((subject, predicate, related_uri))
-                            else:
-                                g.add((subject, predicate, related_uri))
-
-                            # Add inverse relationship if specified
-                            if inverse_predicate:
-                                inv_predicate = self._resolve_predicate(inverse_predicate)
-                                if context:
-                                    g.graph(context).add((related_uri, inv_predicate, subject))
-                                else:
-                                    g.add((related_uri, inv_predicate, subject))
-
-                            # Generate detailed RDF for the related entity
-                            related_obj.to_rdf(
-                                g,
-                                uri=related_uri,
-                                mapper=self,
-                                extraction_info=extraction_info,
-                                parent_uri=subject,
-                            )
+            related_objs = self._get_related_objects(entity, rel_name, related_entities)
+            if related_objs:
+                self._add_relationship_triples(
+                    g,
+                    subject,
+                    related_objs,
+                    predicate_str,
+                    rel_config.get("inverse"),
+                    context,
+                    extraction_info,
+                )
 
     def _normalize_name(self, name: str) -> str | None:
         """
