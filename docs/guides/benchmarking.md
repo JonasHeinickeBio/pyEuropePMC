@@ -318,7 +318,7 @@ print(sample.info.article_count, sample.info.size_gb)
 
 | Member | Returns | Description |
 |---|---|---|
-| `download(force=False, progress_callback=None)` | `Path` | Downloads a standard dataset; raises `ValueError` for `"local"` and `ConnectionError` when no download method succeeds |
+| `download(force=False, progress_callback=None)` | `Path` | Downloads a standard dataset; raises `ValueError` for `"local"` and `ConnectionError` when no download method delivers article files or an archive. A Hugging Face download without `.xml` or `.nxml` files, the `datasets` index-only fallback and a web page served instead of an archive count as failures |
 | `iter_articles()` | iterator of `Path` | Files matching the dataset's pattern (`*.xml`, or `*.nxml` for three standard datasets); raises `FileNotFoundError` if the directory does not exist |
 | `get_article_paths(limit=None)` | `list[Path]` | The same files as a list |
 | `article_count` | `int` | Number of matching files on disk |

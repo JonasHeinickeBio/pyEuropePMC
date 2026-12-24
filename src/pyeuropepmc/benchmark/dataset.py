@@ -241,6 +241,13 @@ class BenchmarkDataset:
         -------
         Path
             Path to the local dataset directory.
+
+        Raises
+        ------
+        ValueError
+            For the ``local`` dataset.
+        ConnectionError
+            If no download method delivers article files or an archive.
         """
         if not force and self.is_downloaded:
             logger.info("Dataset %s already downloaded at %s", self.name, self._local_dir)
@@ -396,6 +403,10 @@ def _try_huggingface_download(
                     shutil.move(str(item), str(dest))
             subdir.rmdir()
 
+        if not any(p.suffix in (".xml", ".nxml") for p in target_dir.rglob("*")):
+            logger.warning("Hugging Face download of %s contains no article files", name)
+            return False
+
         return True
 
     except Exception as e:
@@ -438,13 +449,13 @@ def _try_huggingface_load_dataset(
         with open(manifest_path, "w") as f:
             json.dump(manifest, f, indent=2)
 
-        logger.info(
-            "Hugging Face dataset %s indexed %d articles at %s",
+        logger.warning(
+            "Hugging Face dataset %s: indexed %d articles at %s, no article files downloaded",
             name,
             len(manifest),
             target_dir,
         )
-        return True
+        return False
     except Exception as e:
         logger.warning("Hugging Face dataset load failed: %s", e)
         return False
@@ -503,6 +514,7 @@ def _http_download_requests(
             if progress_callback and total:
                 progress_callback(downloaded, total)
 
+    _require_archive(archive_path)
     _extract_archive(archive_path, target_dir)
 
 
@@ -516,7 +528,17 @@ def _http_download_urllib(url: str, target_dir: Path, name: str) -> None:
     logger.info("Downloading %s → %s (urllib)", url, archive_path)
     urllib.request.urlretrieve(url, archive_path)  # nosec
 
+    _require_archive(archive_path)
     _extract_archive(archive_path, target_dir)
+
+
+def _require_archive(archive_path: Path) -> None:
+    """Delete a download that is not a zip or tar archive and raise."""
+    # zipfile and tarfile are imported at the top of this module.
+    if zipfile.is_zipfile(archive_path) or tarfile.is_tarfile(archive_path):
+        return
+    archive_path.unlink()
+    raise ValueError(f"Download is not a zip or tar archive: {archive_path.name}")
 
 
 def _extract_archive(archive_path: Path, target_dir: Path) -> None:

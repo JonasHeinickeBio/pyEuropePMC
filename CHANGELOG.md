@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **pipeline:** `process_paper()` returns `enrichment_error` with the message when enrichment fails,
+  and the extraction timestamp in the RDF output is UTC. It used to be local time marked as UTC.
+- **benchmark:** `BenchmarkDataset.download()` raises `ConnectionError` when a download leaves no
+  article files or returns something that is not an archive. It used to report success.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

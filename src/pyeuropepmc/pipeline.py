@@ -224,6 +224,8 @@ class PaperProcessingPipeline:
             Processing results containing:
             - entities: Dict with paper, authors, sections, etc.
             - enrichment_data: Enrichment results (if enabled)
+            - enrichment_error: Message of the error that stopped enrichment,
+              or None; the graph is then built without the enrichment data
             - rdf_graph: RDFLib Graph object
             - triple_count: Number of RDF triples
             - output_file: Path to saved RDF file (if saved)
@@ -248,8 +250,9 @@ class PaperProcessingPipeline:
 
         # Step 3: Enrich metadata (if enabled)
         enrichment_data = None
+        enrichment_errors: list[str] = []
         if self.enricher and (paper.doi or paper.pmcid):
-            enrichment_data = self._enrich_paper(paper, entities["authors"])
+            enrichment_data = self._enrich_paper(paper, entities["authors"], enrichment_errors)
 
         # Step 4: Convert to RDF
         rdf_result = self._convert_to_rdf(entities, enrichment_data, annotations_data)
@@ -264,6 +267,7 @@ class PaperProcessingPipeline:
         return {
             "entities": entities,
             "enrichment_data": enrichment_data,
+            "enrichment_error": enrichment_errors[0] if enrichment_errors else None,
             "rdf_graph": rdf_result["graph"],
             "triple_count": rdf_result["triple_count"],
             "output_file": output_file,
@@ -407,7 +411,10 @@ class PaperProcessingPipeline:
         return None
 
     def _enrich_paper(
-        self, paper: PaperEntity, authors: list[AuthorEntity] | None = None
+        self,
+        paper: PaperEntity,
+        authors: list[AuthorEntity] | None = None,
+        errors: list[str] | None = None,
     ) -> dict[str, Any] | None:
         """Enrich paper metadata using external APIs.
 
@@ -415,7 +422,8 @@ class PaperProcessingPipeline:
         author identifiers (ORCID, OpenAlex, Semantic Scholar) onto *authors* —
         the author entities the RDF graph is built from, which
         ``build_paper_entities`` returns separately from the paper — or onto
-        ``paper.authors`` when *authors* is not given.
+        ``paper.authors`` when *authors* is not given. A failure returns None and
+        its message is appended to *errors*.
         """
         if not self.enricher:
             return None
@@ -451,6 +459,8 @@ class PaperProcessingPipeline:
 
         except Exception as e:
             logger.warning(f"Failed to enrich paper {paper.doi or paper.pmcid}: {e}")
+            if errors is not None:
+                errors.append(str(e))
             return None
 
     def _update_authors_with_enrichment(
@@ -492,7 +502,7 @@ class PaperProcessingPipeline:
         annotations_data: dict[str, Any] | list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Convert entities to RDF with relationships."""
-        from datetime import datetime
+        from datetime import datetime, timezone
 
         from rdflib import Graph
 
@@ -508,7 +518,7 @@ class PaperProcessingPipeline:
 
         # Prepare extraction info
         extraction_info = {
-            "timestamp": datetime.now().isoformat() + "Z",
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "method": "pyeuropepmc_unified_pipeline",
             "quality": {
                 "validation_passed": True,
