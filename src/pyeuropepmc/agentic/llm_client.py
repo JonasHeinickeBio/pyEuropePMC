@@ -9,25 +9,38 @@ This module provides:
 - LLM opt-in with graceful fallback
 """
 
+import importlib
+from importlib.util import find_spec
 import logging
 import os
 from pathlib import Path
 from typing import Any
 
-try:
-    from langchain_core.messages import HumanMessage, SystemMessage
-    from langchain_core.prompts import PromptTemplate
-    from langchain_openai import ChatOpenAI
-
-    LANGCHAIN_AVAILABLE = True
-except ImportError:
-    LANGCHAIN_AVAILABLE = False
-    ChatOpenAI = None
-    HumanMessage = None
-    SystemMessage = None
-    PromptTemplate = None
-
 from pyeuropepmc.cache.cache import CacheBackend, CacheConfig, CacheDataType
+
+# LangChain and the OpenAI SDK take longer to import than the rest of the MCP
+# server together, so they are only imported once an LLMClient needs them.
+LANGCHAIN_AVAILABLE = all(
+    find_spec(name) is not None for name in ("langchain_core", "langchain_openai", "openai")
+)
+
+_LAZY_NAMES = {
+    "ChatOpenAI": "langchain_openai",
+    "HumanMessage": "langchain_core.messages",
+    "SystemMessage": "langchain_core.messages",
+    "PromptTemplate": "langchain_core.prompts",
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Import the LangChain names this module exposes on first access (None if missing)."""
+    if name not in _LAZY_NAMES:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    try:
+        return getattr(importlib.import_module(_LAZY_NAMES[name]), name)
+    except ImportError:
+        return None
+
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +141,8 @@ class LLMClient:
 
         # Initialize LLM
         try:
+            from langchain_openai import ChatOpenAI
+
             self.llm = ChatOpenAI(**llm_kwargs)
             endpoint = self.base_url or "https://api.openai.com/v1"
             logger.info(f"LLM client initialized: {self.model} @ {endpoint}")
@@ -200,6 +215,8 @@ class LLMClient:
             return cached
 
         try:
+            from langchain_core.messages import HumanMessage
+
             # Create messages
             messages = [HumanMessage(content=prompt)]
 
