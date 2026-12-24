@@ -10,6 +10,7 @@ All notable changes to PyEuropePMC are documented here.
   and the extraction timestamp in the RDF output is UTC. It used to be local time marked as UTC.
 - **benchmark:** `BenchmarkDataset.download()` raises `ConnectionError` when a download leaves no
   article files or returns something that is not an archive. It used to report success.
+- **pipeline:** backslashes in an identifier are replaced by `_` in the RDF output filename.
 
 ## [4.8.2] - 2026-12-16
 

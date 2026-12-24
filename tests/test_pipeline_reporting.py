@@ -46,3 +46,12 @@ def test_extraction_timestamp_is_utc(pipeline):
     stamp = paper.to_rdf.call_args.kwargs["extraction_info"]["timestamp"]
     written = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     assert before <= written <= datetime.now(timezone.utc)
+
+
+def test_backslashes_are_replaced_in_the_output_filename(pipeline):
+    pipeline.rdf_mapper.serialize_graph = MagicMock()
+
+    path = pipeline._save_rdf(MagicMock(), "10.1/a\\b")
+
+    assert path.name == "10_1_a_b.ttl"
+    assert path.parent == pipeline.output_dir

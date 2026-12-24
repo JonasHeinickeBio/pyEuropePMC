@@ -567,6 +567,7 @@ class PaperProcessingPipeline:
         """Save RDF graph to file."""
         # Clean identifier for filename
         safe_id = identifier.replace("/", "_").replace(".", "_").replace(":", "_")
+        safe_id = safe_id.replace("\\", "_")  # a path separator on Windows
 
         filename = f"{prefix}{safe_id}.{self.config.output_format}"
         if self.config.output_format == "turtle":
