@@ -12,6 +12,8 @@ All notable changes to PyEuropePMC are documented here.
 - Scripts under `examples/` find `src/`, the test fixtures and the download
   directory from their own location, so they no longer depend on the current
   working directory; `codescene_analysis.sh` changes to the repository root first.
+- `examples/scripts/enhanced_rdf_example.py` imported a function that does not
+  exist. It now converts its sample search results with `convert_search_to_rdf`.
 
 ## [4.8.2] - 2026-12-16
 
