@@ -60,6 +60,27 @@ def _bearer(token: str) -> list[tuple[bytes, bytes]]:
     return [(b"authorization", f"Bearer {token}".encode())]
 
 
+@pytest.fixture
+def started(monkeypatch):
+    """Replace the two places that start a server; record how each was called."""
+    record: dict[str, Any] = {}
+    monkeypatch.setattr(srv.mcp, "run", lambda **kw: record.setdefault("run", kw))
+
+    import uvicorn
+
+    class FakeServer:
+        def __init__(self, config):
+            record["config"] = config
+
+        def run(self):
+            record["served"] = True
+
+    monkeypatch.setattr(uvicorn, "Server", FakeServer)
+    for name in (au.ENV_TOKEN, au.ENV_TOKEN_FILE):
+        monkeypatch.delenv(name, raising=False)
+    return record
+
+
 class TestLoadTokens:
     def test_nothing_configured_means_no_authentication(self):
         assert au.load_tokens(environ={}) == []
@@ -194,26 +215,6 @@ class TestLoopback:
 
 
 class TestServing:
-    @pytest.fixture
-    def started(self, monkeypatch):
-        """Replace the two places that start a server; record how each was called."""
-        record: dict[str, Any] = {}
-        monkeypatch.setattr(srv.mcp, "run", lambda **kw: record.setdefault("run", kw))
-
-        import uvicorn
-
-        class FakeServer:
-            def __init__(self, config):
-                record["config"] = config
-
-            def run(self):
-                record["served"] = True
-
-        monkeypatch.setattr(uvicorn, "Server", FakeServer)
-        for name in (au.ENV_TOKEN, au.ENV_TOKEN_FILE):
-            monkeypatch.delenv(name, raising=False)
-        return record
-
     @staticmethod
     def _args(*argv: str) -> argparse.Namespace:
         return srv._build_arg_parser().parse_args(list(argv))
@@ -318,3 +319,291 @@ class TestServing:
         token = capsys.readouterr().out.strip()
         assert au.load_tokens(environ={au.ENV_TOKEN: token}) == [token]
         assert not started
+
+
+class TestPresentedCredentials:
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            [(b"authorization", b"")],
+            [(b"authorization", f"Bearer\t{GOOD}".encode())],
+            [(b"authorization", f"Bearer{GOOD}".encode())],
+            [(b"authorization", f"Bearer {GOOD} extra".encode())],
+            [(b"authorization", f"Bearer {GOOD}, Bearer {GOOD}".encode())],
+            [(b"authorization", f"Bearer {GOOD}\x00".encode())],
+            [(b"authorization", b"Bearer \xff\xfe" + GOOD.encode())],
+            # ASGI servers lower-case header names; anything else is not read
+            [(b"Authorization", f"Bearer {GOOD}".encode())],
+            [(b"proxy-authorization", f"Bearer {GOOD}".encode())],
+            [(b"cookie", f"authorization=Bearer {GOOD}".encode())],
+            # only the first Authorization header counts
+            _bearer(OTHER) + _bearer(GOOD),
+            [(b"authorization", b"Basic dXNlcjpwYXNz")] + _bearer(GOOD),
+        ],
+    )
+    def test_a_malformed_header_is_a_401(self, headers):
+        app = _Downstream()
+        sent = _run(_call(au.BearerAuthMiddleware(app, [GOOD]), headers))
+        assert _status(sent) == 401 and app.calls == []
+
+    def test_a_token_in_the_query_string_or_a_scope_without_headers_is_refused(self):
+        app = _Downstream()
+        mw = au.BearerAuthMiddleware(app, [GOOD])
+        sent: list[dict[str, Any]] = []
+
+        async def send(message):
+            sent.append(message)
+
+        async def receive():
+            return {}
+
+        scope = {"type": "http", "query_string": f"access_token={GOOD}".encode()}
+        _run(mw(scope, receive, send))
+        assert _status(sent) == 401 and app.calls == []
+
+    def test_an_empty_configured_token_does_not_admit_an_anonymous_request(self):
+        app = _Downstream()
+        mw = au.BearerAuthMiddleware(app, [""])
+        assert _status(_run(_call(mw, []))) == 401 and app.calls == []
+
+    def test_the_401_headers_describe_the_body_and_echo_nothing(self):
+        mw = au.BearerAuthMiddleware(_Downstream(), [GOOD])
+        start, body = _run(_call(mw, _bearer(OTHER)))
+        headers = dict(start["headers"])
+        assert headers[b"content-type"] == b"application/json"
+        assert headers[b"content-length"] == str(len(body["body"])).encode()
+        everything = repr(start) + repr(body)
+        assert OTHER not in everything and GOOD not in everything
+
+
+class TestConstantTimeComparison:
+    @pytest.mark.parametrize("presented", [GOOD, OTHER, "c" * 20, "c", ""])
+    def test_every_configured_token_is_compared_as_a_digest(self, monkeypatch, presented):
+        compared: list[tuple[bytes, bytes]] = []
+        real = au.hmac.compare_digest
+
+        def spy(a, b):
+            compared.append((a, b))
+            return real(a, b)
+
+        monkeypatch.setattr(au.hmac, "compare_digest", spy)
+        mw = au.BearerAuthMiddleware(_Downstream(), [GOOD, OTHER])
+        _run(_call(mw, _bearer(presented)))
+        assert [known for _, known in compared] == mw._digests
+        assert all(len(a) == len(b) == 32 for a, b in compared)
+
+    def test_compare_digest_alone_decides(self, monkeypatch):
+        monkeypatch.setattr(au.hmac, "compare_digest", lambda a, b: False)
+        app = _Downstream()
+        sent = _run(_call(au.BearerAuthMiddleware(app, [GOOD]), _bearer(GOOD)))
+        assert _status(sent) == 401 and app.calls == []
+
+
+class TestPassthroughAndWebSocket:
+    def test_lifespan_gets_the_same_scope_and_channels(self):
+        seen: list[tuple] = []
+
+        async def app(scope, receive, send):
+            seen.append((scope, receive, send))
+
+        async def receive():
+            return {"type": "lifespan.startup"}
+
+        async def send(_message):
+            return None
+
+        scope = {"type": "lifespan"}
+        _run(au.BearerAuthMiddleware(app, [GOOD])(scope, receive, send))
+        assert seen == [(scope, receive, send)]
+
+    @pytest.mark.parametrize("headers", [[], _bearer(OTHER), _bearer(GOOD)])
+    def test_a_websocket_is_closed_whatever_it_presents(self, headers):
+        app = _Downstream()
+        sent = _run(_call(au.BearerAuthMiddleware(app, [GOOD]), headers, "websocket"))
+        assert sent == [{"type": "websocket.close", "code": 1008}] and app.calls == []
+
+
+class TestTokenStrengthAndSources:
+    def test_the_minimum_length_is_the_boundary(self):
+        short, enough = "a" * (au.MIN_TOKEN_CHARS - 1), "a" * au.MIN_TOKEN_CHARS
+        with pytest.raises(au.AuthConfigError, match="at least"):
+            au.load_tokens(environ={au.ENV_TOKEN: short})
+        assert au.load_tokens(environ={au.ENV_TOKEN: enough}) == [enough]
+
+    @pytest.mark.parametrize("bad", ["short", "a" * 10 + "\t" + "a" * 10, "a" * 10 + "\x7f" * 10])
+    def test_one_weak_token_rejects_the_whole_configuration(self, tmp_path, bad):
+        with pytest.raises(au.AuthConfigError):
+            au.load_tokens(environ={au.ENV_TOKEN: f"{GOOD},{bad}"})
+        path = tmp_path / "tokens"
+        path.write_text(f"{GOOD}\n{bad}\n", encoding="utf-8")
+        with pytest.raises(au.AuthConfigError):
+            au.load_tokens(str(path), environ={})
+        with pytest.raises(au.AuthConfigError):
+            au.load_tokens(str(path), environ={au.ENV_TOKEN: OTHER})
+
+    def test_the_file_argument_replaces_the_file_variable(self, tmp_path):
+        given, ignored = tmp_path / "given", tmp_path / "ignored"
+        given.write_text(GOOD, encoding="utf-8")
+        ignored.write_text(OTHER, encoding="utf-8")
+        assert au.load_tokens(str(given), environ={au.ENV_TOKEN_FILE: str(ignored)}) == [GOOD]
+        broken = {au.ENV_TOKEN_FILE: str(tmp_path / "nope")}
+        assert au.load_tokens(str(given), environ=broken) == [GOOD]
+
+    def test_a_broken_file_does_not_fall_back_to_the_token_variable(self, tmp_path):
+        with pytest.raises(au.AuthConfigError, match="cannot read"):
+            au.load_tokens(str(tmp_path / "nope"), environ={au.ENV_TOKEN: GOOD})
+        with pytest.raises(au.AuthConfigError, match="cannot read"):
+            au.load_tokens(str(tmp_path), environ={au.ENV_TOKEN: GOOD})
+
+    @pytest.mark.xfail(
+        strict=True,
+        raises=UnicodeDecodeError,
+        reason="_from_file only turns OSError into AuthConfigError, so a token file that is "
+        "not UTF-8 ends startup with a traceback instead of the configuration message",
+    )
+    def test_a_file_that_is_not_utf8_is_a_configuration_error(self, tmp_path):
+        path = tmp_path / "tokens"
+        path.write_bytes(b"\xff\xfe" + GOOD.encode())
+        with pytest.raises(au.AuthConfigError):
+            au.load_tokens(str(path), environ={})
+
+    @pytest.mark.xfail(
+        strict=True,
+        reason="an empty PYEUROPEPMC_MCP_AUTH_TOKEN_FILE is read as unset, so the HTTP "
+        "transports start without authentication; an empty token variable is refused",
+    )
+    def test_a_file_variable_that_is_set_but_empty_does_not_open_the_server(self):
+        with pytest.raises(au.AuthConfigError):
+            au.load_tokens(environ={au.ENV_TOKEN_FILE: ""})
+
+    def test_rotation_takes_effect_when_the_tokens_are_loaded_again(self, tmp_path):
+        """Tokens carry no expiry: one is retired by removing it and restarting."""
+        path = tmp_path / "tokens"
+
+        def serve(*tokens: str) -> au.BearerAuthMiddleware:
+            path.write_text("\n".join(tokens), encoding="utf-8")
+            return au.BearerAuthMiddleware(_Downstream(), au.load_tokens(str(path), environ={}))
+
+        def status(mw: au.BearerAuthMiddleware, token: str) -> int | None:
+            return _status(_run(_call(mw, _bearer(token))))
+
+        before = serve(GOOD)
+        assert (status(before, GOOD), status(before, OTHER)) == (200, 401)
+        overlap = serve(GOOD, OTHER)
+        assert (status(overlap, GOOD), status(overlap, OTHER)) == (200, 200)
+        after = serve(OTHER)
+        assert (status(after, GOOD), status(after, OTHER)) == (401, 200)
+        # a server that is already running keeps what it loaded
+        assert (status(overlap, GOOD), status(before, OTHER)) == (200, 401)
+
+
+@pytest.mark.parametrize("host", ["LOCALHOST", "127.255.255.254"])
+def test_other_spellings_of_loopback(host):
+    assert au.is_loopback(host)
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "localhost.example.org",
+        "127.0.0.1.example.org",
+        "127.0.0.1:8000",
+        "[::]",
+        "10.0.0.1",
+        "169.254.1.1",
+    ],
+)
+def test_lookalikes_are_not_loopback(host):
+    assert not au.is_loopback(host)
+
+
+HTTP_TRANSPORTS = ["streamable-http", "sse"]
+
+
+def _served_app(record: dict[str, Any], *argv: str) -> au.BearerAuthMiddleware:
+    srv._serve(srv._build_arg_parser().parse_args(list(argv)))
+    return record["config"].app
+
+
+@pytest.mark.parametrize("transport", HTTP_TRANSPORTS)
+class TestTransportParity:
+    PATHS = ["/mcp", "/sse", "/messages/", "/", "/unknown"]
+
+    @pytest.fixture
+    def app(self, started, monkeypatch, transport):
+        monkeypatch.setenv(au.ENV_TOKEN, GOOD)
+        return _served_app(started, "--transport", transport)
+
+    @staticmethod
+    def _request(app, scope_type: str, path: str, headers) -> list[dict[str, Any]]:
+        sent: list[dict[str, Any]] = []
+
+        async def receive():
+            return {"type": "http.request", "body": b""}
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": scope_type, "method": "GET", "path": path, "headers": headers}
+        _run(app(scope, receive, send))
+        return sent
+
+    def test_the_sdk_app_of_that_transport_is_behind_the_check(self, app, transport):
+        paths = {getattr(route, "path", "") for route in app.app.routes}
+        assert ("/sse" if transport == "sse" else "/mcp") in paths
+
+    def test_every_path_refuses_before_the_sdk_app(self, app, transport):
+        app.app = inner = _Downstream()
+        for path in self.PATHS:
+            for headers in ([], _bearer(OTHER), [(b"authorization", b"Bearer")]):
+                sent = self._request(app, "http", path, headers)
+                assert _status(sent) == 401, (path, headers)
+            closed = self._request(app, "websocket", path, _bearer(GOOD))
+            assert closed == [{"type": "websocket.close", "code": 1008}]
+        assert inner.calls == []
+
+    def test_a_valid_token_is_handed_on(self, app, transport):
+        app.app = inner = _Downstream()
+        for path in self.PATHS:
+            assert _status(self._request(app, "http", path, _bearer(GOOD))) == 200
+        assert inner.calls == ["http"] * len(self.PATHS)
+
+    @pytest.mark.parametrize(
+        ("variable", "value"),
+        [
+            (au.ENV_TOKEN, "short"),
+            (au.ENV_TOKEN, ""),
+            (au.ENV_TOKEN, " , "),
+            (au.ENV_TOKEN, f"{GOOD},short"),
+            (au.ENV_TOKEN_FILE, "/no/such/file"),
+        ],
+    )
+    def test_an_invalid_setting_starts_nothing(
+        self, started, monkeypatch, transport, variable, value
+    ):
+        monkeypatch.setenv(variable, value)
+        with pytest.raises(SystemExit, match="authentication: "):
+            _served_app(started, "--transport", transport)
+        assert not started
+
+    @pytest.mark.skipif(not srv._MCP_SDK_2, reason="host rules are an SDK 2.x feature")
+    def test_a_valid_token_does_not_bypass_the_host_and_origin_rules(
+        self, started, monkeypatch, transport
+    ):
+        from starlette.testclient import TestClient
+
+        monkeypatch.setenv(au.ENV_TOKEN, GOOD)
+        app = _served_app(started, "--transport", transport, "--allowed-host", "mcp.example.org")
+        # a path that answers at once: a GET on /sse would hold the stream open
+        path = "/messages/" if transport == "sse" else "/mcp"
+        auth = {"Authorization": f"Bearer {GOOD}", "Content-Type": "application/json"}
+
+        with TestClient(app, base_url="http://mcp.example.org") as client:
+
+            def status(**headers: str) -> int:
+                return client.post(path, json={}, headers={**auth, **headers}).status_code
+
+            assert status(Host="evil.example.org") == 421
+            assert status(Origin="http://evil.example.org") == 403
+            assert status() not in (401, 403, 421)
+            assert status(Authorization="") == 401
