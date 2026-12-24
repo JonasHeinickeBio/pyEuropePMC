@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **mappers:** `to_rdf()` maps each relationship once, so related entities get the caller's
+  `extraction_info` in their provenance. They used to get the default method and the current time.
+  `RDFMapper.map_fields()` no longer adds relationship triples; call `map_relationships()` for those.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
