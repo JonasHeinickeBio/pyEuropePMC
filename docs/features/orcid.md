@@ -1,14 +1,46 @@
 # ORCID and NIH iCite clients
 
-`OrcidClient` reads researcher profiles and works from the ORCID public API, and `ICiteClient` reads citation metrics for PubMed articles from NIH iCite. Both are enrichment clients that look up known identifiers; they are not [multi-source search](multi-source-search.md) sources. Neither needs authentication.
+`OrcidClient` reads researcher profiles and works from the ORCID public API, and `ICiteClient` reads citation metrics for PubMed articles from NIH iCite. Both are enrichment clients that look up known identifiers; they are not [multi-source search](multi-source-search.md) sources. Neither needs authentication; `OrcidClient` sends an [access token](#access-token) if you set one.
 
 ```python
-from pyeuropepmc.features.enrich import ICiteClient, OrcidClient
+from pyeuropepmc import OrcidClient
+from pyeuropepmc.features.enrich import ICiteClient, OrcidAuthor
 ```
 
 ## ORCID
 
-`OrcidClient(rate_limit_delay=1.0, timeout=15, cache_config=None)` reads public records from the ORCID public API v3.0 (`https://pub.orcid.org/v3.0`).
+`OrcidClient(rate_limit_delay=1.0, timeout=15, cache_config=None, access_token=None)` reads public records from the ORCID public API v3.0 (`https://pub.orcid.org/v3.0`). [`PaperEnricher`](../guides/enrichment.md) enriches papers by DOI or PMC ID and does not call ORCID; use `OrcidClient` to look up an author by iD.
+
+### Typed lookup and work pages
+
+```python
+from pyeuropepmc import OrcidClient
+
+with OrcidClient() as client:
+    author = client.get_author("https://orcid.org/0000-0002-1825-0097")
+    if author:
+        print(author.name, [job["organization"] for job in author.employments])
+
+    for page in client.iter_work_pages("0000-0002-1825-0097", page_size=20):
+        for work in page:
+            print(work["year"], work["title"])
+```
+
+| Method | Returns |
+|---|---|
+| `validate_orcid(identifier)` | The bare iD. Static method |
+| `get_author(orcid)` | `OrcidAuthor`, or `None` if ORCID has no such record or the response is not JSON |
+| `iter_work_pages(orcid, page_size=20)` | Iterator over lists of works, as returned by `get_works()`; yields nothing if there is no record, the response is not JSON or there are no works |
+
+These methods accept a bare iD or an `orcid.org` URL and raise `ValidationError` before any request if the format or the ISO 7064 mod 11-2 check digit is wrong. A JSON response that is not a record or a works list raises `ParsingError`; network errors, timeouts and HTTP errors other than 404 raise `APIClientError`. All three are in `pyeuropepmc.core.exceptions`.
+
+`OrcidAuthor` is a frozen dataclass with `orcid` and the keys of the profile dict below as fields.
+
+The ORCID `/works` endpoint has no paging parameters and returns all work summaries in one response. `iter_work_pages()` makes that one request and splits the result. A work that several sources added to the record appears once per source.
+
+### Access token
+
+The public API needs no token. To send one (an ORCID token with the `/read-public` scope), set `ORCID_ACCESS_TOKEN` or pass `access_token=`; the argument takes precedence. The client does not request tokens from a client ID and secret.
 
 ### Profiles
 
@@ -56,7 +88,7 @@ Values the ORCID record leaves empty (`null` in the API response), such as a mis
 
 ### Identifier formats
 
-`0000-0002-1825-0097`, `https://orcid.org/0000-0002-1825-0097` and `orcid.org/0000-0002-1825-0097` are all accepted; the first iD found in the string is used.
+`get_profile()`, `get_works()` and `enrich()` do not check the check digit and do not raise on a bad iD. `0000-0002-1825-0097`, `https://orcid.org/0000-0002-1825-0097` and `orcid.org/0000-0002-1825-0097` are all accepted; the first iD found in the string is used.
 
 ## NIH iCite
 

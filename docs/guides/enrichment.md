@@ -177,7 +177,7 @@ All clients below are importable from `pyeuropepmc.features.enrich`. Every resul
 | `SemanticScholarClient` | `(rate_limit_delay=1.2, timeout=15, cache_config=None, api_key=None)` | DOI, or `semantic_scholar_id=` | See [Semantic Scholar](#semantic-scholar) |
 | `RorClient` | `(email=None, client_id=None, cache_config=None, rate_limit_delay=1.0)` | ROR ID or ROR URL | Organisation record |
 | `DataCiteClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None, email=None)` | DOI | DataCite record |
-| `OrcidClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None)` | ORCID iD | See [ORCID and NIH iCite clients](../features/orcid.md) |
+| `OrcidClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None, access_token=None)` | ORCID iD | See [ORCID and NIH iCite clients](../features/orcid.md) |
 
 ## Semantic Scholar
 

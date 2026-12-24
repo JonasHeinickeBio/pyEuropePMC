@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
+  (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
+  `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
