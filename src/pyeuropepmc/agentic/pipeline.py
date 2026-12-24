@@ -46,7 +46,7 @@ class PipelineStep:
     description: str = ""
     input_keys: list[str] = field(default_factory=list)
     output_keys: list[str] = field(default_factory=list)
-    status: str = "pending"  # pending, running, completed, failed
+    status: str = "pending"  # pending, running, completed, failed, skipped
     result: dict[str, Any] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     created_at: datetime = field(default_factory=datetime.now)
@@ -336,6 +336,11 @@ class ResearchPipeline:
         """
         Execute a single step.
 
+        The step ends as ``failed`` or ``skipped`` when the agent or tool
+        result has that status, and as ``completed`` otherwise. Only a
+        completed step writes its ``output_keys`` to the global state and gets
+        ``completed_at``.
+
         Parameters
         ----------
         step : PipelineStep
@@ -347,7 +352,7 @@ class ResearchPipeline:
             Step result
         """
         step.status = "running"
-        step.completed_at = datetime.now()
+        step.completed_at = None
 
         try:
             # Get input data
@@ -363,10 +368,14 @@ class ResearchPipeline:
                 result = {"status": "completed", "message": "No agent or tool specified"}
 
             step.status = "completed"
+            if isinstance(result, dict) and result.get("status") in ("failed", "skipped"):
+                step.status = result["status"]
+            else:
+                step.completed_at = datetime.now()
             step.result = result
 
             # Update global state
-            if step.output_keys and result:
+            if step.status == "completed" and step.output_keys and result:
                 for key in step.output_keys:
                     if key in result:
                         self.state.global_state[key] = result[key]
@@ -409,6 +418,9 @@ class ResearchPipeline:
 
         try:
             result = agent.execute(**input_data)
+            # Some agents report an error only through an "error" key.
+            if isinstance(result, dict) and result.get("error") and "status" not in result:
+                return {**result, "status": "failed"}
             return result
         except Exception as e:
             logger.error(f"Agent '{agent_name}' execution failed: {e}")
@@ -521,6 +533,7 @@ class ResearchPipeline:
             "status": "completed",
             "steps_completed": sum(1 for s in self.state.steps if s.status == "completed"),
             "steps_failed": sum(1 for s in self.state.steps if s.status == "failed"),
+            "steps_skipped": sum(1 for s in self.state.steps if s.status == "skipped"),
             "step_results": {},
         }
 
