@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **claims:** the interactive review prints its summary table. The `total` row has no style, and the
+  empty Rich tags raised `MarkupError` before the first claim was shown.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

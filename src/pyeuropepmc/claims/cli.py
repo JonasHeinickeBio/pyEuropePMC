@@ -193,9 +193,9 @@ def _get_user_decisions(
 
     for verdict, count in summary.items():
         style = verdict_styles.get(verdict, "")
-        summary_table.add_row(
-            f"[{style}]{verdict.replace('_', ' ').title()}[/{style}]", str(count)
-        )
+        label = verdict.replace("_", " ").title()
+        # "total" has no style, and Rich rejects the tags "[]...[/]"
+        summary_table.add_row(f"[{style}]{label}[/{style}]" if style else label, str(count))
 
     console.print(summary_table)
 
