@@ -1,0 +1,1339 @@
+{
+  "analyze_citations": {
+    "required": [
+      "pmid"
+    ],
+    "properties": {
+      "pmid": {
+        "type": "string"
+      },
+      "context": {
+        "default": "general",
+        "type": "string"
+      },
+      "task": {
+        "default": "Provide a comprehensive analysis of the citation context for this paper.",
+        "type": "string"
+      }
+    }
+  },
+  "analyze_search": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "metrics": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 500,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "top_n": {
+        "default": 10,
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "sort": {
+        "default": "",
+        "type": "string"
+      },
+      "date_from": {
+        "default": "",
+        "type": "string"
+      },
+      "date_to": {
+        "default": "",
+        "type": "string"
+      },
+      "open_access": {
+        "default": false,
+        "type": "boolean"
+      },
+      "has_fulltext": {
+        "default": false,
+        "type": "boolean"
+      },
+      "source": {
+        "default": "",
+        "type": "string"
+      },
+      "year_window": {
+        "default": 30,
+        "maximum": 60,
+        "minimum": 1,
+        "type": "integer"
+      }
+    }
+  },
+  "bib_merge": {
+    "required": [
+      "libraries"
+    ],
+    "properties": {
+      "libraries": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    }
+  },
+  "bib_parse_string": {
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "string"
+      }
+    }
+  },
+  "bib_to_csl": {
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "string"
+      }
+    }
+  },
+  "bib_to_ris": {
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "string"
+      }
+    }
+  },
+  "bib_validate": {
+    "required": [
+      "content"
+    ],
+    "properties": {
+      "content": {
+        "type": "string"
+      }
+    }
+  },
+  "build_query": {
+    "required": [],
+    "properties": {
+      "all_of": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "any_of": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "none_of": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "date_from": {
+        "default": "",
+        "type": "string"
+      },
+      "date_to": {
+        "default": "",
+        "type": "string"
+      },
+      "open_access": {
+        "default": false,
+        "type": "boolean"
+      },
+      "has_fulltext": {
+        "default": false,
+        "type": "boolean"
+      },
+      "source": {
+        "default": "",
+        "type": "string"
+      },
+      "cites": {
+        "default": "",
+        "type": "string"
+      }
+    }
+  },
+  "cache_status": {
+    "required": [],
+    "properties": {}
+  },
+  "citation_snowball": {
+    "required": [
+      "identifier"
+    ],
+    "properties": {
+      "identifier": {
+        "type": "string"
+      },
+      "strategy": {
+        "default": "forward",
+        "enum": [
+          "forward",
+          "backward",
+          "both"
+        ],
+        "type": "string"
+      },
+      "max_papers": {
+        "default": 50,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_depth": {
+        "default": 1,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "min_citations": {
+        "default": 0,
+        "minimum": 0,
+        "type": "integer"
+      }
+    }
+  },
+  "clear_cache": {
+    "required": [
+      "scope"
+    ],
+    "properties": {
+      "scope": {
+        "enum": [
+          "search",
+          "article",
+          "annotations",
+          "xml",
+          "all"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "clinical_trial_search": {
+    "required": [],
+    "properties": {
+      "query": {
+        "default": "",
+        "type": "string"
+      },
+      "condition": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "intervention": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "status": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    }
+  },
+  "compare_citations": {
+    "required": [
+      "pmid1",
+      "pmid2"
+    ],
+    "properties": {
+      "pmid1": {
+        "type": "string"
+      },
+      "pmid2": {
+        "type": "string"
+      },
+      "task": {
+        "default": "Compare these two papers and their citations.",
+        "type": "string"
+      }
+    }
+  },
+  "count_papers": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "date_from": {
+        "default": "",
+        "type": "string"
+      },
+      "date_to": {
+        "default": "",
+        "type": "string"
+      },
+      "open_access": {
+        "default": false,
+        "type": "boolean"
+      },
+      "has_fulltext": {
+        "default": false,
+        "type": "boolean"
+      },
+      "source": {
+        "default": "",
+        "type": "string"
+      },
+      "synonym": {
+        "default": false,
+        "type": "boolean"
+      }
+    }
+  },
+  "download_papers_pdf": {
+    "required": [
+      "ids"
+    ],
+    "properties": {
+      "ids": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "type": "array"
+      },
+      "overwrite": {
+        "default": false,
+        "type": "boolean"
+      }
+    }
+  },
+  "enrich_paper": {
+    "required": [],
+    "properties": {
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "sources": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "time_budget": {
+        "default": 30,
+        "maximum": 120,
+        "minimum": 2,
+        "type": "number"
+      },
+      "ror_details": {
+        "default": false,
+        "type": "boolean"
+      }
+    }
+  },
+  "epmc_status": {
+    "required": [],
+    "properties": {}
+  },
+  "evaluate_query": {
+    "required": [
+      "included_pmids",
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "included_pmids": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 200,
+        "minItems": 1,
+        "type": "array"
+      },
+      "excluded_pmids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    }
+  },
+  "export_papers": {
+    "required": [],
+    "properties": {
+      "format": {
+        "default": "bibtex",
+        "enum": [
+          "bibtex",
+          "ris",
+          "csl-json",
+          "csv",
+          "json",
+          "markdown"
+        ],
+        "type": "string"
+      },
+      "query": {
+        "default": "",
+        "type": "string"
+      },
+      "ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "skip": {
+        "default": 0,
+        "maximum": 999,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "fields": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_abstract": {
+        "default": false,
+        "type": "boolean"
+      },
+      "max_chars": {
+        "default": 60000,
+        "maximum": 500000,
+        "minimum": 1000,
+        "type": "integer"
+      }
+    }
+  },
+  "find_open_access": {
+    "required": [],
+    "properties": {
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      }
+    }
+  },
+  "find_papers_by_entity": {
+    "required": [
+      "entity"
+    ],
+    "properties": {
+      "entity": {
+        "type": "string"
+      },
+      "annotation_type": {
+        "default": "",
+        "type": "string"
+      },
+      "section": {
+        "default": "",
+        "type": "string"
+      },
+      "provider": {
+        "default": "",
+        "type": "string"
+      },
+      "limit": {
+        "default": 5,
+        "maximum": 8,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "cursor": {
+        "default": "",
+        "type": "string"
+      }
+    }
+  },
+  "fulltext_index_query": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "index_path": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    }
+  },
+  "get_paper_annotations": {
+    "required": [],
+    "properties": {
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "annotation_type": {
+        "default": "",
+        "type": "string"
+      },
+      "section": {
+        "default": "",
+        "type": "string"
+      },
+      "provider": {
+        "default": "",
+        "type": "string"
+      },
+      "limit": {
+        "default": 50,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    }
+  },
+  "get_paper_citations": {
+    "required": [
+      "pmid"
+    ],
+    "properties": {
+      "pmid": {
+        "type": "string"
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "source": {
+        "default": "MED",
+        "type": "string"
+      }
+    }
+  },
+  "get_paper_data_links": {
+    "required": [],
+    "properties": {
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "category": {
+        "default": "",
+        "type": "string"
+      },
+      "scheme": {
+        "default": "",
+        "type": "string"
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    }
+  },
+  "get_paper_details": {
+    "required": [],
+    "properties": {
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      }
+    }
+  },
+  "get_paper_fulltext": {
+    "required": [],
+    "properties": {
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "format": {
+        "default": "markdown",
+        "enum": [
+          "markdown",
+          "sections",
+          "outline"
+        ],
+        "type": "string"
+      },
+      "sections": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "include_references": {
+        "default": false,
+        "type": "boolean"
+      },
+      "max_chars": {
+        "default": 30000,
+        "maximum": 500000,
+        "minimum": 1000,
+        "type": "integer"
+      }
+    }
+  },
+  "get_paper_lab_links": {
+    "required": [],
+    "properties": {
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "provider": {
+        "default": "",
+        "type": "string"
+      }
+    }
+  },
+  "get_paper_references": {
+    "required": [
+      "article_id"
+    ],
+    "properties": {
+      "article_id": {
+        "type": "string"
+      },
+      "source": {
+        "default": "MED",
+        "type": "string"
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    }
+  },
+  "get_papers_batch": {
+    "required": [
+      "ids"
+    ],
+    "properties": {
+      "ids": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "fields": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    }
+  },
+  "get_papers_fulltext_batch": {
+    "required": [
+      "ids"
+    ],
+    "properties": {
+      "ids": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "type": "array"
+      },
+      "sections": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "max_chars_per_paper": {
+        "default": 8000,
+        "maximum": 100000,
+        "minimum": 1000,
+        "type": "integer"
+      },
+      "max_total_chars": {
+        "default": 60000,
+        "maximum": 300000,
+        "minimum": 1000,
+        "type": "integer"
+      }
+    }
+  },
+  "knowledge_graph": {
+    "required": [
+      "research_domain"
+    ],
+    "properties": {
+      "research_domain": {
+        "type": "string"
+      },
+      "entities": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "relationships": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    }
+  },
+  "literature_review": {
+    "required": [
+      "key_concepts",
+      "research_topic"
+    ],
+    "properties": {
+      "research_topic": {
+        "type": "string"
+      },
+      "key_concepts": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "time_frame": {
+        "default": "all",
+        "type": "string"
+      },
+      "excluded_topics": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    }
+  },
+  "mesh_expand": {
+    "required": [
+      "terms"
+    ],
+    "properties": {
+      "terms": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "type": "array"
+      },
+      "use_api": {
+        "default": false,
+        "type": "boolean"
+      },
+      "combine": {
+        "default": "and",
+        "type": "string"
+      },
+      "max_entry_terms": {
+        "default": 6,
+        "maximum": 20,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "time_budget": {
+        "default": 30,
+        "maximum": 120,
+        "minimum": 2,
+        "type": "number"
+      }
+    }
+  },
+  "paper_figures": {
+    "required": [],
+    "properties": {
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "include_tables": {
+        "default": true,
+        "type": "boolean"
+      },
+      "include_supplements": {
+        "default": true,
+        "type": "boolean"
+      }
+    }
+  },
+  "paper_screening": {
+    "required": [
+      "exclusion_criteria",
+      "inclusion_criteria",
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "inclusion_criteria": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "exclusion_criteria": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 500,
+        "minimum": 1,
+        "type": "integer"
+      }
+    }
+  },
+  "pico_decompose": {
+    "required": [
+      "question"
+    ],
+    "properties": {
+      "question": {
+        "minLength": 3,
+        "type": "string"
+      },
+      "framework": {
+        "default": "PICO",
+        "type": "string"
+      },
+      "query_elements": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "mesh": {
+        "default": false,
+        "type": "boolean"
+      }
+    }
+  },
+  "preprint_analysis": {
+    "required": [
+      "pmid"
+    ],
+    "properties": {
+      "pmid": {
+        "type": "string"
+      },
+      "preprint_server": {
+        "default": "",
+        "type": "string"
+      }
+    }
+  },
+  "ref_resolve_doi": {
+    "required": [
+      "doi"
+    ],
+    "properties": {
+      "doi": {
+        "type": "string"
+      }
+    }
+  },
+  "ref_resolve_pmid": {
+    "required": [
+      "pmid"
+    ],
+    "properties": {
+      "pmid": {
+        "type": "string"
+      }
+    }
+  },
+  "research_question_analysis": {
+    "required": [
+      "research_question"
+    ],
+    "properties": {
+      "research_question": {
+        "type": "string"
+      },
+      "time_frame": {
+        "default": "all",
+        "type": "string"
+      }
+    }
+  },
+  "search_authors": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    }
+  },
+  "search_papers": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "sort": {
+        "default": "",
+        "type": "string"
+      },
+      "result_type": {
+        "default": "core",
+        "type": "string"
+      },
+      "date_from": {
+        "default": "",
+        "type": "string"
+      },
+      "date_to": {
+        "default": "",
+        "type": "string"
+      },
+      "open_access": {
+        "default": false,
+        "type": "boolean"
+      },
+      "has_fulltext": {
+        "default": false,
+        "type": "boolean"
+      },
+      "source": {
+        "default": "",
+        "type": "string"
+      },
+      "synonym": {
+        "default": false,
+        "type": "boolean"
+      }
+    }
+  },
+  "summarize_citations": {
+    "required": [
+      "pmid"
+    ],
+    "properties": {
+      "pmid": {
+        "type": "string"
+      },
+      "citation_count": {
+        "default": 0,
+        "minimum": 0,
+        "type": "integer"
+      }
+    }
+  },
+  "tag_paper_sentences": {
+    "required": [],
+    "properties": {
+      "pmcid": {
+        "default": "",
+        "type": "string"
+      },
+      "pmid": {
+        "default": "",
+        "type": "string"
+      },
+      "doi": {
+        "default": "",
+        "type": "string"
+      },
+      "roles": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "sections": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "min_confidence": {
+        "default": 0.3,
+        "maximum": 1,
+        "minimum": 0,
+        "type": "number"
+      },
+      "max_chars": {
+        "default": 30000,
+        "maximum": 500000,
+        "minimum": 1000,
+        "type": "integer"
+      },
+      "use_llm": {
+        "default": false,
+        "type": "boolean"
+      }
+    }
+  },
+  "translate_query": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "target": {
+        "default": "pubmed",
+        "enum": [
+          "pubmed",
+          "arxiv",
+          "openalex",
+          "semantic_scholar",
+          "crossref"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "unified_search": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      },
+      "sources": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "limit": {
+        "default": 25,
+        "maximum": 200,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "diagnostics": {
+        "default": false,
+        "type": "boolean"
+      }
+    }
+  },
+  "validate_query": {
+    "required": [
+      "query"
+    ],
+    "properties": {
+      "query": {
+        "type": "string"
+      }
+    }
+  }
+}
