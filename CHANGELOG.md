@@ -4,6 +4,16 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **cli:** the `agentic` commands are registered as `pyeuropepmc agentic ...` and call
+  `SmartCitationAnalysis` with its real arguments; each of them raised `TypeError` before. Commands
+  that analyze papers fetch them from Europe PMC first, `--format json` prints JSON, and a missing
+  result exits with status 1. Options without a counterpart in the agent changed: `literature-review`
+  no longer takes `--prisma-output`/`-o`; `knowledge-graph` takes `--domain`/`-d` instead of
+  `--papers`/`-p`; `clinical-trials` takes `--condition`/`-c` and `--intervention`/`-i` instead of
+  `--query`/`-q` and `--paper-id`/`-p`. `LLM_CACHE_ENABLED` is no longer read.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
