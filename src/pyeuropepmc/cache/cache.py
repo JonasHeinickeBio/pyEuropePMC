@@ -1692,6 +1692,8 @@ def cached(
                 [name, _identity_token(value) if name == "self" else _key_form(value)]
                 for name, value in bound.arguments.items()
             ]
+            if inspect.ismethod(func):  # a bound method: self is not among the arguments
+                arguments.append(["__self__", _identity_token(func.__self__)])
             # hashed so that _normalize_key cannot collapse whitespace inside string arguments
             digest = hashlib.sha256(json.dumps(arguments).encode()).hexdigest()
             return cache_backend._normalize_key(

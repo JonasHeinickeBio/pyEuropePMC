@@ -60,6 +60,22 @@ def test_each_instance_has_its_own_method_entries():
     assert second.fetch(1) == "b:1"
 
 
+def test_wrapped_bound_methods_have_their_own_entries():
+    backend = CacheBackend(CacheConfig())
+
+    class Source:
+        def __init__(self, name):
+            self.name = name
+
+        def fetch(self, key):
+            return f"{self.name}:{key}"
+
+    first = cached(backend, "fetch")(Source("a").fetch)
+    second = cached(backend, "fetch")(Source("b").fetch)
+    assert first(1) == "a:1"
+    assert second(1) == "b:1"
+
+
 def test_a_new_object_does_not_reuse_the_entry_of_a_collected_one():
     backend = CacheBackend(CacheConfig())
 
