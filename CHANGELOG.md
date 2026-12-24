@@ -9,6 +9,9 @@ All notable changes to PyEuropePMC are documented here.
 - **agentic:** the LangGraph claim workflow no longer repeats a phase whose retry succeeded and then
   marks the run as failed. `max_retries` applies to each sub-agent separately; `retry_count` is
   still the total for the run.
+- **claims:** `ClaimWriter` numbers bibliography entries in order, so ids are unique and the
+  `[refN]` markers in the text point at the right paper. Each entry's `claims` list now includes
+  every claim that cites the paper.
 
 ## [4.8.2] - 2026-12-16
 
