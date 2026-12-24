@@ -1,7 +1,8 @@
 import os
 from pathlib import Path
 
-from pyeuropepmc.fulltext import FullTextClient
+# FullTextClient is a top-level export of pyeuropepmc (see its __init__.py)
+from pyeuropepmc import FullTextClient
 
 # Example PMCIDs (replace with real ones if needed)
 PMCIDS = ["PMC3258128", "PMC1911200", "PMC3312970", "PMC3257301", "PMC3359999"]
