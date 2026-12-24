@@ -1,0 +1,217 @@
+{
+  "data": {
+    "id": "10.5061/dryad.8515",
+    "type": "dois",
+    "attributes": {
+      "doi": "10.5061/dryad.8515",
+      "prefix": "10.5061",
+      "suffix": "dryad.8515",
+      "identifiers": [],
+      "alternateIdentifiers": [],
+      "creators": [
+        {
+          "name": "Ollomo, Benjamin",
+          "nameType": "Personal",
+          "givenName": "Benjamin",
+          "familyName": "Ollomo",
+          "affiliation": [
+            "Centre International de Recherches M\u00e9dicales de Franceville"
+          ],
+          "nameIdentifiers": []
+        },
+        {
+          "name": "Durand, Patrick",
+          "nameType": "Personal",
+          "givenName": "Patrick",
+          "familyName": "Durand",
+          "affiliation": [
+            "Centre National de la Recherche Scientifique"
+          ],
+          "nameIdentifiers": []
+        }
+      ],
+      "titles": [
+        {
+          "title": "Data from: A new malaria agent in African hominids."
+        }
+      ],
+      "publisher": "Dryad",
+      "container": {},
+      "publicationYear": 2011,
+      "subjects": [
+        {
+          "subject": "Plasmodium",
+          "schemeUri": "https://github.com/PLOS/plos-thesaurus",
+          "subjectScheme": "PLOS Subject Area Thesaurus"
+        },
+        {
+          "subject": "Malaria",
+          "schemeUri": "https://github.com/PLOS/plos-thesaurus",
+          "subjectScheme": "PLOS Subject Area Thesaurus"
+        }
+      ],
+      "contributors": [],
+      "dates": [
+        {
+          "date": "2011-02-01T13:09:15Z",
+          "dateType": "Submitted"
+        },
+        {
+          "date": "2011-02-01T17:22:41Z",
+          "dateType": "Issued"
+        }
+      ],
+      "language": "en",
+      "types": {
+        "ris": "DATA",
+        "bibtex": "misc",
+        "citeproc": "dataset",
+        "schemaOrg": "Dataset",
+        "resourceType": "dataset",
+        "resourceTypeGeneral": "Dataset"
+      },
+      "relatedIdentifiers": [
+        {
+          "relationType": "IsCitedBy",
+          "relatedIdentifier": "10.1371/journal.ppat.1000446",
+          "relatedIdentifierType": "DOI"
+        }
+      ],
+      "relatedItems": [],
+      "sizes": [
+        "128717 bytes"
+      ],
+      "formats": [],
+      "version": "1",
+      "rightsList": [
+        {
+          "rights": "Creative Commons Zero v1.0 Universal",
+          "rightsUri": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+          "schemeUri": "https://spdx.org/licenses/",
+          "rightsIdentifier": "cc0-1.0",
+          "rightsIdentifierScheme": "SPDX"
+        }
+      ],
+      "descriptions": [
+        {
+          "description": "Plasmodium falciparum is the major human malaria agent responsible for 200\n to 3",
+          "descriptionType": "Abstract"
+        },
+        {
+          "description": "Ollomo_PLoSPathog_2009Nucleotide alignment concatenation of 4 mitochondrial gene",
+          "descriptionType": "Other"
+        }
+      ],
+      "geoLocations": [
+        {
+          "geoLocationPlace": "Africa"
+        }
+      ],
+      "fundingReferences": [],
+      "xml": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0i",
+      "url": "https://datadryad.org/dataset/doi:10.5061/dryad.8515",
+      "contentUrl": null,
+      "metadataVersion": 28,
+      "schemaVersion": "http://datacite.org/schema/kernel-4",
+      "source": "mds",
+      "isActive": true,
+      "state": "findable",
+      "reason": null,
+      "viewCount": 484,
+      "viewsOverTime": [
+        {
+          "yearMonth": "2014-11",
+          "total": 1
+        },
+        {
+          "yearMonth": "2015-03",
+          "total": 4
+        }
+      ],
+      "downloadCount": 38,
+      "downloadsOverTime": [
+        {
+          "yearMonth": "2014-11",
+          "total": 1
+        },
+        {
+          "yearMonth": "2015-03",
+          "total": 1
+        }
+      ],
+      "referenceCount": 1,
+      "citationCount": 1,
+      "citationsOverTime": [
+        {
+          "year": "2019",
+          "total": 1
+        }
+      ],
+      "partCount": 2,
+      "partOfCount": 0,
+      "versionCount": 0,
+      "versionOfCount": 0,
+      "created": "2011-11-22T18:34:51.000Z",
+      "registered": "2011-02-01T17:32:02.000Z",
+      "published": "2011",
+      "updated": "2026-01-27T03:25:16.000Z"
+    },
+    "relationships": {
+      "client": {
+        "data": {
+          "id": "dryad.dryad",
+          "type": "clients"
+        }
+      },
+      "provider": {
+        "data": {
+          "id": "dryad",
+          "type": "providers"
+        }
+      },
+      "media": {
+        "data": {
+          "id": "10.5061/dryad.8515",
+          "type": "media"
+        }
+      },
+      "references": {
+        "data": [
+          {
+            "id": "10.1371/journal.ppat.1000446",
+            "type": "dois"
+          }
+        ]
+      },
+      "citations": {
+        "data": [
+          {
+            "id": "10.1371/journal.ppat.1000446",
+            "type": "dois"
+          }
+        ]
+      },
+      "parts": {
+        "data": [
+          {
+            "id": "10.5061/dryad.8515/2",
+            "type": "dois"
+          },
+          {
+            "id": "10.5061/dryad.8515/1",
+            "type": "dois"
+          }
+        ]
+      },
+      "partOf": {
+        "data": []
+      },
+      "versions": {
+        "data": []
+      },
+      "versionOf": {
+        "data": []
+      }
+    }
+  }
+}
