@@ -91,7 +91,7 @@ There is no global configuration file: configure each client through its constru
 | `SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar enrichment source | API key |
 | `CORE_API_KEY` | CORE search source | API key |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `LLMClient` (`agentic` extra) | Model access |
-| `LLM_ENABLED`, `LLM_CACHE_ENABLED` | Agentic command-line commands | Turn the LLM and its cache on or off |
+| `LLM_ENABLED` | `pyeuropepmc agentic` commands | `false` turns the LLM off |
 | `ZOTERO_LIBRARY_ID`, `ZOTERO_API_KEY`, `ZOTERO_LOCAL` | Zotero integration (`zotero` extra) | Library access |
 | `PYEUROPEPMC_MCP_TRANSPORT`, `PYEUROPEPMC_MCP_HOST`, `PYEUROPEPMC_MCP_PORT`, `PYEUROPEPMC_MCP_LOG_LEVEL` | `pyeuropepmc-mcp` | Server transport, address and log level |
 | `PYEUROPEPMC_UI_SECRET_KEY`, `PYEUROPEPMC_UI_DEBUG` | Claim-review web interface (`ui` extra) | Flask settings |

@@ -9,207 +9,267 @@ This module provides command-line interfaces for:
 - Literature review automation
 - Knowledge graph building
 - Clinical trial integration
+
+Usage::
+
+    pyeuropepmc agentic cite-analyze 10.1038/s41586-020-2649-2
+    pyeuropepmc agentic screen-papers -q "long covid" -i "adults" -x "case reports"
 """
 
+from __future__ import annotations
+
+import json
 import os
-import sys
+from typing import Annotated, Any, Literal
 
 from pyeuropepmc._optional_imports import OptionalDependencyError
 
 try:
-    import click
+    import typer
 except ImportError:
-    raise OptionalDependencyError("click", "agentic CLI", "pip install click") from None
+    raise OptionalDependencyError(
+        "typer", "CLI interface", "pip install pyeuropepmc[standard]"
+    ) from None
 
 from pyeuropepmc.agentic.agents import SmartCitationAnalysis
 from pyeuropepmc.agentic.llm_client import create_llm_client
+from pyeuropepmc.core.exceptions import EuropePMCError
+from pyeuropepmc.features.literature.search import SearchClient
 
-# Configuration from environment
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-LLM_ENABLED = os.environ.get("LLM_ENABLED", "true").lower() == "true"
-LLM_CACHE_ENABLED = os.environ.get("LLM_CACHE_ENABLED", "true").lower() == "true"
+# Number of search hits given to screen-papers and literature-review.
+MAX_PAPERS = 25
+
+agentic_app = typer.Typer(
+    name="agentic",
+    help="Enhanced agentic workflows for literature research",
+    no_args_is_help=True,
+)
+
+UseLLM = Annotated[bool, typer.Option("--use-llm/--no-use-llm", help="Use LLM for analysis")]
+OutputFormat = Annotated[Literal["json", "text"], typer.Option("--format", help="Output format")]
 
 
-def _get_agent(use_llm: bool = False):
+def _fail(message: str) -> typer.Exit:
+    typer.echo(f"Error: {message}", err=True)
+    return typer.Exit(1)
+
+
+def _get_agent(use_llm: bool) -> SmartCitationAnalysis:
     """Get a SmartCitationAnalysis agent."""
+    enabled = use_llm and os.environ.get("LLM_ENABLED", "true").lower() == "true"
     llm_client = None
-    if use_llm:
-        if not OPENAI_API_KEY:
-            click.echo("Error: OPENAI_API_KEY environment variable not set", err=True)
-            click.echo("Please set your OpenAI API key to use LLM features.", err=True)
-            sys.exit(1)
-        llm_client = create_llm_client(
-            api_key=OPENAI_API_KEY,
-            model=OPENAI_MODEL,
-            cache_enabled=LLM_CACHE_ENABLED,
+    if enabled:
+        if not os.environ.get("OPENAI_API_KEY"):
+            raise _fail("OPENAI_API_KEY environment variable not set")
+        llm_client = create_llm_client()
+    return SmartCitationAnalysis(llm_client=llm_client, llm_enabled=enabled)
+
+
+def _paper_from_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Map a Europe PMC core record to the paper dict the prompt templates read."""
+    authors = (record.get("authorList") or {}).get("author", [])
+    journal = (record.get("journalInfo") or {}).get("journal", {})
+    return {
+        "pmid": record.get("pmid", ""),
+        "pmcid": record.get("pmcid", ""),
+        "doi": record.get("doi", ""),
+        "title": record.get("title", ""),
+        "authors": [{"name": a.get("fullName", "")} for a in authors],
+        "journal": journal.get("title", ""),
+        "year": record.get("pubYear", ""),
+        "publication_year": record.get("pubYear", ""),
+        "abstract": record.get("abstractText", ""),
+        "preprint_server": (record.get("bookOrReportDetails") or {}).get("publisher", ""),
+        "date_posted": record.get("firstPublicationDate", ""),
+    }
+
+
+def _find_papers(query: str, max_results: int) -> list[dict[str, Any]]:
+    try:
+        with SearchClient() as client:
+            records = client.search_all(
+                query, page_size=max_results, max_results=max_results, resultType="core"
+            )
+    except EuropePMCError as e:
+        raise _fail(f"Europe PMC search failed: {e}") from e
+    if not records:
+        raise _fail(f"No papers found for {query!r}")
+    return [_paper_from_record(record) for record in records]
+
+
+def _require_result(result: dict[str, Any] | None) -> dict[str, Any]:
+    if not result:
+        raise _fail(
+            "the agent returned no result. It needs the LLM (not --no-use-llm or "
+            "LLM_ENABLED=false) and the 'agentic' extra; see the log messages above."
         )
-    return SmartCitationAnalysis(llm_client=llm_client)
+    return result
 
 
-@click.group()
-def agentic():
-    """Enhanced agentic workflows for literature research."""
-    pass
+def _echo_json(result: dict[str, Any]) -> None:
+    typer.echo(json.dumps(result, indent=2))
 
 
-@agentic.command()
-@click.argument("doi")
-@click.option("--use-llm/--no-use-llm", default=True, help="Use LLM for analysis")
-@click.option("--format", "output_format", type=click.Choice(["json", "text"]), default="json")
-def cite_analyze(doi: str, use_llm: bool, output_format: str):
+def _echo_list(heading: str, items: list[str]) -> None:
+    typer.echo(f"{heading}:")
+    for item in items:
+        typer.echo(f"  - {item}")
+
+
+@agentic_app.command()
+def cite_analyze(
+    doi: Annotated[str, typer.Argument(help="DOI of the paper")],
+    use_llm: UseLLM = True,
+    output_format: OutputFormat = "json",
+) -> None:
     """Analyze citations for a paper."""
-    agent = _get_agent(use_llm=use_llm)
-
-    result = agent.analyze_citation_context(doi=doi)
+    agent = _get_agent(use_llm)
+    paper = _find_papers(f'DOI:"{doi}"', 1)[0]
+    result = _require_result(agent.analyze_citation_context(paper=paper))
 
     if output_format == "json":
-        click.echo(result.json(indent=2) if hasattr(result, "json") else result)
+        _echo_json(result)
     else:
-        click.echo(f"Citation Analysis for {doi}:")
-        click.echo(f"Context: {result.get('context', 'N/A')}")
-        click.echo(f"Classification: {result.get('classification', 'N/A')}")
+        typer.echo(f"Citation Analysis for {doi}:")
+        typer.echo(f"Title: {result.get('title', 'N/A')}")
+        typer.echo(result.get("summary", "N/A"))
+        _echo_list("Insights", result.get("insights", []))
 
 
-@agentic.command()
-@click.option("--query", "-q", required=True, help="Search query")
-@click.option("--include", "-i", multiple=True, help="Inclusion criteria")
-@click.option("--exclude", "-x", multiple=True, help="Exclusion criteria")
-@click.option("--use-llm/--no-use-llm", default=True, help="Use LLM for analysis")
-@click.option("--format", "output_format", type=click.Choice(["json", "text"]), default="json")
-def screen_papers(query: str, include: list, exclude: list, use_llm: bool, output_format: str):
+@agentic_app.command()
+def screen_papers(
+    query: Annotated[str, typer.Option("--query", "-q", help="Search query")],
+    include: Annotated[
+        list[str] | None, typer.Option("--include", "-i", help="Inclusion criteria")
+    ] = None,
+    exclude: Annotated[
+        list[str] | None, typer.Option("--exclude", "-x", help="Exclusion criteria")
+    ] = None,
+    use_llm: UseLLM = True,
+    output_format: OutputFormat = "json",
+) -> None:
     """Screen papers based on inclusion/exclusion criteria."""
-    agent = _get_agent(use_llm=use_llm)
-
-    result = agent.screen_papers(
-        query=query,
-        inclusion_criteria=list(include) if include else None,
-        exclusion_criteria=list(exclude) if exclude else None,
+    agent = _get_agent(use_llm)
+    result = _require_result(
+        agent.screen_papers(
+            papers=_find_papers(query, MAX_PAPERS),
+            inclusion_criteria=include or [],
+            exclusion_criteria=exclude or [],
+        )
     )
 
     if output_format == "json":
-        click.echo(result.json(indent=2) if hasattr(result, "json") else result)
+        _echo_json(result)
     else:
-        click.echo(f"Screened papers for query: {query}")
-        click.echo(f"Included: {len(result.get('included_papers', []))}")
-        click.echo(f"Excluded: {len(result.get('excluded_papers', []))}")
+        typer.echo(f"Screened papers for query: {query}")
+        typer.echo(f"Included: {len(result.get('included', []))}")
+        typer.echo(f"Excluded: {len(result.get('excluded', []))}")
+        typer.echo(f"Undecided: {len(result.get('undecided', []))}")
 
 
-@agentic.command()
-@click.option("--question", "-q", required=True, help="Research question to analyze")
-@click.option("--expand/--no-expand", default=False, help="Expand the research question")
-@click.option("--use-llm/--no-use-llm", default=True, help="Use LLM for analysis")
-@click.option("--format", "output_format", type=click.Choice(["json", "text"]), default="json")
-def analyze_question(question: str, expand: bool, use_llm: bool, output_format: str):
+@agentic_app.command()
+def analyze_question(
+    question: Annotated[
+        str, typer.Option("--question", "-q", help="Research question to analyze")
+    ],
+    expand: Annotated[
+        bool, typer.Option("--expand/--no-expand", help="List expanded terms in text output")
+    ] = False,
+    use_llm: UseLLM = True,
+    output_format: OutputFormat = "json",
+) -> None:
     """Analyze and expand a research question."""
-    agent = _get_agent(use_llm=use_llm)
-
-    result = agent.analyze_research_question(
-        research_question=question,
-        expand=expand,
-    )
+    agent = _get_agent(use_llm)
+    result = _require_result(agent.analyze_research_question(research_question=question))
 
     if output_format == "json":
-        click.echo(result.json(indent=2) if hasattr(result, "json") else result)
+        _echo_json(result)
     else:
-        click.echo(f"Research Question Analysis for: {question}")
-        if expand and "expanded_questions" in result:
-            click.echo("Expanded Questions:")
-            for eq in result["expanded_questions"]:
-                click.echo(f"  - {eq}")
-        click.echo(f"Identified Gaps: {result.get('identified_gaps', [])}")
+        typer.echo(f"Research Question Analysis for: {question}")
+        typer.echo(result.get("analysis", "N/A"))
+        if expand:
+            _echo_list("Expanded Terms", result.get("expanded_terms", []))
+        _echo_list("Identified Gaps", result.get("knowledge_gaps", []))
 
 
-@agentic.command()
-@click.argument("pmcid")
-@click.option("--use-llm/--no-use-llm", default=True, help="Use LLM for analysis")
-@click.option("--format", "output_format", type=click.Choice(["json", "text"]), default="json")
-def analyze_preprint(pmcid: str, use_llm: bool, output_format: str):
+@agentic_app.command()
+def analyze_preprint(
+    pmcid: Annotated[str, typer.Argument(help="PMCID of the preprint")],
+    use_llm: UseLLM = True,
+    output_format: OutputFormat = "json",
+) -> None:
     """Analyze a preprint for credibility and bias."""
-    agent = _get_agent(use_llm=use_llm)
-
-    result = agent.analyze_preprint(pmcid=pmcid)
+    agent = _get_agent(use_llm)
+    paper = _find_papers(f"PMCID:{pmcid}", 1)[0]
+    result = _require_result(agent.analyze_preprint(paper=paper))
 
     if output_format == "json":
-        click.echo(result.json(indent=2) if hasattr(result, "json") else result)
+        _echo_json(result)
     else:
-        click.echo(f"Preprint Analysis for {pmcid}:")
-        click.echo(f"Credibility Score: {result.get('credibility_score', 'N/A')}")
-        click.echo(f"Bias Indicators: {result.get('bias_indicators', [])}")
+        typer.echo(f"Preprint Analysis for {pmcid}:")
+        typer.echo(result.get("analysis", "N/A"))
+        typer.echo(f"Recommendations: {result.get('recommendations', 'N/A')}")
 
 
-@agentic.command()
-@click.option("--question", "-q", required=True, help="Literature review question")
-@click.option("--prisma-output", "-o", help="Output path for PRISMA flow diagram")
-@click.option("--use-llm/--no-use-llm", default=True, help="Use LLM for analysis")
-@click.option("--format", "output_format", type=click.Choice(["json", "text"]), default="json")
-def literature_review(question: str, prisma_output: str | None, use_llm: bool, output_format: str):
+@agentic_app.command()
+def literature_review(
+    question: Annotated[str, typer.Option("--question", "-q", help="Literature review question")],
+    use_llm: UseLLM = True,
+    output_format: OutputFormat = "json",
+) -> None:
     """Generate a comprehensive literature review."""
-    agent = _get_agent(use_llm=use_llm)
-
-    result = agent.generate_literature_review(
-        research_question=question,
-        prisma_output=prisma_output,
+    agent = _get_agent(use_llm)
+    result = _require_result(
+        agent.generate_literature_review(
+            research_topic=question, papers=_find_papers(question, MAX_PAPERS)
+        )
     )
 
     if output_format == "json":
-        click.echo(result.json(indent=2) if hasattr(result, "json") else result)
+        _echo_json(result)
     else:
-        click.echo(f"Literature Review for: {question}")
-        click.echo(f"Total Papers: {result.get('total_papers', 0)}")
-        click.echo(f"PRISMA Flow: {result.get('prisma_flow', {})}")
+        typer.echo(f"Literature Review for: {question}")
+        typer.echo(f"Key Papers: {len(result.get('key_papers', []))}")
+        typer.echo(result.get("literature_review", "N/A"))
 
 
-@agentic.command()
-@click.option("--papers", "-p", multiple=True, help="Paper IDs to analyze")
-@click.option("--use-llm/--no-use-llm", default=True, help="Use LLM for analysis")
-@click.option("--format", "output_format", type=click.Choice(["json", "text"]), default="json")
-def knowledge_graph(papers: list, use_llm: bool, output_format: str):
-    """Build a knowledge graph from research literature."""
-    agent = _get_agent(use_llm=use_llm)
-
-    result = agent.build_knowledge_graph(
-        paper_ids=list(papers) if papers else None,
-    )
+@agentic_app.command()
+def knowledge_graph(
+    domain: Annotated[str, typer.Option("--domain", "-d", help="Research domain")],
+    use_llm: UseLLM = True,
+    output_format: OutputFormat = "json",
+) -> None:
+    """Build a knowledge graph for a research domain."""
+    agent = _get_agent(use_llm)
+    result = _require_result(agent.build_knowledge_graph(research_domain=domain))
 
     if output_format == "json":
-        click.echo(result.json(indent=2) if hasattr(result, "json") else result)
+        _echo_json(result)
     else:
-        click.echo("Knowledge Graph:")
-        click.echo(f"Entities: {result.get('entities', [])}")
-        click.echo(f"Relationships: {result.get('relationships', [])}")
+        typer.echo(f"Knowledge Graph for {domain}:")
+        typer.echo(f"Nodes: {len(result.get('nodes', []))}")
+        typer.echo(f"Edges: {len(result.get('edges', []))}")
+        typer.echo(result.get("knowledge_graph", "N/A"))
 
 
-@agentic.command()
-@click.option("--query", "-q", help="Search query for trials")
-@click.option("--paper-id", "-p", help="Paper ID to link with trials")
-@click.option("--use-llm/--no-use-llm", default=True, help="Use LLM for analysis")
-@click.option("--format", "output_format", type=click.Choice(["json", "text"]), default="json")
-def clinical_trials(query: str | None, paper_id: str | None, use_llm: bool, output_format: str):
+@agentic_app.command()
+def clinical_trials(
+    condition: Annotated[str, typer.Option("--condition", "-c", help="Medical condition")],
+    intervention: Annotated[
+        str, typer.Option("--intervention", "-i", help="Intervention or treatment")
+    ],
+    use_llm: UseLLM = True,
+    output_format: OutputFormat = "json",
+) -> None:
     """Integrate clinical trial data with research findings."""
-    agent = _get_agent(use_llm=use_llm)
-
-    result = agent.integrate_clinical_trials(
-        query=query,
-        paper_id=paper_id,
+    agent = _get_agent(use_llm)
+    result = _require_result(
+        agent.integrate_clinical_trials(condition=condition, intervention=intervention)
     )
 
     if output_format == "json":
-        click.echo(result.json(indent=2) if hasattr(result, "json") else result)
+        _echo_json(result)
     else:
-        click.echo("Clinical Trials Integration:")
-        click.echo(f"Trials Found: {len(result.get('trials', []))}")
-        click.echo(f"Study Design: {result.get('study_design', {})}")
-
-
-# Add agentic group to main CLI
-# This is done in pyproject.toml [project.scripts]
-agentic_commands = [
-    cite_analyze,
-    screen_papers,
-    analyze_question,
-    analyze_preprint,
-    literature_review,
-    knowledge_graph,
-    clinical_trials,
-]
+        typer.echo(f"Clinical Trials Integration for {condition} / {intervention}:")
+        typer.echo(result.get("integration", "N/A"))
+        _echo_list("Practice Recommendations", result.get("practice_recommendations", []))
