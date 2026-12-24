@@ -1645,8 +1645,8 @@ class LiteratureMerger:
                 keep_provenance=cfg.keep_provenance,
             )
 
-        # Build result list
-        result = [papers[i] for i in sorted(kept_indices)]
+        # Untitled papers never enter the comparison, so keep everything not removed
+        result = [p for i, p in enumerate(papers) if i not in removed_map]
         return result, report
 
     def _apply_merges(

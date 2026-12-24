@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **enrich:** `LiteratureMerger` keeps papers without a title. The fuzzy title pass dropped them from
+  the result when other papers had one.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
