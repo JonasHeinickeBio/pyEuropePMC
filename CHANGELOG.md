@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
+  or investigator, and `get_publications()` returns the articles linked to an award. See
+  [GrantsClient](docs/api/grants-client.md).
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
