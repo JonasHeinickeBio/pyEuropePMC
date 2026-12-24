@@ -786,11 +786,21 @@ def _canonical_score(
     return (lic, doc, src)
 
 
+# "index", "toc" and "contents" are common words in paper titles, so they count
+# only when the title holds nothing but index or volume wording. The pattern is
+# compiled with re.VERBOSE.
 _NON_PAPER_PATTERNS = re.compile(
     r"""
-    \b(table\s+of\s+contents|toc)\b |
-    \b(subject\s+)?index\b |
-    ^contents\b |
+    ^\W*
+    (?:contents|
+       (?:(?:subject|author|keyword|name|cumulative|annual|volume|issue|and|\d+)\b\W+)*
+       (?:table\s+of\s+contents|toc|index))\b
+    (?:\W+(?:to|of|for|and|volumes?|vols?|issues?|no|numbers?|authors?|subjects?|continued|
+        jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|
+        sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|\d+)\b)*
+    \W*$ |
+    ^\W*(?:table\s+of\s+contents\b|contents\s*:) |
+    (?:[:|–—]|\s-)\s*(?:table\s+of\s+contents|(?:subject|author)\s+index)\W*$ |
     \beditorial\s+board\b |
     \b(instructions|information)\s+for\s+authors\b |
     \bcover\s+(page|image)\b |
@@ -1645,8 +1655,8 @@ class LiteratureMerger:
                 keep_provenance=cfg.keep_provenance,
             )
 
-        # Build result list
-        result = [papers[i] for i in sorted(kept_indices)]
+        # Untitled papers never enter the comparison, so keep everything not removed
+        result = [p for i, p in enumerate(papers) if i not in removed_map]
         return result, report
 
     def _apply_merges(

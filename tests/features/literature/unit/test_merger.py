@@ -292,6 +292,19 @@ class TestLiteratureMerger:
         assert len(results) == 1
         assert report.duplicates_removed >= 1
 
+    def test_untitled_papers_survive_fuzzy_pass(self):
+        papers = [
+            make_paper(pmid="1", title=None),
+            make_paper(pmid="2", title="CRISPR Therapy for Cancer in Mice"),
+            make_paper(pmid="3", title=""),
+            make_paper(pmid="4", title="CRISPR Therapy for Cancer in Mice Models"),
+            {"pmid": "5", "publication_year": 2024, "source": "pubmed"},
+        ]
+        merger = LiteratureMerger(DedupConfig(fuzzy_threshold=0.80))
+        results, _ = merger.merge_results([papers])
+
+        assert [p["pmid"] for p in results] == ["1", "2", "3", "5"]
+
     def test_fuzzy_title_duplicates(self):
         papers = [
             make_paper(pmid="1", title="CRISPR Therapy for Cancer in Mice"),

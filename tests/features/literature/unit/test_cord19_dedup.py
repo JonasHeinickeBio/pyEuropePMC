@@ -307,6 +307,20 @@ class TestNonPaperFiltering:
             "Journal Information",
             "Subject Index: 2023",
             "Cover Image",
+            "Index",
+            "INDEX.",
+            "[Index]",
+            "Author Index",
+            "Author and subject index",
+            "Cumulative Index to Volume 12",
+            "Volume 45 Index",
+            "Index, Volumes 1-10",
+            "TOC",
+            "TOC - March 2023",
+            "Contents",
+            "Contents continued",
+            "Table of Contents: Volume 3",
+            "Journal of Testing - Table of Contents",
             "Correction to: Some paper title",
         ],
     )
@@ -321,6 +335,25 @@ class TestNonPaperFiltering:
         assert results[0]["title"] == "Real research paper on ME/CFS"
         assert report.duplicates_removed == 1
         assert report.records[0].match_level == MatchLevel.NON_PAPER
+
+    @pytest.mark.parametrize(
+        "title",
+        [
+            "Body mass index and all-cause mortality",
+            "Glycemic index",
+            "Prognostic value of the neutrophil index",
+            "Cytotoxic effects of a natural product",
+            "Total organic carbon (TOC) in lake sediments",
+            "Contents of heavy metals in rice",
+            "Phenolic contents",
+            "Index case investigation in a measles outbreak",
+        ],
+    )
+    def test_titles_containing_filter_words_kept(self, title):
+        results, report = LiteratureMerger().merge_results([[make_paper(pmid="1", title=title)]])
+
+        assert [p["title"] for p in results] == [title]
+        assert report.duplicates_removed == 0
 
     def test_non_paper_filtering_disabled(self):
         papers = [
