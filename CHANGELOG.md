@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The ME/CFS readiness demo (`examples/07-advanced/`) now deletes only its
+  `checkpoint.json` when clearing the checkpoint cache, not the whole cache
+  directory, and `--cache-dir ""` disables caching as its help text says.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
