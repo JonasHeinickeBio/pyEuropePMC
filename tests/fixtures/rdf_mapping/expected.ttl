@@ -1,0 +1,53 @@
+@prefix bibo: <http://purl.org/ontology/bibo/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix ex: <http://example.org/terms/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix frapo: <http://purl.org/cerif/frapo/> .
+@prefix meshv: <http://id.nlm.nih.gov/mesh/vocab#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://doi.org/10.1234/roundtrip.1>
+    a bibo:AcademicArticle ;
+    dcterms:title "Mapping round trip" ;
+    ex:year "2024"^^xsd:gYear ;
+    ex:doi "10.1234/roundtrip.1" ;
+    ex:openAccess true ;
+    ex:keyword "metadata", "rdf" ;
+    meshv:hasDescriptor "metadata", "rdf" ;
+    owl:sameAs <https://doi.org/10.1234/roundtrip.1> ;
+    prov:wasGeneratedBy "pyeuropepmc_parser" ;
+    ex:writtenBy <https://w3id.org/pyeuropepmc/author/ada-lovelace>,
+        <https://w3id.org/pyeuropepmc/author/alan-turing> ;
+    ex:publishedIn <https://w3id.org/pyeuropepmc/journal/journal-of-tests> ;
+    ex:fundedBy <https://w3id.org/pyeuropepmc/grant/aw-1> .
+
+<https://w3id.org/pyeuropepmc/author/ada-lovelace>
+    a foaf:Person ;
+    ex:name "Ada Lovelace" ;
+    ex:wrote <https://doi.org/10.1234/roundtrip.1> ;
+    prov:wasGeneratedBy "pyeuropepmc_parser" .
+
+<https://w3id.org/pyeuropepmc/author/alan-turing>
+    a foaf:Person ;
+    ex:name "Alan Turing" ;
+    ex:wrote <https://doi.org/10.1234/roundtrip.1> ;
+    prov:wasGeneratedBy "pyeuropepmc_parser" .
+
+<https://w3id.org/pyeuropepmc/journal/journal-of-tests>
+    a bibo:Journal ;
+    dcterms:title "Journal of Tests" ;
+    ex:issn "1234-5678" ;
+    prov:wasGeneratedBy "pyeuropepmc_parser" .
+
+<https://w3id.org/pyeuropepmc/grant/aw-1>
+    a frapo:Grant ;
+    ex:awardId "AW-1" ;
+    ex:recipient <https://w3id.org/pyeuropepmc/author/grace-hopper> ;
+    prov:wasGeneratedBy "pyeuropepmc_parser" .
+
+<https://w3id.org/pyeuropepmc/author/grace-hopper>
+    a foaf:Person ;
+    ex:name "Grace Hopper" ;
+    prov:wasGeneratedBy "pyeuropepmc_parser" .
