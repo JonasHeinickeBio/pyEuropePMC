@@ -1,0 +1,63 @@
+{
+ "messages": [
+  {
+   "status": "ok",
+   "category": "all",
+   "interval": "2026-12-01:2026-12-02",
+   "cursor": 0,
+   "count": 3,
+   "count_new_papers": "3",
+   "total": "3"
+  }
+ ],
+ "collection": [
+  {
+   "title": "When Attribution Deceives: Feature Direction Reverses Across Cohorts in Urothelial Cancer Immunotherapy Prediction",
+   "authors": "Tantour, M.; Coulibaly, M. T.; Hawkins, M. G. G.",
+   "author_corresponding": "Mohammad Tantour",
+   "author_corresponding_institution": "Synthica Research Group",
+   "doi": "10.64898/2026.11.29.769938",
+   "date": "2026-12-01",
+   "version": "1",
+   "type": "new results",
+   "license": "cc_by",
+   "category": "bioinformatics",
+   "jatsxml": "https://www.biorxiv.org/content/early/2026/12/01/2026.11.29.769938.source.xml",
+   "abstract": "Transcriptomic classifiers have been proposed to predict which patients respond to immune checkpoint blockade, but their performance and interpretability across independent patient populations remain poorly characterised. We assembled three independent cohorts of patients treated with PD-1 or PD-L1 blockade for advanced urothelial carcinoma (IMvigor210, UC-GENOME, and BACI; n=386, including 119 re",
+   "published": "NA",
+   "server": "bioRxiv"
+  },
+  {
+   "title": "BreWeRY: fast and accurate ancient DNA mapping using a Burrows-Wheeler encoding of RYmers",
+   "authors": "Renaud, G.",
+   "author_corresponding": "Gabriel Renaud",
+   "author_corresponding_institution": "Universit\u00e9 Laval",
+   "doi": "10.64898/2026.11.28.769906",
+   "date": "2026-12-01",
+   "version": "1",
+   "type": "new results",
+   "license": "cc_by_nc_nd",
+   "category": "bioinformatics",
+   "jatsxml": "https://www.biorxiv.org/content/early/2026/12/01/2026.11.28.769906.source.xml",
+   "abstract": "Summary: Many ancient DNA studies align reads with bwa aln and high-sensitivity parameters, which treat damage as any other mismatch. We present BreWeRY, which reproduces bwa aln's search on a Burrows-Wheeler index of RYmers, purine/pyrimidine sequences impervious to deamination, and verifies candidates with a damage model estimated from the reads. On nine GRCh38 simulations, it was 2.3 to 3.2 tim",
+   "published": "NA",
+   "server": "bioRxiv"
+  },
+  {
+   "title": "Towards Atomistic Fidelity in Martini 3: A High-Resolution Protein Model",
+   "authors": "Borges-Araujo, L.; Patmanidis, I.; Corradi, V.; Pedersen, K. B.; Uzan, T. J.; Khan, H. M.; Razmazma, H.; Sahoo, A. R.; Gueroult, M.; Duve, T.; Cofas-Vargas, L. F.; Thomasen, F. E.; Toplek, F. B.; Brasnett, C.; Mayor, S.; Ko\u0308nig, M.; Ozturk, T. N.; Gru\u0308newald, F.; Aryee, S.; Stroh, K. S.; Kroon, P. C.; Borges-Araujo, A.; Majumder, A.; Prusty, S.; Mehy-Dine, K.; Jimenez-Millan, S.; Peralvarez-Marin, A.; Morozova, T. I.; Lolicato, F.; de Araujo, A. S.; Chavent, M.; Cecchini, M.; Sasselli, I. R.; Ingolfsson, H. I.; Melo, M. N.; Straub, J. E.; Buck, M.; Thallmair, S.; Poma, A. B.; Stansfeld, P. J.;",
+   "author_corresponding": "Paulo C. T. Souza",
+   "author_corresponding_institution": "Laboratoire de Biologie et Modelisation de la Cellule, CNRS, UMR 5239, Inserm, U1293, Universite Claude Bernard Lyon 1, Ecole Normale Superieure de Lyon, 46 All",
+   "doi": "10.64898/2026.11.24.766588",
+   "date": "2026-12-01",
+   "version": "1",
+   "type": "new results",
+   "license": "cc_by",
+   "category": "biophysics",
+   "jatsxml": "https://www.biorxiv.org/content/early/2026/12/01/2026.11.24.766588.source.xml",
+   "abstract": "Coarse-grained (CG) protein models enable the simulation of biomolecular processes across extended spatial and temporal scales, but their limited resolution often makes it difficult to capture conformational changes in proteins and peptides in response to their molecular environment. Here, we introduce a higher-resolution Martini 3 protein model featuring a quasi-atomistic backbone representation ",
+   "published": "NA",
+   "server": "bioRxiv"
+  }
+ ]
+}

@@ -132,7 +132,7 @@ With `translate=True` the query is rewritten for each source by `pyeuropepmc.fea
 |---|---|
 | `europepmc`, `pubmed`, `clinicaltrials` | `TITLE:"gene editing" AND CRISPR`, passed through |
 | `arxiv` | `all:"gene editing CRISPR"`; a query that already uses arXiv prefixes such as `ti:` or `cat:` is sent as written |
-| `openalex`, `semantic_scholar`, `core`, `zenodo`, `doaj`, `dblp`, `hal` | `gene editing CRISPR`, with field tags, Boolean operators, quotes and parentheses removed |
+| `openalex`, `semantic_scholar`, `core`, `zenodo`, `doaj`, `dblp`, `hal`, `biorxiv`, `medrxiv` | `gene editing CRISPR`, with field tags, Boolean operators, quotes and parentheses removed |
 
 Field syntax is not converted between Europe PMC and PubMed, so a fielded query written for one of them reaches the other as written. `translate_query()` never raises and returns the query unchanged for an unknown source.
 
@@ -151,6 +151,8 @@ print(sorted(registry.source_capabilities("europepmc")))  # ['date_filter', 'ful
 | `europepmc` | `EuropePMCLiteratureAdapter`, wrapping [`SearchClient`](search/README.md) | Europe PMC | |
 | `pubmed` | `PubMedClient` | PubMed through NCBI E-utilities | `email` |
 | `arxiv` | `ArxivClient` | arXiv preprints; see [arXiv client](arxiv.md) | |
+| `biorxiv` | `BioRxivClient` | bioRxiv preprints from a recent date window; see [bioRxiv and medRxiv](#biorxiv-and-medrxiv) | |
+| `medrxiv` | `MedRxivClient` | medRxiv preprints, the same way | |
 | `clinicaltrials` | `ClinicalTrialsClient` | ClinicalTrials.gov; see [ClinicalTrials.gov client](clinical-trials.md) | |
 | `semantic_scholar` | `SemanticScholarLiteratureAdapter` | Semantic Scholar; needs `pip install "pyeuropepmc[semanticscholar]"` | `api_key` |
 | `openalex` | `OpenAlexLiteratureAdapter` | OpenAlex | `email` |
@@ -184,7 +186,7 @@ with UnifiedSearch(
 |---|---|
 | `PubMedClient` | 0.35 |
 | `ClinicalTrialsClient` | 0.5 |
-| `EuropePMCLiteratureAdapter`, `OpenAlexLiteratureAdapter`, `DOAJClient`, `HALClient`, `COREClient` | 1.0 |
+| `EuropePMCLiteratureAdapter`, `OpenAlexLiteratureAdapter`, `DOAJClient`, `HALClient`, `COREClient`, `BioRxivClient`, `MedRxivClient` | 1.0 |
 | `SemanticScholarLiteratureAdapter` | 1.2 |
 | `ArxivClient`, `ZenodoClient`, `DBLPClient` | 3.0 |
 
@@ -294,6 +296,29 @@ print(paper.title, paper.doi, len(batch))
 - `search()` runs ESearch and then ESummary; `sort` is the E-utilities sort value, such as `"relevance"` or `"date"`.
 - `get_paper(pmid, use_efetch=False)` and `get_papers_batch(pmids, use_efetch=False)` use ESummary. With `use_efetch=True` they read the full EFetch record, with one request per PMID. It adds MeSH terms, publication types, keywords and grants under `pubmed_data`, the PMCID, and each author's ORCID and affiliations (several joined with `"; "`). The DOI and PMCID are the record's own, from its `<PubmedData><ArticleIdList>`, with the DOI falling back to `<ELocationID>`; a record without a PMCID gets `pmcid=None`.
 - `pmid_for_citation(author=None, year=None, journal=None, volume=None, first_page=None, title=None)` resolves a citation with ECitMatch and returns the PMID or `None`.
+
+### bioRxiv and medRxiv
+
+```python
+from pyeuropepmc.features.search import BioRxivClient, UnifiedSearch
+
+with BioRxivClient() as client:
+    recent = client.search("single cell", limit=10, date_from="2026-12-01", date_to="2026-12-02")
+    paper = client.get_paper("10.1101/339747")
+
+with UnifiedSearch(sources=["europepmc", "biorxiv", "medrxiv"]) as searcher:
+    results, report = searcher.search("long covid", limit=10)
+```
+
+The [bioRxiv API](https://api.biorxiv.org/), which serves both servers, has no keyword search. It lists the preprints posted or revised in a date interval, 30 per request and oldest first, and looks one up by DOI. These two sources therefore **filter a recent date window; they do not search the whole server**. No match means none among the records that were read. For older literature use `europepmc`, which indexes preprints and has full search.
+
+- Every word of the query must start a word in the title or abstract, ignoring case. Boolean operators, phrases and field tags are not supported.
+- The window is the last 30 days unless you pass `date_from` and `date_to` (`YYYY-MM-DD`). `UnifiedSearch.search` forwards both to the sources that accept them.
+- One search makes at most 20 requests, so it reads at most about 600 records, newest first. On bioRxiv that is only the last few days (about 5,000 records were listed for 1 to 20 December 2026; medRxiv lists about a quarter as many). A warning is logged when the cap leaves records unread. To go further back, move `date_to`, one short window at a time.
+- A query that is a single DOI is looked up directly, whatever its date. The DOI of the published journal article is not found.
+- Results are newest first whatever `sort` says, and each DOI appears once, with its newest version in the window.
+- `extra_metadata` holds `preprint_server`, `date` (when that version was posted, ISO), `version`, `category`, `license` and `published_doi` (the journal article, or `None`). `publication_year` is the year of that version, `journal` is the server's name, and there is no citation count.
+- The API states no rate limit. The clients wait 1 second between requests (1.2 under `UnifiedSearch`), so a full 20-request search takes half a minute or more. The request timeout is 60 seconds; `UnifiedSearch` passes its own `timeout` (30 by default).
 
 ### Semantic Scholar and OpenAlex
 

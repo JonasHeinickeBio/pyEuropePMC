@@ -76,6 +76,8 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "openalex": "relevance",
         "semantic_scholar": None,
         "clinicaltrials": "relevance",
+        "biorxiv": None,
+        "medrxiv": None,
     },
     "date": {
         "europepmc": "P_PDATE_D desc",
@@ -89,6 +91,8 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "hal": "date",
         "zenodo": "date",
         "dblp": None,
+        "biorxiv": None,  # always newest first
+        "medrxiv": None,
     },
     "citations": {
         "europepmc": "CITED desc",
@@ -102,6 +106,8 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "hal": None,
         "zenodo": None,
         "dblp": None,
+        "biorxiv": None,
+        "medrxiv": None,
     },
 }
 
