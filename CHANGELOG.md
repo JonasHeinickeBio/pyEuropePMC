@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **fulltext:** `download_fulltext_batch_parallel()` no longer reassigns the client's `session` from its
+  worker threads. Workers could send requests through each other's sessions, and the client could be
+  left holding a closed worker session after the batch.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
