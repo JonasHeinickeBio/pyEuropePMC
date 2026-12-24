@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **agentic:** the LangGraph claim workflow no longer repeats a phase whose retry succeeded and then
+  marks the run as failed. `max_retries` applies to each sub-agent separately; `retry_count` is
+  still the total for the run.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

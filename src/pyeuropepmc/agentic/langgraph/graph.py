@@ -338,15 +338,19 @@ class SupervisorClaimWorkflow:
         retry_count = state.get("retry_count", 0)
         max_retries = state.get("max_retries", 2)
 
-        # If a sub-agent just failed, handle retry
-        errors = state.get("errors", [])
-        recent_errors = [e for e in errors if self._is_recent_subagent_error(e, phase)]
+        # A phase's errors count only while it is incomplete, so a successful retry ends them.
+        # One error per failed attempt gives each sub-agent its own retry budget.
+        failures = 0
+        flag = SUPERVISOR_PHASE_TO_FLAG.get(phase)
+        if flag and not state.get(flag):
+            errors = state.get("errors", [])
+            failures = sum(self._is_recent_subagent_error(e, phase) for e in errors)
 
-        if recent_errors and retry_count < max_retries:
+        if failures and failures <= max_retries:
             logger.warning(
                 "[supervisor] Retrying phase '%s' (attempt %d/%d)",
                 phase,
-                retry_count + 1,
+                failures,
                 max_retries,
             )
             return {
@@ -357,7 +361,7 @@ class SupervisorClaimWorkflow:
             }
 
         # If too many retries, mark as failed
-        if recent_errors and retry_count >= max_retries:
+        if failures:
             logger.error("[supervisor] Max retries reached for phase '%s'", phase)
             return {
                 "supervisor_phase": "failed",
