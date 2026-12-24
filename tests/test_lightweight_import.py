@@ -55,12 +55,15 @@ def test_bare_import_does_not_load_heavy_dependencies() -> None:
 def test_public_attributes_still_resolve() -> None:
     """Lazy attribute access returns the same objects as a direct import."""
     import pyeuropepmc
+    from pyeuropepmc.features.enrich.sources.orcid import OrcidClient
     from pyeuropepmc.features.literature.search import SearchClient
     from pyeuropepmc.features.literature.search_parser import EuropePMCParser
 
     assert pyeuropepmc.SearchClient is SearchClient
     assert pyeuropepmc.Client is SearchClient
     assert pyeuropepmc.Parser is EuropePMCParser
+    assert pyeuropepmc.OrcidClient is OrcidClient
+    assert "OrcidClient" in pyeuropepmc.__all__
     # names present in dir() for tab-completion / introspection
     assert "UnifiedSearch" in dir(pyeuropepmc)
     assert "SmartCitationAnalysis" in dir(pyeuropepmc)

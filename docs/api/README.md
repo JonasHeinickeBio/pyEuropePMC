@@ -34,6 +34,7 @@ from pyeuropepmc import (
 | `FullTextXMLParser` | Parse JATS XML | `extract_metadata()`, `extract_tables()`, `extract_references()`, `get_full_text_sections_structured()`, `to_plaintext()`, `to_markdown()` | [XML parser](xml-parser.md) |
 | `EuropePMCParser` | Parse search responses | `parse_json()`, `parse_xml()`, `parse_dc()` | [EuropePMCParser](parser.md) |
 | `UnifiedSearch` | Search several services and merge duplicates; `search(..., diagnostics=True)` adds a status record per source and `matched_sources` per record; `rate_limits` and `source_concurrency` set per-source pacing and concurrency | `search()`, `search_all()` | [Multi-source search](../features/multi-source-search.md) |
+| `OrcidClient` | Author profiles and works from the ORCID public API | `get_author()`, `iter_work_pages()`, `get_profile()`, `get_works()`, `validate_orcid()` | [ORCID client](../features/orcid.md) |
 
 Analytics and plotting functions are described in [Analytics and visualization](analytics-visualization.md).
 
@@ -90,6 +91,7 @@ There is no global configuration file: configure each client through its constru
 | `ROR_CLIENT_ID` | Enrichment configuration | ROR client ID |
 | `SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar enrichment source | API key |
 | `CORE_API_KEY` | CORE search source | API key |
+| `ORCID_ACCESS_TOKEN` | `OrcidClient` | Optional `/read-public` token |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `LLMClient` (`agentic` extra) | Model access |
 | `LLM_ENABLED`, `LLM_CACHE_ENABLED` | Agentic command-line commands | Turn the LLM and its cache on or off |
 | `ZOTERO_LIBRARY_ID`, `ZOTERO_API_KEY`, `ZOTERO_LOCAL` | Zotero integration (`zotero` extra) | Library access |
