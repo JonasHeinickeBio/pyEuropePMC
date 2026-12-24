@@ -18,8 +18,8 @@ from typing import Any
 
 from pyeuropepmc.cache.cache import CacheBackend, CacheConfig, CacheDataType
 
-# LangChain and the OpenAI SDK take longer to import than the rest of the MCP
-# server together, so they are only imported once an LLMClient needs them.
+# LangChain and the OpenAI SDK are slow and large to import, so they are only
+# imported once an LLMClient needs them, not when the MCP server starts.
 LANGCHAIN_AVAILABLE = all(
     find_spec(name) is not None for name in ("langchain_core", "langchain_openai", "openai")
 )
