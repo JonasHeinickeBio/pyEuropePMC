@@ -1,0 +1,47 @@
+{
+  "HitCount": "1",
+  "Request": {
+    "Query": "gid:081052",
+    "ResultType": "Core",
+    "Page": "1"
+  },
+  "RecordList": {
+    "Record": {
+      "Person": {
+        "FamilyName": "Osrin",
+        "GivenName": "David",
+        "Initials": "D",
+        "Title": "Prof",
+        "Alias": [
+          {
+            "value": "0000-0001-9691-9684",
+            "Source": "ORCID"
+          }
+        ]
+      },
+      "Grant": {
+        "Funder": {
+          "Name": "Wellcome Trust",
+          "pubMedSearchTerm": "Wellcome Trust",
+          "FundRefID": "https://doi.org/10.13039/100010269"
+        },
+        "Id": "081052",
+        "Doi": "10.35802/081052",
+        "Alias": "081052",
+        "Title": "Cluster randomised controlled trial of the effect of community mobilisation on neonatal survival in Mumbai slums.",
+        "Type": "Research Career Development Fellowship",
+        "Stream": "Population and Public Health",
+        "StartDate": "2007-02-01",
+        "EndDate": "2011-01-31",
+        "Amount": {
+          "value": 648257.0,
+          "Currency": "GBP"
+        }
+      },
+      "Institution": {
+        "Name": "University College London",
+        "RORID": "https://ror.org/02jx3x895"
+      }
+    }
+  }
+}

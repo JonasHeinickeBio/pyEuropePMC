@@ -1,0 +1,100 @@
+{
+  "HitCount": "4",
+  "Request": {
+    "Query": "gid:\"346897\"",
+    "ResultType": "Core",
+    "Page": "1"
+  },
+  "RecordList": {
+    "Record": [
+      {
+        "Person": {
+          "FamilyName": "Masiga",
+          "GivenName": "Daniel",
+          "Initials": "D",
+          "Title": "Dr",
+          "Alias": [
+            {
+              "value": "0000-0001-7513-0887",
+              "Source": "ORCID"
+            }
+          ]
+        },
+        "Grant": {
+          "Funder": {
+            "Name": "Wellcome Trust",
+            "pubMedSearchTerm": "Wellcome Trust",
+            "FundRefID": "https://doi.org/10.13039/100010269"
+          },
+          "Id": "346897",
+          "Alias": [
+            "346897",
+            "346897/Z/26/Z"
+          ],
+          "Title": "Drivers of cross-border VL transmission in Kenya and Uganda",
+          "Abstract": {
+            "value": "Visceral leishmaniasis (VL) is a life-threatening parasitic disease transmitted by Leishmania donovani-infected sand flies. VL is second only to malaria in mortality among parasitic diseases, and two-",
+            "Language": "en",
+            "Type": "scientific"
+          },
+          "Type": "Discretionary Award",
+          "Stream": "Pathogen Biology and Disease Transmission",
+          "StartDate": "2027-03-01",
+          "EndDate": "2029-02-28",
+          "Amount": {
+            "value": 1846225.43,
+            "Currency": "GBP"
+          }
+        },
+        "Institution": {
+          "Name": "International Centre of Insect Physiology and Ecology",
+          "RORID": "03qegss47",
+          "RorOfficialName": "International Centre of Insect Physiology and Ecology"
+        }
+      },
+      {
+        "Person": {
+          "FamilyName": "Bern",
+          "GivenName": "Caryn",
+          "Initials": "C",
+          "Title": "Prof",
+          "Alias": [
+            {
+              "value": "0000-0001-8195-7303",
+              "Source": "ORCID"
+            }
+          ]
+        },
+        "Grant": {
+          "Funder": {
+            "Name": "Wellcome Trust",
+            "pubMedSearchTerm": "Wellcome Trust",
+            "FundRefID": "https://doi.org/10.13039/100010269"
+          },
+          "Id": "346897",
+          "Alias": [
+            "346897",
+            "346897/Z/26/Z"
+          ],
+          "Title": "Drivers of cross-border VL transmission in Kenya and Uganda",
+          "Abstract": {
+            "value": "Visceral leishmaniasis (VL) is a life-threatening parasitic disease transmitted by Leishmania donovani-infected sand flies. VL is second only to malaria in mortality among parasitic diseases, and two-",
+            "Language": "en",
+            "Type": "scientific"
+          },
+          "Type": "Discretionary Award",
+          "Stream": "Pathogen Biology and Disease Transmission",
+          "StartDate": "2027-03-01",
+          "EndDate": "2029-02-28",
+          "Amount": {
+            "value": 1846225.43,
+            "Currency": "GBP"
+          }
+        },
+        "Institution": {
+          "Name": "The Regents of the University of California, San Francisco"
+        }
+      }
+    ]
+  }
+}
