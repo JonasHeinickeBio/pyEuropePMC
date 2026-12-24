@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **benchmark:** the Hugging Face download fetches the files that match the dataset's `filename_glob`.
+  It always asked for `*.nxml`, so `PLOS_1000`, whose articles are `.xml`, downloaded no articles.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

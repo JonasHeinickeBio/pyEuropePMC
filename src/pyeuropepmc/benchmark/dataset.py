@@ -252,7 +252,9 @@ class BenchmarkDataset:
         logger.info("Downloading dataset %s from %s", self.name, self._source)
 
         # Try backends in order
-        if _try_huggingface_download(self.name, self._local_dir, force, progress_callback):
+        if _try_huggingface_download(
+            self.name, self._local_dir, self.info.filename_glob, force, progress_callback
+        ):
             return self._local_dir
 
         if _try_http_download(self._source, self._local_dir, self.name, force, progress_callback):
@@ -329,6 +331,7 @@ class BenchmarkDataset:
 def _try_huggingface_download(
     name: str,
     target_dir: Path,
+    filename_glob: str,
     force: bool = False,
     progress_callback: Any | None = None,
 ) -> bool:
@@ -365,12 +368,12 @@ def _try_huggingface_download(
 
         # The GROBID evaluation datasets are stored as subdirectories
         # inside the HF repo: PMC_sample_1943/, PLOS_1000/, etc.
-        # Only download .nxml files (skip PDFs and other formats).
+        # Only the article files are downloaded (skips PDFs and other formats).
         repo_id = "sciencialab/grobid-evaluation"
         downloaded_path = snapshot_download(  # nosec B615
             repo_id=repo_id,
             repo_type="dataset",
-            allow_patterns=[f"{name}/**/*.nxml"],
+            allow_patterns=[f"{name}/**/{filename_glob}"],
             local_dir=str(target_dir),
             token=token,
         )
