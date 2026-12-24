@@ -151,7 +151,7 @@ Downloads one article after another with the `download_*_by_pmcid` method for th
 | `show_progress` | `bool` | `True` | Show a tqdm progress bar |
 | `verbose` | `bool` | `False` | Extra debug logging |
 
-Each worker thread uses its own HTTP session and a `RateLimiter` of one request per second, applied after the cache lookup. Failed downloads are not retried. The result has the same form as `download_fulltext_batch()`. Afterwards, `client.download_stats` is a dict with `total_items`, `format_type`, `max_workers`, `start_time`, `end_time`, `total_time_seconds`, `avg_speed`, `success_rate`, `worker_stats` (per worker: `requests`, `failures`, `successes`, `time_spent`) and `global_stats` (`total_requests`, `total_failures`, `total_successes`).
+Each worker thread uses its own HTTP session and a `RateLimiter` of one request per second, applied after the cache lookup. The client's own `session` is not reassigned while the batch runs, so other threads using the client keep it. Failed downloads are not retried. The result has the same form as `download_fulltext_batch()`. Afterwards, `client.download_stats` is a dict with `total_items`, `format_type`, `max_workers`, `start_time`, `end_time`, `total_time_seconds`, `avg_speed`, `success_rate`, `worker_stats` (per worker: `requests`, `failures`, `successes`, `time_spent`) and `global_stats` (`total_requests`, `total_failures`, `total_successes`).
 
 ### search_and_download_fulltext
 

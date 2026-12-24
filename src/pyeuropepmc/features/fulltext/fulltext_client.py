@@ -6,9 +6,9 @@ from Europe PMC, including PDF, XML, and HTML formats.
 """
 
 import bisect
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from functools import partial
 import gzip
 import hashlib
@@ -537,6 +537,8 @@ class FullTextClient(BaseAPIClient):
             Configuration for API response caching. If None, response caching is disabled.
             This is separate from file caching which is controlled by enable_cache.
         """
+        # Holds the session of a parallel download worker; read by the ``session`` property
+        self._worker_local = local()
         super().__init__(rate_limit_delay=rate_limit_delay)
 
         # Contact e-mail for the Unpaywall "polite pool" (falls back to the
@@ -572,6 +574,31 @@ class FullTextClient(BaseAPIClient):
         self._cache = CacheBackend(cache_config)
         cache_status = "enabled" if cache_config.enabled else "disabled"
         self.logger.info(f"API response cache {cache_status}")
+
+    @property
+    def session(self) -> Session | None:
+        """The HTTP session of the calling thread.
+
+        Inside a worker of :meth:`download_fulltext_batch_parallel` this is that worker's
+        own session; everywhere else it is the client's session (``None`` once closed).
+        """
+        own: Session | None = getattr(self._worker_local, "session", None)
+        return own if own is not None else self.__dict__["session"]
+
+    @session.setter
+    def session(self, value: Session | None) -> None:
+        # Kept under the same name in __dict__ so that patch.object() can restore it
+        self.__dict__["session"] = value
+
+    @contextmanager
+    def _use_session(self, session: Session) -> Iterator[None]:
+        """Make ``session`` the calling thread's session for the duration of the block."""
+        previous = getattr(self._worker_local, "session", None)
+        self._worker_local.session = session
+        try:
+            yield
+        finally:
+            self._worker_local.session = previous
 
     def __enter__(self) -> "FullTextClient":
         """Enter the runtime context for the context manager."""
@@ -1803,12 +1830,8 @@ class FullTextClient(BaseAPIClient):
         Path or None
             Path to downloaded PDF file if successful and valid, None if failed
         """
-        original_session = self.session
-        self.session = session
-        try:
+        with self._use_session(session):
             return self.download_pdf_by_pmcid(pmcid, output_path, rate_limiter)
-        finally:
-            self.session = original_session
 
     def _download_xml_with_session(
         self,
@@ -1836,12 +1859,8 @@ class FullTextClient(BaseAPIClient):
         Path or None
             Path to downloaded XML file if successful, None if failed
         """
-        original_session = self.session
-        self.session = session
-        try:
+        with self._use_session(session):
             return self.download_xml_by_pmcid(pmcid, output_path, rate_limiter)
-        finally:
-            self.session = original_session
 
     def _download_html_with_session(
         self,
@@ -1869,12 +1888,8 @@ class FullTextClient(BaseAPIClient):
         Path or None
             Path to downloaded HTML file if successful, None if failed
         """
-        original_session = self.session
-        self.session = session
-        try:
+        with self._use_session(session):
             return self.download_html_by_pmcid(pmcid, output_path, rate_limiter)
-        finally:
-            self.session = original_session
 
     def _process_batch_download_item(
         self,
@@ -3477,7 +3492,9 @@ class FullTextClient(BaseAPIClient):
         Download full text content for multiple PMC IDs using parallel execution.
 
         Uses ThreadPoolExecutor for concurrent downloads with rate limiting and
-        progress tracking. Each worker operates independently with its own rate limiter.
+        progress tracking. Each worker has its own rate limiter and its own HTTP session;
+        the client's ``session`` is not reassigned, so the client can still be used from
+        other threads while the batch runs.
 
         Parameters
         ----------
@@ -3629,7 +3646,7 @@ class FullTextClient(BaseAPIClient):
                     # Validate and download using thread-local session
                     normalized_pmcid = self._validate_pmcid(pmcid)
 
-                    # Get thread-local session as parameter (no mutation of self.session)
+                    # Each worker thread has its own session
                     session = get_worker_session(worker_id)
 
                     try:
