@@ -6,11 +6,11 @@ This script allows you to run tests locally with similar options to the GitHub A
 helping you validate changes before pushing to CI/CD.
 
 Usage examples:
-    python scripts/local_test.py --help
-    python scripts/local_test.py --syntax-only
-    python scripts/local_test.py --core-only --modules utils,base,search
-    python scripts/local_test.py --full --skip-windows-tests
-    python scripts/local_test.py --dry-run --modules fulltext
+    python examples/scripts/local_test.py --help
+    python examples/scripts/local_test.py --syntax-only
+    python examples/scripts/local_test.py --core-only --modules utils,base,search
+    python examples/scripts/local_test.py --full --skip-windows-tests
+    python examples/scripts/local_test.py --dry-run --modules fulltext
 """
 
 import argparse
@@ -24,7 +24,7 @@ class LocalTester:
     """Local testing utility for pyEuropePMC."""
 
     def __init__(self) -> None:
-        self.project_root = Path(__file__).parent.parent
+        self.project_root = Path(__file__).resolve().parents[2]
         self.is_windows = platform.system() == "Windows"
         self.python_cmd = "python" if self.is_windows else "python3"
 
@@ -74,27 +74,14 @@ class LocalTester:
         """Run syntax and import checks."""
         print("\n🔍 Running syntax and import checks...")
 
-        # Python files to check
-        python_files = [
-            "src/pyeuropepmc/__init__.py",
-            "src/pyeuropepmc/base.py",
-            "src/pyeuropepmc/search.py",
-            "src/pyeuropepmc/parser.py",
-            "src/pyeuropepmc/fulltext.py",
-            "src/pyeuropepmc/ftp_downloader.py",
-            "src/pyeuropepmc/error_codes.py",
-            "src/pyeuropepmc/exceptions.py",
-            "src/pyeuropepmc/utils/helpers.py",
-        ]
-
         # Test syntax compilation
-        for file_path in python_files:
-            try:
-                self.run_command(["poetry", "run", "python", "-m", "py_compile", file_path])
-                print(f"✅ Syntax OK: {file_path}")
-            except subprocess.CalledProcessError:
-                print(f"❌ Syntax Error: {file_path}")
-                return False
+        try:
+            self.run_command(
+                ["poetry", "run", "python", "-m", "compileall", "-q", "src/pyeuropepmc"]
+            )
+        except subprocess.CalledProcessError:
+            print("❌ Syntax Error in src/pyeuropepmc")
+            return False
 
         # Test imports
         import_tests = [
@@ -104,17 +91,17 @@ class LocalTester:
             ),
             (
                 "import sys; sys.path.insert(0, 'src'); "
-                "from pyeuropepmc.search import SearchClient; "
+                "from pyeuropepmc import SearchClient; "
                 "print('SUCCESS: SearchClient imported')"
             ),
             (
                 "import sys; sys.path.insert(0, 'src'); "
-                "from pyeuropepmc.fulltext import FullTextClient; "
+                "from pyeuropepmc import FullTextClient; "
                 "print('SUCCESS: FullTextClient imported')"
             ),
             (
                 "import sys; sys.path.insert(0, 'src'); "
-                "from pyeuropepmc.ftp_downloader import FTPDownloader; "
+                "from pyeuropepmc import FTPDownloader; "
                 "print('SUCCESS: FTPDownloader imported')"
             ),
         ]
@@ -138,8 +125,8 @@ class LocalTester:
             "base": "tests/base/",
             "exceptions": "tests/exceptions/",
             "parser": "tests/parser/unit/",
-            "search": "tests/search/unit/",
-            "fulltext": "tests/fulltext/unit/",
+            "search": "tests/features/search/",
+            "fulltext": "tests/features/fulltext/",
             "ftp": "tests/ftp_downloader/",
         }
 
