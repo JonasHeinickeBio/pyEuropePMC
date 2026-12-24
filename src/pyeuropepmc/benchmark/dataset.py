@@ -17,12 +17,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 import json
 import logging
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import tarfile
 from typing import Any
 import zipfile
 
 from pyeuropepmc._optional_imports import is_package_available
+from pyeuropepmc.core.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -469,12 +470,16 @@ def _try_http_download(
         return True
     except ImportError:
         pass
+    except ValidationError:
+        raise
     except Exception as e:
         logger.debug("requests download failed: %s", e)
 
     try:
         _http_download_urllib(source_url, target_dir, name)
         return True
+    except ValidationError:
+        raise
     except Exception as e:
         logger.debug("urllib download failed: %s", e)
 
@@ -536,12 +541,11 @@ def _extract_archive(archive_path: Path, target_dir: Path) -> None:
             zf.extractall(target_dir)  # nosec B202
     elif tarfile.is_tarfile(archive_path):
         with tarfile.open(archive_path, "r:*") as tf:
-            # Validate all member paths before extraction
-            for member in tf.getmembers():
-                resolved = (target_dir / member.name).resolve()
-                if not resolved.is_relative_to(target_dir.resolve()):
-                    raise ValueError(f"Tar entry escapes target directory: {member.name}")
-            tf.extractall(target_dir)  # nosec B202
+            _check_tar_members(tf.getmembers(), target_dir)
+            if hasattr(tarfile, "data_filter"):
+                tf.extractall(target_dir, filter="data")  # nosec B202
+            else:
+                tf.extractall(target_dir)  # nosec B202
     else:
         logger.warning("Unknown archive format: %s", archive_path)
         return
@@ -549,3 +553,43 @@ def _extract_archive(archive_path: Path, target_dir: Path) -> None:
     # Remove archive after extraction
     archive_path.unlink()
     logger.info("Extraction complete")
+
+
+def _check_tar_members(members: list[tarfile.TarInfo], target_dir: Path) -> None:
+    """Refuse the whole archive, before extraction, if any member is unsafe.
+
+    A member must be a file, directory or link, and both its path and a link's
+    target must stay inside ``target_dir`` without passing through another link
+    of the same archive.
+    """
+    root = target_dir.resolve()
+    links = {PurePosixPath(m.name).parts for m in members if m.issym() or m.islnk()}
+
+    def is_inside(parts: tuple[str, ...], is_link_target: bool = False) -> bool:
+        walked: list[str] = []
+        for i, part in enumerate(parts):
+            if part == "..":
+                if not walked:
+                    return False
+                walked.pop()
+            else:
+                walked.append(part)
+            if (is_link_target or i < len(parts) - 1) and tuple(walked) in links:
+                return False
+        return root.joinpath(*parts).resolve().is_relative_to(root)
+
+    for member in members:
+        path = PurePosixPath(member.name)
+        safe = not path.is_absolute() and ".." not in path.parts and is_inside(path.parts)
+        if safe and (member.issym() or member.islnk()):
+            # A symlink target is relative to the link's directory, a hard link
+            # target to the archive root.
+            base = path.parts[:-1] if member.issym() else ()
+            target = PurePosixPath(member.linkname)
+            safe = not target.is_absolute() and is_inside(base + target.parts, True)
+        elif safe:
+            safe = member.isfile() or member.isdir()
+        if not safe:
+            raise ValidationError(
+                message=f"Refusing to extract tar archive: unsafe member {member.name!r}"
+            )
