@@ -309,14 +309,16 @@ class SupervisorClaimWorkflow:
 
         graph = self.compile()
         final_state: dict[str, Any] = {}
-        for step in graph.stream(
+        for mode, chunk in graph.stream(
             initial_state,
             config=config or {"configurable": {"thread_id": initial_state["workflow_id"]}},
+            stream_mode=["updates", "values"],
         ):
-            yield step
-            for _node_name, update in step.items():
-                if isinstance(update, dict):
-                    final_state.update(update)
+            # "values" chunks are the full state with the list reducers applied.
+            if mode == "values":
+                final_state = chunk
+            else:
+                yield chunk
 
         return final_state
 
@@ -367,6 +369,16 @@ class SupervisorClaimWorkflow:
                 "supervisor_phase": "failed",
                 "workflow_progress": -1.0,
                 "errors": [f"supervisor: max retries reached for {phase}"],
+                "current_node": "supervisor",
+            }
+
+        # A sub-agent that skipped for lack of claims would be routed to again forever.
+        last = (state.get("agent_messages") or [{}])[-1]
+        if last.get("agent") == phase and last.get("action") == "skipped":
+            return {
+                "supervisor_phase": "done",
+                "workflow_progress": 1.0,
+                "improved_text": state.get("source_text", ""),
                 "current_node": "supervisor",
             }
 

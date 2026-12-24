@@ -15,6 +15,11 @@ All notable changes to PyEuropePMC are documented here.
 - **claims:** `run_full_workflow(auto_accept=True)` (and a run without Rich) accepts only supported and
   partially supported claims; it accepted everything that was not refuted. `ClaimWriter` leaves
   out unchecked claims unless the user accepted them.
+- **agentic:** `run_supervisor_graph(progress_callback=...)` and the return value of
+  `SupervisorClaimWorkflow.stream()` hold the full final state; `errors` and `agent_messages`
+  kept only the last node's entries.
+- **agentic:** the claim workflow finishes with the text unchanged when no claims are found. It
+  looped until LangGraph raised `GraphRecursionError`.
 
 ## [4.8.2] - 2026-12-16
 
