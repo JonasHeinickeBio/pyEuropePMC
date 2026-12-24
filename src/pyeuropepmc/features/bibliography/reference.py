@@ -268,18 +268,9 @@ class ReferenceResolver:
     def _search_crossref(self, query: str, limit: int = 5) -> list[Reference]:
         """Search CrossRef by title/author."""
         client = self._get_crossref_client()
-        results = client.search(query, rows=limit)
         refs: list[Reference] = []
-
-        items = (
-            results
-            if isinstance(results, list)
-            else results.get("message", {}).get("items", [])
-            if isinstance(results, dict)
-            else []
-        )
-        for item in items[:limit]:
-            doi = item.get("DOI", "") if isinstance(item, dict) else ""
+        for item in client.search(query, rows=limit):
+            doi = item.get("DOI")
             if doi:
                 ref = self.resolve_doi(doi)
                 if ref:

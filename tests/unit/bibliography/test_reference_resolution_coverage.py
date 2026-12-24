@@ -12,11 +12,13 @@ from pathlib import Path
 from unittest.mock import MagicMock, create_autospec, patch
 
 import pytest
+import requests
 
 from pyeuropepmc import SearchClient
 from pyeuropepmc.core.error_codes import ErrorCodes
-from pyeuropepmc.core.exceptions import SearchError
+from pyeuropepmc.core.exceptions import APIClientError, SearchError
 from pyeuropepmc.features.bibliography.reference import ReferenceResolver
+from pyeuropepmc.features.enrich.sources.crossref import CrossRefClient
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 
@@ -184,46 +186,52 @@ class TestResolveViaCrossref:
 
 
 class TestSearchCrossref:
-    def test_list_results(self):
+    def test_resolves_each_hit_doi(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = [{"DOI": "10.1/a"}, {"DOI": ""}]
-        with (
-            patch.object(resolver, "_get_crossref_client", return_value=fake_client),
-            patch.object(resolver, "resolve_doi", return_value="ref") as mock_resolve,
-        ):
-            result = resolver._search_crossref("query", limit=5)
-        mock_resolve.assert_called_once_with("10.1/a")
-        assert result == ["ref"]
+        client = create_autospec(CrossRefClient, instance=True)
+        client.search.return_value = [
+            {"DOI": "10.1/a", "title": ["A"]},
+            {"title": ["no DOI"]},
+        ]
+        resolver._crossref_client = client
+        with patch.object(resolver, "resolve_doi", return_value="ref") as mock_doi:
+            refs = resolver.search_by_title("some title", limit=2)
+        client.search.assert_called_once_with("some title", rows=2)
+        mock_doi.assert_called_once_with("10.1/a")
+        assert refs == ["ref"]
 
-    def test_dict_results_message_items(self):
+    def test_search_error_propagates(self):
         resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = {"message": {"items": [{"DOI": "10.1/b"}]}}
-        with (
-            patch.object(resolver, "_get_crossref_client", return_value=fake_client),
-            patch.object(resolver, "resolve_doi", return_value="ref"),
-        ):
-            result = resolver._search_crossref("query")
-        assert result == ["ref"]
+        client = create_autospec(CrossRefClient, instance=True)
+        client.search.side_effect = APIClientError(message="down")
+        resolver._crossref_client = client
+        with pytest.raises(APIClientError):
+            resolver.search_by_title("some title")
 
-    def test_unexpected_results_type_returns_empty(self):
-        resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = "not a list or dict"
-        with patch.object(resolver, "_get_crossref_client", return_value=fake_client):
-            result = resolver._search_crossref("query")
-        assert result == []
 
-    def test_resolve_doi_returning_none_is_skipped(self):
-        resolver = _resolver()
-        fake_client = MagicMock()
-        fake_client.search.return_value = [{"DOI": "10.1/a"}]
-        with (
-            patch.object(resolver, "_get_crossref_client", return_value=fake_client),
-            patch.object(resolver, "resolve_doi", return_value=None),
-        ):
-            result = resolver._search_crossref("query")
+class TestCrossRefClientSearch:
+    @staticmethod
+    def _run(status, payload):
+        client = CrossRefClient(rate_limit_delay=0)
+        response = create_autospec(requests.Response, instance=True)
+        response.status_code = status
+        response.json.return_value = payload
+        with patch.object(client.session, "get", autospec=True, return_value=response) as get:
+            return client.search("Deep learning", rows=3), get
+
+    def test_returns_work_records(self):
+        items = [{"DOI": "10.1038/nature14539", "title": ["Deep learning"]}]
+        result, get = self._run(200, {"status": "ok", "message": {"items": items}})
+        assert result == items
+        assert get.call_args.args == ("https://api.crossref.org/works/",)
+        assert get.call_args.kwargs["params"] == {
+            "query.bibliographic": "Deep learning",
+            "rows": 3,
+        }
+        assert get.call_args.kwargs["timeout"] == 15
+
+    def test_not_found_returns_empty(self):
+        result, _ = self._run(404, None)
         assert result == []
 
 
