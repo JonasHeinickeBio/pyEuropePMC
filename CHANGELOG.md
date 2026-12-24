@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **search:** `PaperEntity.grants` built from a search result keeps the grant number in `award_id`. It was
+  read under the wrong key and was always `None`.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
