@@ -9,6 +9,9 @@ All notable changes to PyEuropePMC are documented here.
 - The ME/CFS readiness demo (`examples/07-advanced/`) now deletes only its
   `checkpoint.json` when clearing the checkpoint cache, not the whole cache
   directory, and `--cache-dir ""` disables caching as its help text says.
+- Scripts under `examples/` find `src/`, the test fixtures and the download
+  directory from their own location, so they no longer depend on the current
+  working directory; `codescene_analysis.sh` changes to the repository root first.
 
 ## [4.8.2] - 2026-12-16
 

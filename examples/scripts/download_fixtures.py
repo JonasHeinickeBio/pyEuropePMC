@@ -1,10 +1,11 @@
 import os
+from pathlib import Path
 
 from pyeuropepmc.fulltext import FullTextClient
 
 # Example PMCIDs (replace with real ones if needed)
 PMCIDS = ["PMC3258128", "PMC1911200", "PMC3312970", "PMC3257301", "PMC3359999"]
-FIXTURE_DIR = os.path.join(os.path.dirname(__file__), "../tests/fixtures")
+FIXTURE_DIR = str(Path(__file__).resolve().parents[2] / "tests" / "fixtures")
 
 os.makedirs(FIXTURE_DIR, exist_ok=True)
 
