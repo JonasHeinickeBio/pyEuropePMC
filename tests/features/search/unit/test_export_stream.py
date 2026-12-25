@@ -1,5 +1,6 @@
 import csv
 import json
+import sys
 import tracemalloc
 from typing import Any
 
@@ -84,6 +85,7 @@ def test_jsonl_fields_fix_keys_and_order(tmp_path):
 
 
 def test_csv_columns_stay_the_same_across_pages(tmp_path):
+    pytest.importorskip("pandas")
     path = tmp_path / "out.csv"
     pages = [
         [_record(1, citedByCount=5, meta={"a": 1})],
@@ -105,6 +107,7 @@ def test_csv_columns_stay_the_same_across_pages(tmp_path):
 
 
 def test_csv_default_columns_and_no_results(tmp_path):
+    pytest.importorskip("pandas")
     path = tmp_path / "out.csv"
 
     assert export_pages([], path, format="csv") == 0
@@ -114,6 +117,8 @@ def test_csv_default_columns_and_no_results(tmp_path):
 
 @pytest.mark.parametrize("format", ["jsonl", "csv"])
 def test_deduplicate_across_pages(tmp_path, format):
+    if format == "csv":
+        pytest.importorskip("pandas")
     pages = [[_record(1), _record(1)], [_record(1), _record(2)]]
     other_source = {"id": "1", "source": "PPR"}
     pages.append([other_source, {"title": "no id"}, {"title": "no id"}])
@@ -151,8 +156,19 @@ def test_invalid_arguments_create_no_file(tmp_path, kwargs):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_csv_without_pandas_names_the_extra_and_creates_no_file(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "pandas", None)  # `import pandas` now raises ImportError
+
+    with pytest.raises(ImportError, match=r"pyeuropepmc\[analytics\]"):
+        export_pages([[_record(1)]], tmp_path / "out.csv", format="csv")
+
+    assert list(tmp_path.iterdir()) == []
+
+
 @pytest.mark.parametrize("format", ["jsonl", "csv"])
 def test_memory_stays_flat_over_many_pages(monkeypatch, client, tmp_path, format):
+    if format == "csv":
+        pytest.importorskip("pandas")
     n_pages, per_page = 100, 100
     served = 0
 
