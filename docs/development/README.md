@@ -342,25 +342,8 @@ A maintainer makes a release in four steps:
 
 ## Package architecture
 
-`pyeuropepmc/__init__.py` exports the public API lazily through `_lazy.py` (PEP 562), so `import pyeuropepmc` loads only the light core, and each feature is imported on first use. When an optional dependency is missing, `_optional_imports.py` raises an error that names the command to install it.
-
-| Package | Contents |
-|---|---|
-| `core/` | `BaseAPIClient` (a requests session with retries through backoff), `ErrorCodes`, and the exceptions derived from `PyEuropePMCError` |
-| `features/literature/` | the Europe PMC clients `SearchClient`, `ArticleClient`, `AnnotationsClient` and `FTPDownloader`, plus `QueryBuilder`, `EuropePMCParser`, pagination and result filters |
-| `features/fulltext/` | `FullTextClient`; `FullTextXMLParser` with its `parsers/`, `converters/` and `extensions/`; the JATS normalizer, the SQLite FTS5 index, figure extraction and rhetorical-role tagging |
-| `features/search/` | `UnifiedSearch`, query translation and the source registry, with sources for arXiv, ClinicalTrials.gov, CORE, DBLP, DOAJ, HAL, PubMed and Zenodo; more sources can register through the `pyeuropepmc.sources` entry-point group |
-| `features/enrich/` | `PaperEnricher` and record merging (`LiteratureMerger`), with sources for Crossref, DataCite, Europe PMC, iCite, OpenAlex, ORCID, ROR, Semantic Scholar and Unpaywall |
-| `features/citations/`, `features/review/`, `features/bibliography/`, `features/analytics/` | `CitationWalker`; MeSH and PICO tools; BibTeX and Zotero support; analytics and plots |
-| `features/common/` | `BaseHTTPClient`, a common base class for API clients |
-| `cache/` | `CacheConfig` and `CacheBackend`; the directory has no `__init__.py`, so import them from `pyeuropepmc` |
-| `storage/` | `ArtifactStore` |
-| `models/`, `builders/`, `mappers/`, `pipeline.py` | entity models, conversion of parser output into models, RDF mapping (`RDFMapper` and RML) and `PaperProcessingPipeline` |
-| `conf/` | the mapping files `rdf_map.yml`, `rml_mappings.ttl` and `rdfizer_config.ini` and the vocabulary `pyeuropepmc-vocab.ttl`; they ship in the wheel, and `pyeuropepmc.conf.config_file(name)` returns their path |
-| `cli/`, `mcp/` | the `pyeuropepmc` command (`benchmark`, `claim`, `normalize`, `unified_search`, `mcp`) and the `pyeuropepmc-mcp` server |
-| `benchmark/` | the parser benchmark suite behind `pyeuropepmc benchmark` |
-| `agentic/`, `claims/`, `prompts/`, `ui/` | LLM workflows, claim verification, prompt templates and the Flask web UI, which need the `agentic` and `ui` extras |
-| `utils/` | helpers, search logging (`SearchLog`), dependency checks and text matching |
+The layers, components, partial parts and plan are described in
+[Architecture and completion plan](../ARCHITECTURE.md), with one specification per component in [specs](../specs/README.md).
 
 ## Getting help
 

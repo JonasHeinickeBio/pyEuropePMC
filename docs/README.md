@@ -83,6 +83,7 @@ for section in parser.get_full_text_sections_structured()[:3]:
 | [Error codes](reference/error-codes.md) | What each error code means and how to fix it |
 | [Advanced](advanced/README.md) | Caching internals, search logging and progress callbacks |
 | [Development](development/README.md) | Contributing, tests, CI and releases |
+| [Architecture](ARCHITECTURE.md) | Components, what is built, proposed and missing, and the plan |
 
 If you are upgrading from 1.x, read [Migrating from 1.x to 2.0](migration/v1-to-v2.md) first.
 

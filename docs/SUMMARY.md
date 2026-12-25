@@ -78,6 +78,7 @@
 ## Development
 
 * [Development guide](development/README.md)
+* [Architecture and completion plan](ARCHITECTURE.md)
 * [CI, branch protection and releases](development/ci-and-release-workflow.md)
 * [Documentation](development/documentation.md)
 * [Python version support](development/python-version-strategy.md)
