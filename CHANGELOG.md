@@ -4,6 +4,15 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **cache:** the disk (L2) layer unpickles what it reads, so it now checks its directory first.
+  It is not opened, and `CacheBackend` warns and uses the memory layer only, if the directory or
+  something directly in it belongs to another user (root excepted), or if everyone can write to a
+  `cache_dir` you pass. The default directory, `pyeuropepmc_cache` in the system temporary
+  directory, is also closed to other users (mode 0700); its entries are kept. A cache that
+  several accounts shared on purpose no longer uses the disk layer. Not checked on Windows.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
