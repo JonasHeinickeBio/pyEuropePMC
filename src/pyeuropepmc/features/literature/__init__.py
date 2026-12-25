@@ -35,6 +35,8 @@ _LAZY = {
         "pyeuropepmc.features.literature.annotations_to_rdf:relationship_annotation_to_model"
     ),
     "ArticleClient": "pyeuropepmc.features.literature.article:ArticleClient",
+    "BatchArticleItem": "pyeuropepmc.features.literature.article:BatchArticleItem",
+    "BatchArticleResult": "pyeuropepmc.features.literature.article:BatchArticleResult",
     "filter_pmc_papers": "pyeuropepmc.features.literature.filters:filter_pmc_papers",
     "filter_pmc_papers_or": "pyeuropepmc.features.literature.filters:filter_pmc_papers_or",
     "FTPDownloader": "pyeuropepmc.features.literature.ftp_downloader:FTPDownloader",
@@ -87,7 +89,11 @@ if TYPE_CHECKING:
         entity_annotation_to_model as entity_annotation_to_model,
         relationship_annotation_to_model as relationship_annotation_to_model,
     )
-    from pyeuropepmc.features.literature.article import ArticleClient as ArticleClient
+    from pyeuropepmc.features.literature.article import (
+        ArticleClient as ArticleClient,
+        BatchArticleItem as BatchArticleItem,
+        BatchArticleResult as BatchArticleResult,
+    )
     from pyeuropepmc.features.literature.filters import (
         filter_pmc_papers as filter_pmc_papers,
         filter_pmc_papers_or as filter_pmc_papers_or,
