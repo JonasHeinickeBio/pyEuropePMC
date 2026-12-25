@@ -22,7 +22,9 @@ import json
 import re
 from typing import Any
 
+from pyeuropepmc.features.fulltext.utils.flat_blocks import escape_markdown
 from pyeuropepmc.mcp import _batch as bm
+from pyeuropepmc.utils.export import neutralize_formula
 
 #: A BibTeX entry with more authors than this ends in ``and others``; RIS and CSL-JSON stop
 #: at the limit. Consortium papers list thousands.
@@ -34,6 +36,8 @@ _BLOCK = re.compile(
 _TAG = re.compile(r"<[^>]+>")
 _SPACE = re.compile(r"\s+")
 _PAGES = re.compile(r"^([A-Za-z]?\d+)\s*[-–—]+\s*([A-Za-z]?\d+)$")
+#: A DOI with no character Markdown would act on; left unescaped so it can be copied.
+_PLAIN_DOI = re.compile(r"10\.\d{4,9}/[^\s<>\[\]`|\\]+")
 _STOPWORDS = frozenset(
     [
         "a",
@@ -473,17 +477,20 @@ def _cell(value: Any) -> str:
 
 def csv_row(values: list[Any]) -> str:
     buffer = io.StringIO()
-    csv.writer(buffer, lineterminator="").writerow([_cell(v) for v in values])
-    return buffer.getvalue()
+    cells = [neutralize_formula(_cell(v)) for v in values]
+    # The writer quotes a line break only if it is part of its line terminator.
+    csv.writer(buffer, lineterminator="\r\n").writerow(cells)
+    return buffer.getvalue().removesuffix("\r\n")
 
 
 def markdown_row(values: list[Any]) -> str:
-    cells = [_SPACE.sub(" ", _cell(v)).replace("|", "\\|") for v in values]
+    cells = [_SPACE.sub(" ", _cell(v)) for v in values]
+    cells = [c if _PLAIN_DOI.fullmatch(c) else escape_markdown(c) for c in cells]
     return "| " + " | ".join(cells) + " |"
 
 
 def markdown_header(fields: tuple[str, ...]) -> str:
-    return markdown_row(list(fields)) + "\n|" + " --- |" * len(fields)
+    return "| " + " | ".join(fields) + " |\n|" + " --- |" * len(fields)
 
 
 _TEXT_COLUMNS = ("title", "authors", "journal", "abstract")

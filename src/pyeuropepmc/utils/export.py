@@ -12,7 +12,27 @@ _MISSING_PANDAS = (
 )
 
 
+_XLSX = {"options": {"strings_to_formulas": False}}
+
 _MISSING_EXPORT_EXTRAS = "Install the export extras with: pip install pyeuropepmc[export]"
+
+
+#: A spreadsheet reads a cell that starts with one of these as a formula.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def neutralize_formula(value: Any) -> Any:
+    """``value`` with a leading apostrophe if a spreadsheet would evaluate it.
+
+    Only strings change, and not those that are a plain number such as ``"-5"``.
+    """
+    if not isinstance(value, str) or not value.startswith(_FORMULA_PREFIXES):
+        return value
+    try:
+        float(value)
+    except ValueError:
+        return f"'{value}"
+    return value
 
 
 def _pandas() -> "Any":
@@ -36,9 +56,12 @@ def to_dataframe(results: list[dict[str, Any]]) -> "pd.DataFrame":
 
 
 def to_csv(results: list[dict[str, Any]], path: str | None = None) -> str:
-    """Export results to CSV. If path is given, write to file, else return as string."""
+    """Export results to CSV. If path is given, write to file, else return as string.
+
+    A text value that a spreadsheet would read as a formula is prefixed with an apostrophe.
+    """
     try:
-        df = to_dataframe(results)
+        df = to_dataframe(results).apply(lambda column: column.map(neutralize_formula))
         csv_str: str = df.to_csv(index=False)
         if path is not None:
             with open(path, "w", encoding="utf-8") as f:
@@ -50,12 +73,15 @@ def to_csv(results: list[dict[str, Any]], path: str | None = None) -> str:
 
 
 def to_excel(results: list[dict[str, Any]], path: str | None = None) -> bytes:
-    """Export results to Excel. If path is given, write to file, else return bytes."""
+    """Export results to Excel. If path is given, write to file, else return bytes.
+
+    Text is stored as text: a value starting with ``=`` is not turned into a formula.
+    """
     try:
         pd = _pandas()
         df = to_dataframe(results)
         if path is not None:
-            with pd.ExcelWriter(path, engine="xlsxwriter") as writer:
+            with pd.ExcelWriter(path, engine="xlsxwriter", engine_kwargs=_XLSX) as writer:
                 df.to_excel(writer, index=False)
             with open(path, "rb") as f:
                 excel_bytes = f.read()
@@ -64,7 +90,7 @@ def to_excel(results: list[dict[str, Any]], path: str | None = None) -> bytes:
             with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
                 tmp_path = tmp.name
             try:
-                with pd.ExcelWriter(tmp_path, engine="xlsxwriter") as writer:
+                with pd.ExcelWriter(tmp_path, engine="xlsxwriter", engine_kwargs=_XLSX) as writer:
                     df.to_excel(writer, index=False)
                 with open(tmp_path, "rb") as f:
                     excel_bytes = f.read()

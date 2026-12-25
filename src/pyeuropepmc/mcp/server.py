@@ -128,6 +128,7 @@ from pyeuropepmc.core.exceptions import (
     ParsingError,
     UnpaywallError,
 )
+from pyeuropepmc.features.fulltext.utils.flat_blocks import escape_markdown
 from pyeuropepmc.features.literature.annotations import AnnotationsClient
 from pyeuropepmc.features.literature.article import ArticleClient
 from pyeuropepmc.mcp import (
@@ -3370,7 +3371,7 @@ async def paper_fulltext_resource(pmcid: str) -> str:
     ident = _resource_pmcid(pmcid)
     paper = await get_paper_fulltext(pmcid=ident)
     title = paper.get("title") or ident
-    text = f"# {title}\n\n{paper['content']}"
+    text = f"# {escape_markdown(' '.join(title.split()))}\n\n{paper['content']}"
     if paper["truncated"]:
         text += (
             f"\n\n---\nShown {paper['returned_chars']} of {paper['total_chars']} characters. "
