@@ -365,3 +365,23 @@ class TestLookupByDoiOverHttp:
             location = http_client.get_best_oa_location("10.1234/test")
 
         assert location == mock_record["best_oa_location"]
+
+    def test_200_that_is_not_json_raises_unpaywall_error(self, http_client):
+        page = _response(200, b"<html>sign in</html>")
+        with (
+            patch.object(http_client.session, "get", return_value=page),
+            pytest.raises(UnpaywallError) as exc_info,
+        ):
+            http_client.lookup_by_doi("10.1234/test")
+
+        assert exc_info.value.error_code == ErrorCodes.NET001
+
+    def test_blank_doi_is_rejected_without_a_request(self, http_client):
+        with (
+            patch.object(http_client.session, "get") as get,
+            pytest.raises(UnpaywallError) as exc_info,
+        ):
+            http_client.lookup_by_doi("   ")
+
+        assert exc_info.value.error_code == ErrorCodes.VALID003
+        get.assert_not_called()

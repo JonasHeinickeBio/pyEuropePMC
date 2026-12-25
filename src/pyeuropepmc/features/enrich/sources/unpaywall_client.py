@@ -61,16 +61,17 @@ class UnpaywallClient(BaseAPIClient):
         Raises
         ------
         UnpaywallError
-            If the DOI is empty (``VALID003``), or the request fails for any other
-            reason than a 404 (``NET001``)
+            If the DOI is blank (``VALID003``), the request fails for any other
+            reason than a 404, or the response is not JSON (``NET001``)
         """
+        doi = doi.strip() if doi else doi
         if not doi:
             raise UnpaywallError(ErrorCodes.VALID003, {"message": "DOI cannot be empty"})
 
         # _get prepends BASE_URL, so pass the DOI relative to it. Quote what a URL
         # path cannot carry (such as "#", "?" or spaces) but keep "/" and the
         # other characters a path allows, which DOIs routinely contain.
-        endpoint = quote(doi.strip(), safe="/:@!$&'()*+,;=")
+        endpoint = quote(doi, safe="/:@!$&'()*+,;=")
         params = {"email": self.email}
 
         try:
@@ -96,7 +97,11 @@ class UnpaywallClient(BaseAPIClient):
             logger.warning(f"Unpaywall returned status {response.status_code} for DOI {doi}")
             return None
 
-        data: dict[str, Any] | None = response.json()
+        try:
+            data: dict[str, Any] | None = response.json()
+        except ValueError as e:
+            message = f"Unpaywall response for DOI {doi} is not JSON"
+            raise UnpaywallError(ErrorCodes.NET001, {"message": message, "doi": doi}) from e
         return data
 
     def get_oa_status(self, doi: str) -> str | None:

@@ -7,6 +7,7 @@ and full-text locations for academic papers.
 
 import logging
 from typing import Any
+from urllib.parse import quote
 
 from pyeuropepmc.cache.cache import CacheConfig
 from pyeuropepmc.features.enrich.base import BaseEnrichmentClient
@@ -116,7 +117,8 @@ class UnpaywallClient(BaseEnrichmentClient):
         logger.debug(f"Checking OA status for identifier: {identifier}")
 
         # Make request with email parameter
-        endpoint = f"{identifier}"
+        # Quote what a URL path cannot carry, such as "#", "?" or spaces.
+        endpoint = quote(identifier, safe="/:@!$&'()*+,;=")
         params = {"email": self.email}
 
         response = self._make_request(endpoint=endpoint, params=params, use_cache=use_cache)
@@ -170,7 +172,7 @@ class UnpaywallClient(BaseEnrichmentClient):
 
         # Extract all OA locations
         oa_locations = []
-        for loc in response.get("oa_locations", []):
+        for loc in response.get("oa_locations") or []:
             oa_locations.append(
                 {
                     "url": loc.get("url"),
@@ -183,7 +185,7 @@ class UnpaywallClient(BaseEnrichmentClient):
 
         # Extract embargoed locations
         oa_locations_embargoed = []
-        for loc in response.get("oa_locations_embargoed", []):
+        for loc in response.get("oa_locations_embargoed") or []:
             oa_locations_embargoed.append(
                 {
                     "url": loc.get("url"),
