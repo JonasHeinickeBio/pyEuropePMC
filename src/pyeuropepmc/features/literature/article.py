@@ -5,10 +5,12 @@ This module provides access to individual article operations including citations
 references, database links, and detailed article information.
 """
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 import hashlib
 import json
 import logging
-from typing import Any
+from typing import Any, Literal, cast
 
 import requests
 
@@ -17,9 +19,14 @@ from pyeuropepmc.core.base import BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import APIClientError, ValidationError
 from pyeuropepmc.features.literature.search_parser import EuropePMCParser
+from pyeuropepmc.mcp import _batch as bm
 from pyeuropepmc.utils.helpers import warn_if_empty_hitcount
 
-__all__ = ["ArticleClient"]
+__all__ = ["ArticleClient", "BatchArticleItem", "BatchArticleResult"]
+
+# Source part of a batch cache key, so invalidate_article_cache can match the entry.
+_BATCH_CACHE_SOURCES = {"pmid": "MED", "pmcid": "PMC", "doi": "DOI"}
+_IdentifierKind = Literal["pmid", "pmcid", "doi", "invalid"]
 
 # MeSH "check tags" and other headings that nearly every article carries: searching on them
 # finds articles that have nothing in common with the one given.
@@ -80,12 +87,47 @@ def _cache_key(kind: str, source: str, article_id: str, params: dict[str, Any]) 
     return f"{kind}:{source}:{article_id}:{digest}"
 
 
+@dataclass(frozen=True)
+class BatchArticleItem:
+    """
+    The outcome for one identifier given to ``ArticleClient.get_article_details_batch``.
+
+    ``status`` is ``"found"`` (``record`` holds the Europe PMC record), ``"not_found"``
+    (Europe PMC answered without a record for it), ``"invalid"`` (not a PMID, PMCID or DOI;
+    nothing was sent) or ``"failed"`` (the request that carried it failed, so it is unknown
+    whether the record exists). ``error`` explains the last two.
+    """
+
+    identifier: str
+    kind: _IdentifierKind
+    status: Literal["found", "not_found", "invalid", "failed"]
+    record: dict[str, Any] | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class BatchArticleResult:
+    """One :class:`BatchArticleItem` per input identifier, in input order."""
+
+    items: tuple[BatchArticleItem, ...]
+
+    @property
+    def records(self) -> list[dict[str, Any]]:
+        """The records that were found, in input order."""
+        return [item.record for item in self.items if item.record is not None]
+
+    @property
+    def failures(self) -> list[BatchArticleItem]:
+        """The items without a record, whatever the reason, in input order."""
+        return [item for item in self.items if item.status != "found"]
+
+
 class ArticleClient(BaseAPIClient):
     """
     Client for individual article operations via Europe PMC Articles RESTful API.
 
     Provides methods to retrieve:
-    - Article details and metadata
+    - Article details and metadata, for one article or a list of identifiers
     - Citations of a publication
     - References from a publication
     - Database cross-references
@@ -207,6 +249,149 @@ class ArticleClient(BaseAPIClient):
             context = {"source": source, "article_id": article_id, "endpoint": endpoint}
             self.logger.error(f"Failed to retrieve article details for {source}:{article_id}")
             raise APIClientError(ErrorCodes.NET001, context) from e
+
+    def get_article_details_batch(
+        self, identifiers: Sequence[str], result_type: str = "core"
+    ) -> BatchArticleResult:
+        """
+        Retrieve the records for many PMIDs, PMCIDs and DOIs with few requests.
+
+        The identifiers may be mixed; bare digits are read as a PMID, and a DOI may carry a
+        ``doi:`` or ``https://doi.org/`` prefix. Distinct identifiers are sent to the search
+        endpoint in groups of 50, and each group is followed through all its result pages.
+        When one DOI names several records, the MED record is preferred, then PMC. With the
+        cache enabled, found records are cached per identifier; the others are asked for
+        again on the next call.
+
+        Args:
+            identifiers: PMIDs, PMCIDs or DOIs
+            result_type: 'lite' or 'core' (default: 'core')
+
+        Returns:
+            BatchArticleResult with one item per identifier, in the order given. A failed
+            request marks only the identifiers of its group as 'failed'.
+
+        Raises:
+            ValidationError: If identifiers is a single string or result_type is invalid
+            APIClientError: If the client is closed
+
+        Example:
+            >>> client = ArticleClient()
+            >>> batch = client.get_article_details_batch(['23087375', 'PMC3258128'])
+            >>> for item in batch.items:
+            ...     print(item.identifier, item.status)
+        """
+        if isinstance(identifiers, str):
+            raise ValidationError(
+                ErrorCodes.VALID001,
+                field_name="identifiers",
+                actual_value=identifiers,
+                message="identifiers must be a list of strings, not a single string",
+            )
+        # 'idlist' records lack the fields the identifiers are matched on.
+        if result_type not in ("lite", "core"):
+            raise ValidationError(
+                ErrorCodes.VALID001,
+                field_name="result_type",
+                actual_value=result_type,
+                message="result_type must be one of: lite, core",
+            )
+        if self.is_closed:
+            raise APIClientError(ErrorCodes.FULL007)
+
+        entries = [bm.classify(identifier) for identifier in identifiers]
+        found, errors = self._fetch_batch_records(bm.distinct_valid(entries), result_type)
+
+        items = []
+        for entry in entries:
+            key = (entry.kind, entry.value.lower())
+            kind = cast(_IdentifierKind, entry.kind)
+            if kind == "invalid":
+                item = BatchArticleItem(entry.raw, kind, "invalid", error=entry.problem)
+            elif key in found:
+                item = BatchArticleItem(entry.raw, kind, "found", record=dict(found[key]))
+            elif key in errors:
+                item = BatchArticleItem(entry.raw, kind, "failed", error=errors[key])
+            else:
+                item = BatchArticleItem(entry.raw, kind, "not_found")
+            items.append(item)
+        return BatchArticleResult(tuple(items))
+
+    def _fetch_batch_records(
+        self, entries: list[bm.Entry], result_type: str
+    ) -> tuple[dict[tuple[str, str], dict[str, Any]], dict[tuple[str, str], str]]:
+        """
+        Look up distinct valid identifiers, from the cache first.
+
+        Returns the records found and, for each identifier whose request failed, the error,
+        both keyed by ``(kind, lower-case identifier)``.
+        """
+        found: dict[tuple[str, str], dict[str, Any]] = {}
+        errors: dict[tuple[str, str], str] = {}
+        cache_keys: dict[tuple[str, str], str] = {}
+        pending = []
+        for entry in entries:
+            key = (entry.kind, entry.value.lower())
+            cache_key = _cache_key(
+                "batch", _BATCH_CACHE_SOURCES[entry.kind], key[1], {"resultType": result_type}
+            )
+            if cache_key is not None:
+                cache_keys[key] = cache_key
+                try:
+                    cached_record = self._cache.get(cache_key)
+                    if cached_record is not None:
+                        found[key] = dict(cached_record)
+                        continue
+                except Exception as e:
+                    self.logger.warning(f"Cache lookup failed: {e}. Proceeding with API request.")
+            pending.append(entry)
+
+        for chunk in bm.chunks(pending):
+            try:
+                index = bm.index_records(self._search_batch(bm.build_query(chunk), result_type))
+            except APIClientError as e:
+                self.logger.error(f"Batch request for {len(chunk)} identifiers failed: {e}")
+                errors.update({(entry.kind, entry.value.lower()): str(e) for entry in chunk})
+                continue
+            for entry in chunk:
+                record = bm.lookup(index, entry)
+                if record is None:
+                    continue
+                key = (entry.kind, entry.value.lower())
+                found[key] = record
+                if key in cache_keys:
+                    try:
+                        self._cache.set(cache_keys[key], record, tag="article_details")
+                    except Exception as e:
+                        self.logger.warning(f"Failed to cache article details: {e}")
+        return found, errors
+
+    def _search_batch(self, query: str, result_type: str) -> list[dict[str, Any]]:
+        """All records matching ``query``, over as many result pages as it takes."""
+        records: list[dict[str, Any]] = []
+        cursor_mark = "*"
+        while True:
+            params = {
+                "query": query,
+                "resultType": result_type,
+                "format": "json",
+                "pageSize": 1000,
+                "cursorMark": cursor_mark,
+            }
+            response = self._get("search", params=params, timeout=60)
+            try:
+                data = response.json()
+                page = list(data["resultList"]["result"])
+                hit_count = int(data["hitCount"])
+            except (ValueError, KeyError, TypeError) as e:
+                # An error answered with HTTP 200 must not read as "not found".
+                context = {"endpoint": "search", "error": f"unexpected response: {e!r}"}
+                raise APIClientError(ErrorCodes.NET001, context) from e
+            records.extend(page)
+            next_cursor = data.get("nextCursorMark")
+            if not page or len(records) >= hit_count or next_cursor in (None, cursor_mark):
+                return records
+            cursor_mark = next_cursor
 
     def get_citations(
         self,

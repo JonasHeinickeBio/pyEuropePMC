@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **article:** `ArticleClient.get_article_details_batch()` takes PMIDs, PMCIDs and DOIs, asks Europe
+  PMC for them in groups of 50 and returns one item per input, in input order, with a status of
+  `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
+  offline example in `examples/03-article-client/02-batch-metadata.py`.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

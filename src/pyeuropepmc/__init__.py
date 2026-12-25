@@ -78,6 +78,8 @@ _LAZY: dict[str, str] = {
     # Literature (Europe PMC core)
     "SearchClient": "pyeuropepmc.features.literature.search:SearchClient",
     "ArticleClient": "pyeuropepmc.features.literature.article:ArticleClient",
+    "BatchArticleItem": "pyeuropepmc.features.literature.article:BatchArticleItem",
+    "BatchArticleResult": "pyeuropepmc.features.literature.article:BatchArticleResult",
     "AnnotationsClient": "pyeuropepmc.features.literature.annotations:AnnotationsClient",
     "FTPDownloader": "pyeuropepmc.features.literature.ftp_downloader:FTPDownloader",
     "EuropePMCParser": "pyeuropepmc.features.literature.search_parser:EuropePMCParser",
@@ -218,7 +220,11 @@ if TYPE_CHECKING:  # help IDEs / type checkers without paying import cost at run
         SemanticScholarClient as SemanticScholarClient,
     )
     from pyeuropepmc.features.literature.annotations import AnnotationsClient as AnnotationsClient
-    from pyeuropepmc.features.literature.article import ArticleClient as ArticleClient
+    from pyeuropepmc.features.literature.article import (
+        ArticleClient as ArticleClient,
+        BatchArticleItem as BatchArticleItem,
+        BatchArticleResult as BatchArticleResult,
+    )
     from pyeuropepmc.features.literature.ftp_downloader import FTPDownloader as FTPDownloader
     from pyeuropepmc.features.literature.search import SearchClient as SearchClient
     from pyeuropepmc.features.literature.search_parser import EuropePMCParser as EuropePMCParser
