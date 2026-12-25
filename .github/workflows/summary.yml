@@ -14,13 +14,16 @@ jobs:
     # Automation files issues too (see integration-tests.yml). Those bodies are
     # already structured; summarising them just adds noise.
     if: github.event.issue.user.type != 'Bot'
+    # This job reads untrusted issue text, so its token cannot write to the repo.
+    # It has no checkout step and reads only the issue event, so it needs no
+    # `contents` permission.
     permissions:
-      issues: write
-      contents: read
       # Lets the built-in GITHUB_TOKEN authenticate the Copilot CLI. Since
       # 2026-07-02 this replaces the personal access token that Copilot CLI
       # previously required in Actions.
       copilot-requests: write
+    outputs:
+      response: ${{ steps.inference.outputs.response }}
 
     steps:
       - name: Set up Node
@@ -54,17 +57,46 @@ jobs:
             Title: ${{ github.event.issue.title }}
             Body: ${{ github.event.issue.body }}
 
+  comment:
+    needs: summary
+    if: needs.summary.outputs.response != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+
+    steps:
+      # The model output is untrusted: it is limited in length, put on one
+      # paragraph and posted in a code block, so mentions, links, images and
+      # HTML in it stay inert.
+      - name: Check and format the summary
+        env:
+          RESPONSE: ${{ needs.summary.outputs.response }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import textwrap
+
+          text = " ".join(os.environ["RESPONSE"].replace("`", "'").split())
+          text = "".join(c for c in text if c.isprintable())
+          if not text or len(text) > 2000:
+              print(f"::warning::Summary not posted: {len(text)} characters (allowed: 1-2000).")
+          else:
+              pathlib.Path("comment.md").write_text(
+                  f"```text\n{textwrap.fill(text, 100)}\n```\n\n"
+                  "_AI-generated summary — see the original issue text above "
+                  "for the authoritative details._\n",
+                  encoding="utf-8",
+              )
+          PY
+
       - name: Comment with AI summary
-        # Both conditions in one key: a duplicated `if:` is silently
-        # last-wins in YAML, so the first was being discarded.
-        if: steps.inference.outputs.response != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          RESPONSE: ${{ steps.inference.outputs.response }}
         run: |
-          printf '%s\n\n%s\n' \
-            "$RESPONSE" \
-            "_AI-generated summary — see the original issue text above for the authoritative details._" \
-            | gh issue comment "$ISSUE_NUMBER" --body-file -
+          if [ -f comment.md ]; then
+            gh issue comment "$ISSUE_NUMBER" --body-file comment.md
+          fi
