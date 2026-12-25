@@ -166,6 +166,7 @@ class TestPdfSteps:
                 return_value=unpaywall,
             ),
             patch("requests.get", return_value=_response(PDF)),
+            patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 80))]),
         ):
             assert not client._try_unpaywall_pdf("1", target, doi="10.1/x", max_bytes=100)
             assert not target.exists()
@@ -373,6 +374,7 @@ class TestAnExistingFileSurvivesAFailedReplacement:
                 return_value=unpaywall,
             ),
             patch("requests.get", return_value=_response(b"<html>" + b"x" * 5000)),
+            patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 80))]),
         ):
             assert not client._try_unpaywall_pdf("1", target, doi="10.1/x")
         assert target.read_bytes() == GOOD

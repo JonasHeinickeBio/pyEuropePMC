@@ -152,6 +152,7 @@ class TestEachStepReportsItsUrl:
                 return_value=unpaywall,
             ),
             patch("requests.get", return_value=_reply(PDF)),
+            patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]),
         ):
             assert client._try_unpaywall_pdf(
                 "1", tmp_path / "a.pdf", doi="10.1/x", provenance=provenance

@@ -16,7 +16,7 @@ The class is defined in `pyeuropepmc.features.fulltext.fulltext_client`, togethe
 |---|---|---|---|
 | `rate_limit_delay` | `float` | `1.0` | Seconds to wait after each request to the Europe PMC REST API: `get_fulltext_content()` and the REST steps of `download_xml_by_pmcid()`. Other requests are not delayed |
 | `enable_cache` | `bool` | `True` | Keep a copy of each downloaded file and reuse it |
-| `cache_dir` | `str \| Path \| None` | `None` | File cache directory, created on construction; `None` means `pyeuropepmc_cache` in `tempfile.gettempdir()` |
+| `cache_dir` | `str \| Path \| None` | `None` | File cache directory, created on construction; `None` means `pyeuropepmc_cache` in `tempfile.gettempdir()`, kept private to the current user |
 | `cache_max_age_days` | `int` | `30` | Cached files older than this are not used |
 | `verify_cached_files` | `bool` | `True` | Use a cached file only if it starts like its format: `%PDF` for PDF, `<` for XML, an HTML tag for HTML |
 | `cache_config` | `CacheConfig \| None` | `None` | API response cache for availability checks; `None` disables it |
@@ -221,6 +221,10 @@ Passed to the `download_fulltext_batch()` callback.
 ## Caching
 
 The file cache, on by default, stores downloads as `cache_dir/{pdf,xml,html}/PMC{id}.{format}`. For PDFs, `cache_dir/pdf-provenance/PMC{id}.json` records where the cached file came from, with its SHA-256. The API response cache is opt-in: `cache_config=CacheConfig(enabled=True)` caches availability results, in memory unless `enable_l2=True` adds a disk layer. See the [caching guide](../features/caching/README.md) and the [caching reference](../advanced/caching.md) for `CacheConfig`.
+
+The default directory is in the shared temporary directory, so on POSIX systems it and its subdirectories are created with mode 0700, and an existing one you own is changed to that mode. Cached files and folders in it that belong to another user are not used. If the directory itself belongs to another user, the client logs a warning and runs with the file cache off (`enable_cache` is `False`). A `cache_dir` that you pass is not checked or changed: use a directory that only people you trust can write to.
+
+The Unpaywall steps fetch a link that comes from a third-party record. They request only http(s) URLs whose host resolves to public addresses, check each redirect before following it (at most five), and refuse XML over 100 MiB. A PDF over `max_bytes` is refused as in the other steps.
 
 | Method | Returns | Description |
 |---|---|---|
