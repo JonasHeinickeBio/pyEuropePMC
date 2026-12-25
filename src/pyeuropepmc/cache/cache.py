@@ -70,6 +70,37 @@ class CacheLayer(Enum):
     L2 = "l2"  # Persistent, shared across processes
 
 
+def _is_foreign(path: Path) -> bool:
+    """Whether ``path``, or what it links to, belongs to another user than this one or root."""
+    if not hasattr(os, "getuid") or not os.path.lexists(path):
+        return False
+    trusted = (os.getuid(), 0)
+    return path.lstat().st_uid not in trusted or (
+        path.exists() and path.stat().st_uid not in trusted
+    )
+
+
+def _prepare_trusted_dir(path: Path, make_private: bool) -> bool:
+    """Create ``path`` if needed and say whether files in it may be unpickled.
+
+    ``False`` if it, or anything directly in it, belongs to another user. With
+    ``make_private`` an existing directory is also closed to other users; without it the
+    mode is left alone and a directory that everyone can write to is ``False``. Nothing is
+    checked on Windows.
+    """
+    path.mkdir(mode=0o700 if make_private else 0o775, parents=True, exist_ok=True)
+    if not hasattr(os, "getuid"):
+        return True
+    if _is_foreign(path):
+        return False
+    mode = path.stat().st_mode
+    if make_private and mode & 0o077:
+        path.chmod(0o700)
+    elif not make_private and mode & 0o002:
+        return False
+    return not any(_is_foreign(entry) for entry in path.iterdir())
+
+
 def _validate_diskcache_schema(cache_dir: Path) -> bool:
     """
     Validate that a diskcache database has the required schema.
@@ -222,7 +253,11 @@ class CacheConfig:
         enabled : bool, optional
             Whether caching is enabled (default: True)
         cache_dir : Path, optional
-            Directory for cache storage (default: system temp/pyeuropepmc_cache)
+            Directory for cache storage (default: system temp/pyeuropepmc_cache).
+            The L2 layer unpickles what it reads from here, so it is not opened if the
+            directory, or anything directly in it, belongs to another user (root excepted)
+            or if everyone can write to a directory given here. The default directory is
+            also kept private to the current user.
         ttl : int, optional
             Default time-to-live in seconds for cached entries (default: 86400 = 24 hours)
         size_limit_mb : int, optional
@@ -249,6 +284,8 @@ class CacheConfig:
             )
             self.enabled = False
 
+        # The default is in the shared temp dir, so L2 checks its owner before opening it
+        self.default_cache_dir = cache_dir is None
         if cache_dir is None:
             self.cache_dir = Path(tempfile.gettempdir()) / "pyeuropepmc_cache"
         else:
@@ -556,7 +593,13 @@ class CacheBackend:
         """
         try:
             cache_dir = self.config.cache_dir
-            cache_dir.mkdir(parents=True, exist_ok=True)
+            if not _prepare_trusted_dir(cache_dir, self.config.default_cache_dir):
+                logger.warning(
+                    f"L2 cache disabled: other users can write to {cache_dir} or own files "
+                    "in it. Set cache_dir to a directory of your own. Continuing with L1 only."
+                )
+                self.config.enable_l2 = False
+                return
 
             self._prepare_l2_database(cache_dir)
 
