@@ -38,6 +38,10 @@ from pyeuropepmc.core.base import APIClientError, BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import FullTextError, UnpaywallError
 from pyeuropepmc.features.fulltext.pdf_result import PdfResult, normalize_license
+from pyeuropepmc.features.literature.identifiers import (
+    IdentifierResolution,
+    IdentifierResolver,
+)
 from pyeuropepmc.utils.helpers import (
     DownloadTooLarge,
     atomic_download,
@@ -1069,6 +1073,37 @@ class FullTextClient(BaseAPIClient):
                 format_type=format_type,
                 operation="url_construction",
             )
+
+    _identifier_resolver: IdentifierResolver | None = None
+
+    def resolve_identifier(self, identifier: str) -> IdentifierResolution:
+        """
+        Find the record behind a DOI, PMID, PMCID or arXiv id, to get its PMC ID.
+
+        See :class:`~pyeuropepmc.features.literature.identifiers.IdentifierResolver`.
+        ``result.match.pmcid`` is what the full text methods of this client take; it is None
+        for a record that is not in PubMed Central.
+
+        Parameters
+        ----------
+        identifier : str
+            DOI, PMID, PMCID or arXiv id.
+
+        Returns
+        -------
+        IdentifierResolution
+            Status ``"resolved"``, ``"ambiguous"``, ``"unresolved"`` or ``"failed"``.
+
+        Raises
+        ------
+        APIClientError
+            If the client is closed.
+        """
+        if self.is_closed:
+            raise APIClientError(ErrorCodes.FULL007)
+        if self._identifier_resolver is None:
+            self._identifier_resolver = IdentifierResolver(rate_limit_delay=self.rate_limit_delay)
+        return self._identifier_resolver.resolve(identifier)
 
     def check_fulltext_availability(self, pmcid: str) -> dict[str, bool]:
         """
@@ -3112,6 +3147,8 @@ class FullTextClient(BaseAPIClient):
             self._cache.close()
         except Exception as e:
             self.logger.warning(f"Error closing API response cache: {e}")
+        if self._identifier_resolver is not None:
+            self._identifier_resolver.close()
         super().close()
 
     def export_results(

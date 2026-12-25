@@ -342,6 +342,85 @@ for paper in datasets + articles + cs_papers + hal_papers + core_papers:
 - `COREClient(api_key=None, rate_limit_delay=1.0, timeout=30)` returns at most 100 records per call; `search(..., fulltext_only=True)` limits results to records with full text.
 - `DOAJClient` and `HALClient` default to a 1.0-second delay, `DBLPClient` to 3.0 seconds.
 
+## Resolving an identifier
+
+`IdentifierResolver` finds the record behind a DOI, PMID, PMCID or arXiv id, so you do not
+have to pick the client and method yourself:
+
+```python
+from pyeuropepmc import IdentifierResolver
+
+with IdentifierResolver() as resolver:
+    result = resolver.resolve("https://doi.org/10.1093/nar/gkr1124")
+
+if result.match:
+    print(result.match.source, result.match.pmid, result.match.pmcid, result.match.doi)
+else:
+    print(result.status, result.error, [m.source_id for m in result.matches])
+```
+
+The kind of identifier is decided in this order, and each kind has one source:
+
+| Kind | Accepted forms | Asked |
+|------|----------------|-------|
+| PMCID | `PMC3258128`, any case | Europe PMC |
+| arXiv | `1706.03762`, `arXiv:1706.03762v5`, `hep-th/9901001`, `arxiv.org/abs/` and `/pdf/` URLs, `10.48550/arXiv.` DOIs | arXiv |
+| PMID | bare digits, `PMID:` prefix, PubMed URL | Europe PMC, `SRC:MED` |
+| DOI | bare, `doi:` prefix, `doi.org` URL | Europe PMC |
+
+Bare digits are always read as a PMID; write `PMC` in front of a PMC ID. There is no fallback
+from one source to the other: a DOI that Europe PMC does not hold stays unresolved even if it
+exists elsewhere. Publisher identifiers such as PIIs are not supported.
+
+```mermaid
+flowchart TD
+    A[identifier] --> B{kind?}
+    B -- unknown --> U[unresolved, nothing sent]
+    B -- arXiv --> X[arXiv]
+    B -- DOI, PMID, PMCID --> E[Europe PMC]
+    X --> R{records carrying the identifier}
+    E --> R
+    X -- request fails --> F[failed]
+    E -- request fails --> F
+    R -- one --> OK[resolved]
+    R -- several --> M[ambiguous]
+    R -- none --> N[unresolved]
+```
+
+`result.status` is one of:
+
+- `resolved`: one record, in `result.match`.
+- `ambiguous`: several records carry the identifier. They are all in `result.matches` and
+  `result.match` is `None`.
+- `unresolved`: the source has no such record, or the text is not a supported identifier.
+- `failed`: the request failed, so it is unknown whether the record exists; `result.error`
+  says why. `resolve()` does not raise for this.
+
+A match holds `source` (`europepmc` or `arxiv`), `source_id`, `epmc_source`, `title` and the
+identifiers the record reports (`doi`, `pmid`, `pmcid`, `arxiv_id`). One arXiv limitation: an
+answer that cannot be parsed is logged by `ArxivClient` and shows up as `unresolved`.
+
+The same call is on the clients. Use one resolver or client for a series of lookups, so that
+the rate limit applies across them.
+
+```python
+from pyeuropepmc import ArticleClient, FullTextClient, UnifiedSearch
+
+with ArticleClient() as articles:
+    match = articles.resolve_identifier("22140100").match
+    if match and match.epmc_source:
+        details = articles.get_article_details(match.epmc_source, match.source_id)
+
+with FullTextClient() as fulltext:
+    match = fulltext.resolve_identifier("10.1093/nar/gkr1124").match
+    if match and match.pmcid:
+        xml = fulltext.get_fulltext_content(match.pmcid)
+
+# Only asks sources the object is configured with, under its rate and concurrency limits.
+with UnifiedSearch(sources=["europepmc", "arxiv"]) as search:
+    result = search.resolve_identifier("arXiv:1706.03762")
+```
+
 ## LiteratureResult
 
 All clients return `pyeuropepmc.models.LiteratureResult`, a Pydantic model:

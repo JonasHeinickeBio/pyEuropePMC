@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **search:** `IdentifierResolver` looks up a DOI, PMID, PMCID or arXiv id in Europe PMC or arXiv and returns the
+  record's identifiers and the source that answered, with separate `resolved`, `ambiguous`, `unresolved` and
+  `failed` outcomes. `ArticleClient`, `FullTextClient` and `UnifiedSearch` offer it as `resolve_identifier()`.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
