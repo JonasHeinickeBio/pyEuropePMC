@@ -4,6 +4,14 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **search:** `PubMedClient.pmid_for_citation` sends the citation as ECitMatch expects it: the `bdata`
+  parameter with journal, year, volume, first page and author. It sent a `cit` parameter with the
+  author first. `title` is still accepted but is not sent, as ECitMatch has no title field.
+- **enrich:** `ProfessionalSemanticScholarClient` applies `rate_limit_delay` (default 1.1 s) before
+  each request and retry. The delay was configured but never applied, so consecutive calls now wait.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

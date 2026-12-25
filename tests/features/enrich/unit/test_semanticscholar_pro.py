@@ -143,6 +143,17 @@ class TestEnforceRateLimit:
         mock_sleep.assert_not_called()
 
 
+class TestRateLimitApplied:
+    def test_consecutive_requests_are_spaced(self):
+        client = _client(rate_limit_delay=1.1)
+        client._client.get_paper.return_value = None
+        with patch("pyeuropepmc.features.enrich.sources.semanticscholar_pro.time") as fake_time:
+            fake_time.monotonic.return_value = 100.0
+            client.get_paper("a")
+            client.get_paper("b")
+        fake_time.sleep.assert_called_once_with(pytest.approx(1.1))
+
+
 class TestGetPaper:
     def test_found(self):
         c = _client()

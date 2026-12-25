@@ -180,6 +180,7 @@ class ProfessionalSemanticScholarClient:
 
         for attempt in range(max_retries + 1):
             try:
+                self._enforce_rate_limit()
                 return operation()
             except Exception as e:
                 error_str = str(e)
