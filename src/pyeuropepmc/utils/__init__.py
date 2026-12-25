@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from pyeuropepmc._lazy import lazy_module
 
 _EXPORT = "pyeuropepmc.utils.export"
+_EXPORT_STREAM = "pyeuropepmc.utils.export_stream"
 _HELPERS = "pyeuropepmc.utils.helpers"
 _LOGGING = "pyeuropepmc.utils.search_logging"
 _TEXT = "pyeuropepmc.utils.text_match"
@@ -33,6 +34,7 @@ _LAZY = {
             "to_markdown_table",
         )
     },
+    "export_pages": f"{_EXPORT_STREAM}:export_pages",
     **{
         n: f"{_HELPERS}:{n}"
         for n in (
@@ -102,6 +104,7 @@ if TYPE_CHECKING:
         to_json as to_json,
         to_markdown_table as to_markdown_table,
     )
+    from pyeuropepmc.utils.export_stream import export_pages as export_pages
     from pyeuropepmc.utils.helpers import (
         atomic_download as atomic_download,
         atomic_write as atomic_write,

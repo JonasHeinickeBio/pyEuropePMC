@@ -33,6 +33,8 @@ with SearchClient(rate_limit_delay=2.0) as client:
 | [`search(query, **kwargs)`](#search) | `dict` or `str` | One page of results |
 | [`search_post(query, **kwargs)`](#search_post) | `dict` or `str` | One page of results, sent as a POST request |
 | [`search_all(query, page_size=100, max_results=None, **kwargs)`](#search_all) | `list[dict]` | Records from as many pages as needed |
+| [`iter_pages(query, page_size=100, max_results=None, **kwargs)`](#iter_pages) | `Iterator[list[dict]]` | The same records, one page at a time |
+| [`export_stream(query, path, format="jsonl", ...)`](#export_stream) | `int` | Search and write JSONL or CSV page by page |
 | [`search_and_parse(query, format="json", **kwargs)`](#search_and_parse) | `list[dict]` | One page, parsed into records |
 | [`search_ids_only(query, **kwargs)`](#search_ids_only) | `list[str]` | Record IDs from one page |
 | [`get_hit_count(query, **kwargs)`](#get_hit_count) | `int` | Total number of matches |
@@ -107,6 +109,57 @@ with SearchClient() as client:
 
 print(len(papers))
 ```
+
+### iter_pages
+
+`iter_pages(query, page_size=100, max_results=None, **kwargs) -> Iterator[list[dict]]`
+
+Takes the parameters of `search_all()` and yields one list of records per page. A page is requested only when the iterator is advanced, and earlier pages are not kept. A failed request raises from the iteration step that needed it, after the earlier pages have been yielded.
+
+```python
+from pyeuropepmc import SearchClient
+
+with SearchClient() as client:
+    for page in client.iter_pages("malaria vaccine", max_results=500):
+        print(len(page))
+```
+
+### export_stream
+
+`export_stream(query, path, format="jsonl", fields=None, deduplicate=False, page_size=100, max_results=None, **kwargs) -> int`
+
+Searches and writes each page to `path` before requesting the next, so memory use does not grow with the number of records. Returns the number of records written.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `query` | `str` | required | Europe PMC query string |
+| `path` | `str` or `os.PathLike` | required | Output file, overwritten if it exists |
+| `format` | `str` | `"jsonl"` | `"jsonl"` (one JSON object per line) or `"csv"` (needs pandas). The file format; responses are always requested as JSON |
+| `fields` | sequence of `str` or `None` | `None` | Record keys to write, in this order |
+| `deduplicate` | `bool` | `False` | Skip a record whose `source` and `id` were already written |
+| `page_size`, `max_results`, `**kwargs` | | | As in `search_all()` |
+
+With `fields`, every JSONL line and CSV row has exactly those keys; a key the record lacks is `null` in JSONL and an empty cell in CSV. With `fields=None`, JSONL gets whole records and CSV these columns: `id`, `source`, `pmid`, `pmcid`, `doi`, `title`, `authorString`, `journalTitle`, `pubYear`, `firstPublicationDate`, `citedByCount`, `isOpenAccess`. `core` records have `journalInfo` instead of `journalTitle`, and `abstractText` has to be named in `fields`. In CSV, a nested value such as `authorList` is written as JSON text. CSV cells are written by `pyeuropepmc.utils.to_csv()`.
+
+`deduplicate=True` keeps the `source` and `id` of each written record in memory; records without an `id` are always written. If caching is enabled, pages are also held by the cache, up to its configured limits.
+
+Records are written to `<path>.part`, which replaces `path` after the last page. If a request fails, the error is raised, `path` is left as it was and `<path>.part` holds the records written so far.
+
+```python
+from pyeuropepmc import SearchClient
+
+with SearchClient() as client:
+    count = client.export_stream(
+        "malaria vaccine",
+        "papers.csv",
+        format="csv",
+        fields=["source", "id", "doi", "title", "abstractText"],
+        deduplicate=True,
+        resultType="core",
+    )
+```
+
+For records that do not come from `export_stream()`, `pyeuropepmc.utils.export_pages(pages, path, format="jsonl", fields=None, deduplicate=False)` writes any iterable of record lists in the same way.
 
 ### search_and_parse
 

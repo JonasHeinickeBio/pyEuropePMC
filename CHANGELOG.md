@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **search:** `SearchClient.export_stream()` writes all results of a query to JSONL or CSV one page
+  at a time, with a fixed field list and optional deduplication by source and ID.
+  `SearchClient.iter_pages()` yields the pages, and `pyeuropepmc.utils.export_pages()` writes any
+  iterable of record lists.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

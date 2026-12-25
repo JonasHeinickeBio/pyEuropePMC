@@ -1,3 +1,5 @@
+from collections.abc import Iterator, Sequence
+import os
 from typing import Any, NoReturn, cast
 
 import requests
@@ -472,22 +474,33 @@ class SearchClient(BaseAPIClient):
         >>> results = client.search_all("cancer", max_results=1000)
         >>> print(f"Found {len(results)} publications")
         """
-        # Validate inputs
+        pages = self.iter_pages(query, page_size=page_size, max_results=max_results, **kwargs)
+        return [record for page in pages for record in page]
+
+    def iter_pages(
+        self, query: str, page_size: int = 100, max_results: int | None = None, **kwargs: Any
+    ) -> Iterator[list[dict[str, Any]]]:
+        """
+        Yield the results of a query one page at a time.
+
+        A page is requested only when the iterator is advanced, and earlier pages are
+        not kept. Parameters and errors are those of :meth:`search_all`; a failed request
+        raises from the iteration step that needed it.
+
+        Yields
+        ------
+        list of dict
+            The records of one page. The last page is cut to ``max_results``.
+        """
         page_size = max(1, min(page_size, 1000))
-        if max_results is not None and max_results <= 0:
-            return []
-
-        results: list[dict[str, Any]] = []
         cursor_mark = "*"
+        fetched = 0
 
-        while True:
+        while max_results is None or fetched < max_results:
             # Calculate page size for this request
             current_page_size = page_size
             if max_results is not None:
-                remaining = max_results - len(results)
-                if remaining <= 0:
-                    break
-                current_page_size = min(page_size, remaining)
+                current_page_size = min(page_size, max_results - fetched)
 
             # Fetch page. A failed request raises: ending the loop here would hand
             # back a partial result that looks complete.
@@ -498,24 +511,78 @@ class SearchClient(BaseAPIClient):
             # Validate response and extract results using helper
             page_results, next_cursor = self._extract_page_results(data)
             if not page_results:
-                break
+                return
 
-            # Add results and check for completion
-            results.extend(page_results)
+            if max_results is not None:
+                page_results = page_results[: max_results - fetched]
+            fetched += len(page_results)
+            yield page_results
 
             # Stop when the cursor is missing or unchanged (the last page). A page
             # shorter than requested is not the end: Europe PMC often returns 998 or
             # 999 records for pageSize=1000 and carries on with the next cursor.
             if not next_cursor or next_cursor == cursor_mark:
-                break
+                return
 
             cursor_mark = next_cursor
 
-        # Trim results if needed
-        if max_results is not None and len(results) > max_results:
-            results = results[:max_results]
+    def export_stream(
+        self,
+        query: str,
+        path: str | os.PathLike[str],
+        format: str = "jsonl",
+        fields: Sequence[str] | None = None,
+        deduplicate: bool = False,
+        page_size: int = 100,
+        max_results: int | None = None,
+        **kwargs: Any,
+    ) -> int:
+        """
+        Search and write the results to a JSONL or CSV file page by page.
 
-        return results
+        Parameters
+        ----------
+        query : str
+            Europe PMC query string.
+        path : str or os.PathLike
+            Output file, overwritten if it exists.
+        format : str, optional
+            ``"jsonl"`` (default) or ``"csv"`` (needs pandas). This is the file format;
+            responses are always requested as JSON.
+        fields : sequence of str, optional
+            Record keys to write, in this order. If None, JSONL gets whole records and
+            CSV the columns in ``pyeuropepmc.utils.export_stream.DEFAULT_CSV_FIELDS``.
+        deduplicate : bool, optional
+            Skip a record whose ``source`` and ``id`` were already written.
+        page_size : int, optional
+            Records per request. Default is 100. Max is 1000.
+        max_results : int, optional
+            Maximum number of results to fetch. If None, fetches every match.
+        **kwargs
+            Additional search parameters (resultType, synonym, sort, etc.).
+
+        Returns
+        -------
+        int
+            Number of records written.
+
+        Raises
+        ------
+        ValueError
+            If ``format`` is unknown or ``fields`` is empty.
+        EuropePMCError
+            If a request fails. ``path`` is then left as it was and ``<path>.part``
+            holds the records written so far.
+
+        Examples
+        --------
+        >>> with SearchClient() as client:
+        ...     client.export_stream("malaria vaccine", "papers.jsonl", deduplicate=True)
+        """
+        from pyeuropepmc.utils.export_stream import export_pages
+
+        pages = self.iter_pages(query, page_size=page_size, max_results=max_results, **kwargs)
+        return export_pages(pages, path, format=format, fields=fields, deduplicate=deduplicate)
 
     def fetch_all_pages(
         self, query: str, page_size: int = 100, max_results: int | None = None, **kwargs: Any

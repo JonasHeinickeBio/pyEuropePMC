@@ -119,6 +119,37 @@ print(f"Retrieved {len(papers)} records")
 
 If a request fails, on any page, `search_all()` raises the `SearchError` from `search()` instead of returning the records collected so far, so a returned list is never cut short by an error.
 
+### Write large result sets to JSONL or CSV
+
+For a systematic review or a batch ingestion job, `export_stream()` writes each page to the file before requesting the next, so memory use does not grow with the number of records:
+
+```python
+from pyeuropepmc import SearchClient
+
+with SearchClient() as client:
+    count = client.export_stream(
+        "malaria vaccine AND PUB_YEAR:[2015 TO 2024]",
+        "screening.jsonl",
+        fields=["source", "id", "doi", "title", "abstractText"],
+        deduplicate=True,
+        resultType="core",
+        page_size=1000,
+    )
+
+print(f"Wrote {count} records")
+```
+
+```mermaid
+flowchart LR
+    A[request one page] --> B[drop records already written<br>if deduplicate]
+    B --> C[append to path.part]
+    C -->|next cursor| A
+    C -->|last page| D[rename path.part to path]
+    A -->|request fails| E[raise; path.part stays]
+```
+
+`format="csv"` writes CSV instead. Fields, default CSV columns and failure behaviour are listed under [`export_stream`](../../api/search-client.md#export_stream). To process pages yourself, use [`iter_pages()`](../../api/search-client.md#iter_pages).
+
 ### Count matches and list IDs
 
 ```python
