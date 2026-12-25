@@ -120,6 +120,59 @@ Tries the file cache, then downloads the article's web page, `https://europepmc.
 
 A failed request counts as `False`. With `cache_config` enabled, results are cached under the key `fulltext_availability:{id}`.
 
+## Supplementary files
+
+### download_supplementary_files
+
+`download_supplementary_files(pmcid, output_dir=None, max_bytes=524288000) -> list[SupplementaryFile]`
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `pmcid` | `str` | required | PMC ID |
+| `output_dir` | `str \| Path \| None` | `None` | Folder for the files, created if needed; `None` means `PMC{id}_supplementary` in the current directory. Files of the same name are replaced |
+| `max_bytes` | `int` | 500 MiB | Largest ZIP to accept, and largest total of the unpacked files |
+
+### download_supplementary_file
+
+`download_supplementary_file(pmcid, filename, output_dir=None, max_bytes=524288000) -> SupplementaryFile`
+
+The same, for the one file called `filename`.
+
+```python
+from pyeuropepmc import FullTextClient
+from pyeuropepmc.core.exceptions import FullTextError
+
+with FullTextClient() as client:
+    try:
+        for item in client.download_supplementary_files("PMC3258128", "supplements"):
+            print(item.filename, item.content_type, item.path)
+    except FullTextError as error:
+        print(error)
+```
+
+Europe PMC serves all supplementary files of an article as one ZIP (`PMC{id}/supplementaryFiles`, requested with inline images included), so asking for a single file transfers the whole archive. The ZIP is kept in the file cache; with `enable_cache=False` every call downloads it again. The request uses the client's retries and `rate_limit_delay` and a 60 s timeout, and a redirect to a host other than `www.ebi.ac.uk`, `ftp.ebi.ac.uk` or `europepmc.org` is refused.
+
+```mermaid
+flowchart TD
+    A[PMC ID] --> C{ZIP in file cache?}
+    C -- no --> D[GET supplementaryFiles]
+    D -- "404, 403, too large, not a ZIP" --> E[FullTextError]
+    D -- ok --> S[save to cache]
+    C -- yes --> U[check member names and sizes]
+    S --> U
+    U -- "link, over max_bytes, file not there" --> E
+    U -- ok --> W[write into output_dir]
+```
+
+`SupplementaryFile`, from `pyeuropepmc.features.fulltext.supplementary`, has `path`, `filename` and `content_type`. The content type is guessed from the file name, because the archive records none. Files are written under the base name of their archive path: folders are dropped, leading dots and the characters `<>:"\|?*` and control characters are removed or replaced, and a second file of the same name gets `_2` before the suffix. Archives inside the ZIP are saved as they are.
+
+| Case | `FullTextError` code |
+|---|---|
+| The article has no supplementary files or is not open access (HTTP 404), the archive is empty, or `filename` is not in it | `FULL003` |
+| Access denied (HTTP 403) | `FULL008` |
+| Request failed, answer is not a ZIP, damaged or encrypted archive, symbolic link in it, or over `max_bytes` | `FULL005` |
+| A file could not be written | `FULL009` |
+
 ## Batch downloads
 
 ### download_fulltext_batch
@@ -220,7 +273,7 @@ Passed to the `download_fulltext_batch()` callback.
 
 ## Caching
 
-The file cache, on by default, stores downloads as `cache_dir/{pdf,xml,html}/PMC{id}.{format}`. For PDFs, `cache_dir/pdf-provenance/PMC{id}.json` records where the cached file came from, with its SHA-256. The API response cache is opt-in: `cache_config=CacheConfig(enabled=True)` caches availability results, in memory unless `enable_l2=True` adds a disk layer. See the [caching guide](../features/caching/README.md) and the [caching reference](../advanced/caching.md) for `CacheConfig`.
+The file cache, on by default, stores downloads as `cache_dir/{pdf,xml,html}/PMC{id}.{format}`, and supplementary archives as `cache_dir/zip/PMC{id}.zip`. For PDFs, `cache_dir/pdf-provenance/PMC{id}.json` records where the cached file came from, with its SHA-256. The API response cache is opt-in: `cache_config=CacheConfig(enabled=True)` caches availability results, in memory unless `enable_l2=True` adds a disk layer. See the [caching guide](../features/caching/README.md) and the [caching reference](../advanced/caching.md) for `CacheConfig`.
 
 | Method | Returns | Description |
 |---|---|---|

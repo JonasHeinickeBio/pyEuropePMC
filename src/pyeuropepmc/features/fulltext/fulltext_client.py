@@ -25,6 +25,7 @@ import time
 from typing import IO, Any, TypedDict
 from urllib.parse import urljoin, urlparse
 import zipfile
+import zlib
 
 from defusedxml import DefusedXmlException
 import defusedxml.ElementTree as DefusedET
@@ -38,6 +39,12 @@ from pyeuropepmc.core.base import APIClientError, BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import FullTextError, UnpaywallError
 from pyeuropepmc.features.fulltext.pdf_result import PdfResult, normalize_license
+from pyeuropepmc.features.fulltext.supplementary import (
+    MAX_SUPPLEMENTARY_BYTES,
+    SupplementaryFile,
+    extract_members,
+    list_members,
+)
 from pyeuropepmc.utils.helpers import (
     DownloadTooLarge,
     atomic_download,
@@ -54,6 +61,9 @@ StrategyFunc = Callable[[], Path | None | bool | str | dict[str, Any]]
 # ``<article-id pub-id-type=...>`` values that carry the PMC ID. ``pmcaid`` and
 # ``pmcaiid`` are PMC-internal article numbers, not the PMC ID, so they are left out.
 _PMCID_ID_TYPES = frozenset({"pmc", "pmcid", "pmcid-ver"})
+
+# Hosts a supplementary download may be redirected to
+_EUROPE_PMC_HOSTS = frozenset({"www.ebi.ac.uk", "ftp.ebi.ac.uk", "europepmc.org"})
 
 
 def _local_name(tag: object) -> str:
@@ -774,7 +784,7 @@ class FullTextClient(BaseAPIClient):
         Parameters
         ----------
         format_type : str, optional
-            Specific format to clear ('pdf', 'xml', 'html'). If None, clears all formats.
+            Specific format to clear ('pdf', 'xml', 'html', 'zip'). If None, clears all formats.
         max_age_days : int, optional
             Clear files older than this many days. If None, uses cache_max_age_days.
 
@@ -792,7 +802,7 @@ class FullTextClient(BaseAPIClient):
         cutoff_time = time.time() - (max_age * 24 * 3600)
         removed_count = 0
 
-        formats_to_clear = [format_type] if format_type else ["pdf", "xml", "html"]
+        formats_to_clear = [format_type] if format_type else ["pdf", "xml", "html", "zip"]
 
         for fmt in formats_to_clear:
             format_dir = self.cache_dir / fmt
@@ -834,7 +844,7 @@ class FullTextClient(BaseAPIClient):
             "formats": {},
         }
 
-        for format_type in ["pdf", "xml", "html"]:
+        for format_type in ["pdf", "xml", "html", "zip"]:
             format_dir = self.cache_dir / format_type
             if format_dir.exists():
                 files = list(format_dir.glob(f"*.{format_type}"))
@@ -961,7 +971,7 @@ class FullTextClient(BaseAPIClient):
         current_time = time.time()
         stale_files = []
 
-        for format_type in ["pdf", "xml", "html"]:
+        for format_type in ["pdf", "xml", "html", "zip"]:
             format_dir = self.cache_dir / format_type
             if format_dir.exists():
                 for file_path in format_dir.glob(f"*.{format_type}"):
@@ -2169,6 +2179,155 @@ class FullTextClient(BaseAPIClient):
             raise FullTextError(
                 ErrorCodes.FULL009, context={"error_details": str(e)}, pmcid=normalized_pmcid
             ) from e
+
+    def download_supplementary_files(
+        self,
+        pmcid: str,
+        output_dir: str | Path | None = None,
+        max_bytes: int = MAX_SUPPLEMENTARY_BYTES,
+    ) -> list[SupplementaryFile]:
+        """
+        Download the supplementary files of an open-access article.
+
+        Europe PMC serves them as one ZIP (``PMC{id}/supplementaryFiles``, inline images
+        included), which is unpacked into ``output_dir``. With the file cache enabled the
+        ZIP is cached and reused.
+
+        Parameters
+        ----------
+        pmcid : str
+            PMC ID of the paper (with or without 'PMC' prefix)
+        output_dir : str or Path, optional
+            Folder for the files, created if needed. Default: ``PMC{id}_supplementary``
+            in the current directory. A file of the same name is replaced.
+        max_bytes : int, optional
+            Largest ZIP to accept, and largest total of the unpacked files
+            (default 500 MiB).
+
+        Returns
+        -------
+        list[SupplementaryFile]
+            Path, file name and content type of each saved file.
+
+        Raises
+        ------
+        FullTextError
+            ``FULL001``/``FULL002`` for an invalid PMC ID; ``FULL003`` if there are no
+            supplementary files (HTTP 404, or an empty archive); ``FULL008`` if access is
+            denied (HTTP 403); ``FULL005`` if the request fails, the answer is not a
+            usable ZIP or it is over ``max_bytes``; ``FULL009`` if writing fails.
+        APIClientError
+            ``FULL007`` if the client is closed and the ZIP is not cached.
+        """
+        return self._save_supplementary(pmcid, None, output_dir, max_bytes)
+
+    def download_supplementary_file(
+        self,
+        pmcid: str,
+        filename: str,
+        output_dir: str | Path | None = None,
+        max_bytes: int = MAX_SUPPLEMENTARY_BYTES,
+    ) -> SupplementaryFile:
+        """
+        Download one supplementary file of an open-access article.
+
+        Europe PMC has no request for a single file here: the whole ZIP is fetched (or
+        taken from the file cache) and only ``filename`` is written. Parameters and
+        errors are those of :meth:`download_supplementary_files`; ``filename`` is the
+        base name of the file, and ``FULL003`` is also raised if the archive has no
+        file of that name.
+        """
+        return self._save_supplementary(pmcid, filename, output_dir, max_bytes)[0]
+
+    def _save_supplementary(
+        self,
+        pmcid: str,
+        filename: str | None,
+        output_dir: str | Path | None,
+        max_bytes: int,
+    ) -> list[SupplementaryFile]:
+        """Fetch the supplementary ZIP and unpack all of it, or only ``filename``."""
+        normalized_pmcid = self._validate_pmcid(pmcid)
+        target = Path(output_dir or f"PMC{normalized_pmcid}_supplementary")
+
+        def error(code: ErrorCodes, message: str) -> FullTextError:
+            return FullTextError(
+                code,
+                message=f"PMC{normalized_pmcid}: {message}",
+                context={"pmcid": normalized_pmcid},
+            )
+
+        try:
+            with tempfile.TemporaryDirectory() as staging:
+                archive_path = self._check_cache_for_file(normalized_pmcid, "zip")
+                if archive_path is None or not zipfile.is_zipfile(archive_path):
+                    archive_path = Path(staging) / "supplementary.zip"
+                    self._fetch_supplementary_zip(normalized_pmcid, archive_path, max_bytes)
+                    self._save_to_cache(archive_path, normalized_pmcid, "zip")
+
+                with zipfile.ZipFile(archive_path) as archive:
+                    members = list_members(archive)
+                    if filename is not None:
+                        if filename not in members:
+                            raise error(
+                                ErrorCodes.FULL003,
+                                f"no supplementary file {filename!r}; "
+                                f"the archive holds {sorted(members)}",
+                            )
+                        members = {filename: members[filename]}
+                    if not members:
+                        raise error(ErrorCodes.FULL003, "the supplementary archive is empty")
+                    return extract_members(archive, members, target, max_bytes)
+        except APIClientError as e:
+            if e.error_code == ErrorCodes.FULL007:
+                raise
+            if e.error_code == ErrorCodes.HTTP404:
+                raise error(
+                    ErrorCodes.FULL003,
+                    "no supplementary files (the article has none or is not open access)",
+                ) from e
+            if e.context.get("status_code") == 403:
+                raise error(ErrorCodes.FULL008, "access to supplementary files denied") from e
+            raise error(ErrorCodes.FULL005, f"supplementary request failed: {e}") from e
+        except DownloadTooLarge as e:
+            raise error(
+                ErrorCodes.FULL005, f"supplementary files are over {max_bytes} bytes"
+            ) from e
+        # RuntimeError: an encrypted member; NotImplementedError: unknown compression
+        except (
+            requests.RequestException,
+            zipfile.BadZipFile,
+            zlib.error,
+            ValueError,
+            RuntimeError,
+            NotImplementedError,
+        ) as e:
+            raise error(ErrorCodes.FULL005, f"unusable supplementary download: {e}") from e
+        except OSError as e:
+            raise error(ErrorCodes.FULL009, f"could not write supplementary files: {e}") from e
+
+    def _fetch_supplementary_zip(self, normalized_pmcid: str, path: Path, max_bytes: int) -> None:
+        """Stream the supplementary ZIP of one article to ``path``."""
+        response = self._get(
+            f"PMC{normalized_pmcid}/supplementaryFiles",
+            params={"includeInlineImage": "true"},
+            stream=True,
+            timeout=60,
+        )
+        try:
+            # requests follows redirects, so check where the bytes come from
+            final = urlparse(response.url)
+            if final.scheme not in ("http", "https") or final.hostname not in _EUROPE_PMC_HOSTS:
+                raise ValueError(f"redirected outside Europe PMC, to {response.url}")
+            declared = str(response.headers.get("content-length", ""))
+            if declared.isdigit() and int(declared) > max_bytes:
+                raise DownloadTooLarge(max_bytes)
+            with open(path, "wb") as sink:
+                copy_capped(response.iter_content(chunk_size=65536), sink, max_bytes)
+        finally:
+            response.close()
+        if not zipfile.is_zipfile(path):
+            raise ValueError("the response is not a ZIP archive")
 
     def _validate_pdf_content(self, file_path: Path) -> bool:
         """

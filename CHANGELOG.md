@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **fulltext:** `FullTextClient.download_supplementary_files()` and `download_supplementary_file()`
+  save the supplementary files of an open-access article. The ZIP that Europe PMC serves is cached
+  and unpacked with a size cap, and member paths are reduced to file names. `clear_cache()` and the
+  cache statistics now include the `zip` folder.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
