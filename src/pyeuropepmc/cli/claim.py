@@ -559,7 +559,8 @@ def serve(
     else:
         typer.echo(f"Starting pyEuropePMC Claim UI at {url}")
 
-    app.run(host=host, port=port, debug=debug)
+    # The CLI has loaded .env already; Flask would load it again without the allow-list.
+    app.run(host=host, port=port, debug=debug, load_dotenv=False)
 
 
 # ------------------------------------------------------------------ #

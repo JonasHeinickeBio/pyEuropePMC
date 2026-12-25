@@ -4,6 +4,15 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **cli:** a `.env` file found in the current directory or a parent sets only known API keys,
+  contact e-mails and a few options. `OPENAI_BASE_URL`, proxy and CA-bundle variables, the
+  `PYEUROPEPMC_MCP_*` server settings and any other name are ignored with a warning. Set them in
+  the environment or in `~/.config/pyeuropepmc/.env`, which may set any variable as before.
+- **ui:** `pyeuropepmc claim serve` and `python -m pyeuropepmc.ui.app` no longer let Flask load
+  `.env` or `.flaskenv` files. Both read `.env` with the rules above.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

@@ -17,8 +17,13 @@ Automatically loads ``.env`` files from (in order):
 2. Parent directories of CWD
 3. ``~/.config/pyeuropepmc/.env``
 
-Key variables: ``OPENAI_API_KEY``, ``OPENAI_MODEL``, ``OPENAI_BASE_URL``,
-``LLM_ENABLED``, ``LLM_CACHE_ENABLED``.
+Key variables: ``OPENAI_API_KEY``, ``OPENAI_MODEL``, ``LLM_ENABLED``,
+``LLM_CACHE_ENABLED``.
+
+A file from the current directory or a parent sets only known API keys, contact
+e-mails and options. ``OPENAI_BASE_URL``, proxy and server settings are read
+from the environment or ``~/.config/pyeuropepmc/.env`` (see
+``pyeuropepmc.utils.env_loader``).
 """
 
 from __future__ import annotations

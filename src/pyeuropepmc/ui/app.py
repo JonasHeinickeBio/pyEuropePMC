@@ -473,10 +473,14 @@ def _bib_to_ris(bibliography: list[dict[str, Any]]) -> str:
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
+    from pyeuropepmc.utils.env_loader import load_env
+
+    load_env()
     app = create_app()
     debug = os.environ.get("PYEUROPEPMC_UI_DEBUG") == "1"
     logger.info("Starting pyEuropePMC UI on http://127.0.0.1:5000")
-    app.run(debug=debug, host="127.0.0.1", port=5000)  # nosec B201 - localhost dev server
+    # load_dotenv=False: Flask would otherwise load .env without the allow-list.
+    app.run(debug=debug, host="127.0.0.1", port=5000, load_dotenv=False)  # nosec B201
 
 
 __all__ = ["create_app"]

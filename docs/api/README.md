@@ -96,6 +96,8 @@ There is no global configuration file: configure each client through its constru
 | `PYEUROPEPMC_MCP_TRANSPORT`, `PYEUROPEPMC_MCP_HOST`, `PYEUROPEPMC_MCP_PORT`, `PYEUROPEPMC_MCP_LOG_LEVEL` | `pyeuropepmc-mcp` | Server transport, address and log level |
 | `PYEUROPEPMC_UI_SECRET_KEY`, `PYEUROPEPMC_UI_DEBUG` | Claim-review web interface (`ui` extra) | Flask settings |
 
+The `pyeuropepmc` command also reads a `.env` file. One found in the current directory or a parent sets only known API keys, contact e-mails and options; `OPENAI_BASE_URL`, proxy, CA-bundle and server settings have to come from the environment or `~/.config/pyeuropepmc/.env`. The [README](https://github.com/JonasHeinickeBio/pyEuropePMC#%EF%B8%8F-configuration) lists the variables.
+
 Behind a proxy, set `HTTPS_PROXY`, which `requests` reads.
 
 ## Pages in this section
