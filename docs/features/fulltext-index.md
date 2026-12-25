@@ -39,6 +39,7 @@ Output:
 - `add()` returns the row ID of the new document. If the index already holds the document, `add()` stores nothing and returns the stored row's ID. A stored row is the same document when it has the entry's PMID; for an entry without a PMID, its DOI; for an entry with neither, its `source_id`. An entry with none of the three is always added. Use `update()` to replace a document.
 - `add_many()` adds the entries one at a time, logs and skips an entry that fails, and returns the number added, not counting entries already in the index.
 - `FullTextIndex()` without a path opens `~/.pyeuropepmc/fts_index.db`, creating the directory and file if needed. Pass a file path to choose the location, or `":memory:"` for an index that disappears when it is closed.
+- The MCP tool `fulltext_index_query` is more limited: its `index_path` has to be inside `~/.pyeuropepmc` (of the user running the server) or be `:memory:`.
 
 ## Search
 

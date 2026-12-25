@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **mcp:** `fulltext_index_query` accepts an `index_path` only inside the server's `~/.pyeuropepmc`
+  directory (after resolving `..` and symlinks) or `:memory:`; other paths are refused. Move an
+  index kept elsewhere into that directory to query it through the server. `FullTextIndex` in
+  Python still takes any path.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
