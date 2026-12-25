@@ -164,6 +164,8 @@ Converts a list of record dicts, such as the output of `search_all()`.
 | `"json"` | `str` | Also written to `path` if given; pass `pretty=True` for indentation |
 | `"markdown"` | `str` | Needs pandas and tabulate; `""` for an empty list of results |
 
+In CSV output, a text value that a spreadsheet would read as a formula (it starts with `=`, `+`, `-`, `@`, a tab or a carriage return and is not a number) is prefixed with an apostrophe. Excel output stores text as text, so no such value becomes a formula. `"markdown"` tables are not escaped.
+
 Other values raise `ValueError`. pandas, tabulate and xlsxwriter are installed with `pip install "pyeuropepmc[export]"`. A missing package raises `ImportError` naming the extra to install, and a conversion failure is raised as it happened; none of them is turned into an empty result.
 
 ```python

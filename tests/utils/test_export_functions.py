@@ -1,3 +1,6 @@
+import io
+import zipfile
+
 import pytest
 
 from pyeuropepmc.utils.dependencies import (
@@ -185,3 +188,17 @@ def test_map_fields_failure():
     """Test map_fields exception handler (lines 106-108)."""
     with pytest.raises(AttributeError):
         export.map_fields(["not_a_dict"], {"a": "b"})
+
+
+FORMULA_RESULTS = [{"title": "=1+1", "score": -3, "delta": "-5"}]
+
+
+def test_to_csv_marks_formula_like_text():
+    assert export.to_csv(FORMULA_RESULTS).splitlines()[1] == "'=1+1,-3,-5"
+
+
+def test_to_excel_writes_formula_like_text_as_text():
+    workbook = zipfile.ZipFile(io.BytesIO(export.to_excel(FORMULA_RESULTS)))
+
+    assert "<f>" not in workbook.read("xl/worksheets/sheet1.xml").decode()
+    assert "=1+1" in workbook.read("xl/sharedStrings.xml").decode()
