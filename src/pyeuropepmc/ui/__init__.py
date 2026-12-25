@@ -12,6 +12,14 @@ Provides a Flask web application that wraps the LangGraph-based
 The UI stores workflow state in memory (suitable for single-user or
 development use).  For production, replace with a database backend.
 
+The UI has no authentication.  Requests addressed to a host name other than
+``127.0.0.1``, ``localhost`` or ``::1`` are refused (``pyeuropepmc claim serve
+--host`` with another address lifts this; behind your own server set
+``app.config["UI_ALLOWED_HOSTS"]`` to your host names, or to ``None``).
+A request body is limited to 256 KiB and the input text to 50,000 characters,
+two workflows run at once (further ones get HTTP 429) and the newest 100 are
+kept.
+
 Usage
 -----
 Start the development server::

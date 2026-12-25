@@ -542,6 +542,7 @@ def serve(
     """
     try:
         from pyeuropepmc.ui import create_app
+        from pyeuropepmc.ui.app import LOCAL_HOSTS
     except ImportError:
         typer.echo(
             "Flask is required for the web UI.\nInstall with: pip install pyeuropepmc[ui]",
@@ -550,6 +551,9 @@ def serve(
         raise typer.Exit(code=1) from None
 
     app = create_app()
+    if host not in LOCAL_HOSTS:
+        # Bound beyond this machine on request: its host names are not known here.
+        app.config["UI_ALLOWED_HOSTS"] = None
     url = f"http://{host}:{port}"
 
     if console:
