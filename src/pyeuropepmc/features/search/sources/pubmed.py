@@ -305,8 +305,9 @@ class PubMedClient(BaseLiteratureClient):
         """
         Resolve a citation to a PubMed ID using ECitMatch.
 
-        At least **3 of the 6** parameters should be provided for reliable
-        matching.  This is modelled after Metapub's ``pmids_for_citation``.
+        At least **3 of the first 5** parameters should be provided for
+        reliable matching.  This is modelled after Metapub's
+        ``pmids_for_citation``.
 
         Parameters
         ----------
@@ -321,31 +322,26 @@ class PubMedClient(BaseLiteratureClient):
         first_page : str, optional
             First page number.
         title : str, optional
-            First word or phrase of the article title.
+            Accepted for compatibility; ECitMatch has no title field, so it is
+            not sent.
 
         Returns
         -------
         str or None
             PMID if found, else ``None``.
         """
-        # Build the citation string for ECitMatch
+        # ECitMatch citation string: journal|year|volume|first page|author|key|
         parts = [
-            author or "",
-            str(year) if year else "",
             journal or "",
+            str(year) if year else "",
             volume or "",
             first_page or "",
-            title or "",
+            author or "",
+            "",  # caller's key, echoed back in the response
         ]
 
-        params = {
-            "db": "pubmed",
-            "retmode": "xml",
-            "rettype": "ulist",
-        }
-        # ECitMatch expects the citation in POST data
-        cit_string = "|".join(parts)
-        data = {"cit": cit_string}
+        params = {"db": "pubmed", "retmode": "xml"}
+        data = {"bdata": "|".join(parts) + "|"}
 
         try:
             self._wait_turn()
@@ -364,7 +360,7 @@ class PubMedClient(BaseLiteratureClient):
         if not text or "NOT_FOUND" in text:
             return None
 
-        # Response format:  <journal>|...|PMID
+        # Response format: the citation string followed by the PMID
         for line in text.splitlines():
             if "|" in line:
                 parts_line = line.split("|")

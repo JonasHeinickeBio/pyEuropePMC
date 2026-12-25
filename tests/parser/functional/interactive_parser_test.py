@@ -5,9 +5,7 @@ from pyeuropepmc.features.literature.search_parser import EuropePMCParser, Parsi
 
 def interactive_parser_test():
     print("EuropePMCParser Interactive Test")
-    print(
-        "Enter raw input (XML, JSON, DC, RIS, BibTeX, CSV). End with Ctrl+D (Linux/Mac) or Ctrl+Z (Windows):"
-    )
+    print("Enter raw input (XML, JSON, DC, CSV). End with Ctrl+D (Linux/Mac) or Ctrl+Z (Windows):")
     raw_input = sys.stdin.read()
     print("\nRaw input received:")
     print(raw_input)
@@ -15,17 +13,13 @@ def interactive_parser_test():
     print("1. parse_xml")
     print("2. parse_json")
     print("3. parse_dc")
-    print("4. parse_ris")
-    print("5. parse_bibtex")
-    print("6. parse_csv")
+    print("4. parse_csv")
     choice = input("Enter number: ").strip()
     parser_map = {
         "1": EuropePMCParser.parse_xml,
         "2": EuropePMCParser.parse_json,
         "3": EuropePMCParser.parse_dc,
-        "4": EuropePMCParser.parse_ris,
-        "5": EuropePMCParser.parse_bibtex,
-        "6": EuropePMCParser.parse_csv,
+        "4": EuropePMCParser.parse_csv,
     }
     parser_func = parser_map.get(choice)
     if not parser_func:
