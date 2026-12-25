@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **citations:** `CitationWalker.walk_graph()` returns a `CitationGraph` with nodes, directed citing
+  to cited edges, depths, merged duplicate IDs and the requests that failed. `to_json()` and
+  `to_graphml()` export it for network tools.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
