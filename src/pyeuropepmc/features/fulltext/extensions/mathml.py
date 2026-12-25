@@ -25,6 +25,7 @@ Reference
 from __future__ import annotations
 
 import copy
+import html
 import logging
 import re
 import unicodedata
@@ -770,6 +771,9 @@ class MathMLConverter:
 
     def __init__(self, inline: bool | None = None):
         self._force_inline = inline
+        # Set by to_svg(): the result goes to the system ``latex`` binary, so
+        # no text from the document may be read as TeX.
+        self._for_compile = False
 
     def convert(self, mathml_element: ET.Element) -> str:
         """
@@ -833,13 +837,18 @@ class MathMLConverter:
             else:
                 # Unknown element: keep whatever text it holds rather than
                 # dropping the subtree.
-                parts.append((tag, self._resolve_entities("".join(child.itertext()).strip())))
+                parts.append((tag, self._loose_text("".join(child.itertext()))))
             if child.tail and child.tail.strip():
-                parts.append(("", self._resolve_entities(child.tail.strip())))
+                parts.append(("", self._loose_text(child.tail)))
         if not parts:
             # A token element with no children of its own.
-            return self._resolve_entities((parent.text or "").strip())
+            return self._loose_text(parent.text or "")
         return self._join(parts)
+
+    def _loose_text(self, text: str) -> str:
+        """Text found outside a token element, escaped when it will be compiled."""
+        resolved = self._resolve_entities(text.strip())
+        return self._symbols(resolved) if self._for_compile else resolved
 
     @staticmethod
     def _join(parts: list[tuple[str, str]]) -> str:
@@ -1123,8 +1132,11 @@ class MathMLConverter:
 
         A ``<annotation encoding="application/x-tex">`` is the author's own
         LaTeX for the expression. Nothing this module derives can beat it, so
-        it wins when it is there.
+        it wins when it is there. ``to_svg()`` ignores it and compiles the
+        presentation MathML instead.
         """
+        if self._for_compile:
+            return self._convert_children(elem)
         for child in elem:
             if not isinstance(child.tag, str):
                 continue
@@ -1312,8 +1324,9 @@ class MathMLConverter:
         -------
         str
             HTML fragment with the math rendered via MathJax-compatible LaTeX.
+            The LaTeX is HTML-escaped.
         """
-        latex = self.convert_to_latex(mathml_element)
+        latex = html.escape(self.convert_to_latex(mathml_element))
         display = mathml_element.get("display", "")
         is_inline = (
             self._force_inline
@@ -1333,6 +1346,10 @@ class MathMLConverter:
            This method requires ``latex`` and ``dvisvgm`` to be installed on the
            system PATH. If they are not available, a ``RuntimeError`` is raised.
 
+           The compiled LaTeX is built from the presentation MathML only. TeX
+           annotations are ignored and document text is escaped, so the result
+           can differ from ``convert_to_latex()``.
+
         Parameters
         ----------
         mathml_element : ET.Element
@@ -1351,7 +1368,9 @@ class MathMLConverter:
         import subprocess  # nosec B404
         import tempfile
 
-        latex_str = self.convert_to_latex(mathml_element)
+        converter = MathMLConverter(inline=self._force_inline)
+        converter._for_compile = True
+        latex_str = converter.convert_to_latex(mathml_element)
         display = mathml_element.get("display", "")
         is_inline = (
             self._force_inline
@@ -1379,7 +1398,14 @@ class MathMLConverter:
             # Run latex -> dvi
             try:
                 subprocess.run(  # nosec B603, B607
-                    ["latex", "-interaction=nonstopmode", "-output-directory", tmpdir, "math.tex"],
+                    [
+                        "latex",
+                        "-no-shell-escape",
+                        "-interaction=nonstopmode",
+                        "-output-directory",
+                        tmpdir,
+                        "math.tex",
+                    ],
                     capture_output=True,
                     timeout=30,
                     check=True,
