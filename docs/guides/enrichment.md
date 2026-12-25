@@ -207,6 +207,8 @@ with SemanticScholarClient(api_key=None) as s2:
 | `get_recommendations_for_paper(paper_id, limit=None, fields=None, use_cache=True)` | `list[dict]` | `limit` is capped at 500. An invalid paper ID raises `ValueError`; API errors return `[]`. |
 | `get_recommendations_for_papers(positive_paper_ids, negative_paper_ids=None, limit=None, fields=None, use_cache=True)` | `list[dict]` | An empty `positive_paper_ids`, an invalid ID, or an ID in both lists raises `ValueError`; API errors return `[]`. IDs may contain letters, digits, `:`, `.`, `/`, `_` and `-`. |
 
+With `cache_config=CacheConfig(enabled=True)`, the client caches non-empty results of these methods; `use_cache=False` skips the cache for one call. A search with `limit` above 100 is only cached when it returns `limit` papers, since a later page that fails leaves a shorter list.
+
 `search_papers()` returns up to `limit` papers, at most 1000; a larger `limit` is reduced to 1000. Semantic Scholar serves 100 papers per request, so a `limit` above 100 makes one request per further 100 papers.
 
 Without an API key, the Semantic Scholar API allows fewer requests; set `SEMANTIC_SCHOLAR_API_KEY` or pass `api_key`.
