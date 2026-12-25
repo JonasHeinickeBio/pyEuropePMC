@@ -413,8 +413,11 @@ class UnifiedSearch:
             ``report.metadata["source_status"]`` holds one record per queried
             source (``status`` is ``ok``, ``empty``, ``error``, ``rate_limited`` or
             ``unavailable``, with the record count, seconds, limit, the query and
-            sort sent, and the error when there is one), and every merged record
-            gets ``matched_sources``: the sources that returned that paper.
+            sort sent, and the error when there is one), ``successful_sources``
+            (``ok`` or ``empty``) and ``failed_sources`` (the rest) name the
+            sources by outcome, and every merged record gets ``provenance`` (one
+            ``{"source", "source_id"}`` per input record merged into it) and
+            ``matched_sources``: the sources that returned that paper.
 
         Returns
         -------
@@ -444,7 +447,9 @@ class UnifiedSearch:
         source_counts = {s: len(r) for s, r in per_source.items()}
 
         all_results = [
-            [r.model_dump() for r in results] for results in per_source.values() if results
+            self._input_records(name, results, diagnostics)
+            for name, results in per_source.items()
+            if results
         ]
         if not all_results:
             logger.warning("No results from any source (errors: %s)", source_errors)
@@ -457,7 +462,7 @@ class UnifiedSearch:
                 effective_limits={s: self._limits_of(s) for s in sources},
             )
             if status is not None:
-                report.metadata["source_status"] = status
+                self._report_status(report, status, sources)
             return [], report
 
         merger = LiteratureMerger(config=self._dedup_config())
@@ -470,10 +475,12 @@ class UnifiedSearch:
             effective_limits={s: self._limits_of(s) for s in sources},
         )
 
+        if status is not None:
+            self._order_provenance(merged_dicts, sources)
         merged = [LiteratureResult.model_validate(d) for d in merged_dicts if d is not None]
         self._annotate_provenance(merged, report, per_source)
         if status is not None:
-            report.metadata["source_status"] = status
+            self._report_status(report, status, sources)
             self._annotate_matches(merged, per_source, sources)
 
         total_in = sum(len(r) for r in all_results)
@@ -486,6 +493,37 @@ class UnifiedSearch:
             (1 - len(merged) / max(total_in, 1)) * 100,
         )
         return merged, report
+
+    @staticmethod
+    def _input_records(
+        name: str, results: list[LiteratureResult], track: bool
+    ) -> list[dict[str, Any]]:
+        """The records of one source as the merger takes them; with ``track`` each one carries
+        where it came from."""
+        records = [r.model_dump() for r in results]
+        if track:
+            for record in records:
+                record["provenance"] = [{"source": name, "source_id": record["source_id"]}]
+        return records
+
+    @staticmethod
+    def _order_provenance(merged: list[dict[str, Any]], order: list[str]) -> None:
+        """Sort each ``provenance`` by the order the sources were asked, which the completion
+        order of the requests does not keep."""
+        for record in merged:
+            record["provenance"].sort(
+                key=lambda entry: (order.index(entry["source"]), entry["source_id"])
+            )
+
+    @staticmethod
+    def _report_status(
+        report: MergeReport, status: dict[str, dict[str, Any]], sources: list[str]
+    ) -> None:
+        """Put the status rows and the sources by outcome into the report."""
+        succeeded = [s for s in sources if status[s]["status"] in ("ok", "empty")]
+        report.metadata["source_status"] = status
+        report.metadata["successful_sources"] = succeeded
+        report.metadata["failed_sources"] = [s for s in sources if s not in succeeded]
 
     def _annotate_provenance(
         self,
@@ -520,8 +558,9 @@ class UnifiedSearch:
         per_source: dict[str, list[LiteratureResult]],
         order: list[str],
     ) -> None:
-        """Set ``matched_sources`` on each merged record: every source that returned it, found
-        by the DOI, PMID or title the records share, in the order the sources were asked."""
+        """Set ``matched_sources`` on each merged record: every source that returned it, taken
+        from its ``provenance`` and from the DOI, PMID or title the records share, in the order
+        the sources were asked."""
         index: dict[str, set[str]] = {}
         for name, records in per_source.items():
             for rec in records:
@@ -529,7 +568,7 @@ class UnifiedSearch:
                     index.setdefault(key, set()).add(name)
         rank = {name: i for i, name in enumerate(order)}
         for rec in merged:
-            found = {rec.source}
+            found = {rec.source, *(entry["source"] for entry in getattr(rec, "provenance", []))}
             for key in _record_keys(rec):
                 found |= index.get(key, set())
             rec.matched_sources = sorted(found, key=lambda n: (rank.get(n, len(rank)), n))  # type: ignore[attr-defined]
