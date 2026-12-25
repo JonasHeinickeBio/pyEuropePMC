@@ -5,6 +5,7 @@ This module provides conversion of parsed XML to markdown format.
 """
 
 import logging
+import re
 from typing import Any, ClassVar
 from xml.etree import ElementTree as ET  # nosec B405
 
@@ -28,6 +29,8 @@ from pyeuropepmc.features.fulltext.utils.flat_blocks import (
 )
 
 logger = logging.getLogger(__name__)
+
+CODE_LANGUAGE = re.compile(r"[\w+#.-]+(?: [\w+#.-]+)*")
 
 
 class MarkdownConverter(BaseParser):
@@ -226,6 +229,10 @@ class MarkdownConverter(BaseParser):
                 return ""
             fence = code_fence(code)
             language = element.get("language", element.get("lang", ""))
+            # Only a plain name may follow the fence: a line break or a
+            # backtick there would end or break the code block.
+            if not CODE_LANGUAGE.fullmatch(language):
+                language = ""
             return f"{fence}{language}\n{code}\n{fence}"
         if block.kind in ("figure", "supplementary"):
             label, text = float_parts(element)

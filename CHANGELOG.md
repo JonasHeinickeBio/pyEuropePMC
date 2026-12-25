@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **fulltext:** `to_markdown()` puts a code listing's `language` after the fence only when it is a
+  plain name. Any other value is left out.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
