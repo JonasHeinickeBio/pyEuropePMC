@@ -10,6 +10,7 @@ validation, ``isError`` wrapping, tool discovery) live in test_mcp_server.py.
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -375,9 +376,10 @@ class TestFulltextIndexQuery:
         monkeypatch.setattr(srv, "FTS_AVAILABLE", True)
         monkeypatch.setattr(srv, "FullTextIndex", mock_cls)
 
-        _run(srv.fulltext_index_query(query="x", index_path="/tmp/my.db"))
+        path = str(Path.home().resolve() / ".pyeuropepmc" / "my.db")
+        _run(srv.fulltext_index_query(query="x", index_path=path))
 
-        mock_cls.assert_called_once_with(db_path="/tmp/my.db")
+        mock_cls.assert_called_once_with(db_path=path)
 
     def test_exception_propagates(self, monkeypatch):
         monkeypatch.setattr(srv, "FTS_AVAILABLE", True)

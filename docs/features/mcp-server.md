@@ -124,6 +124,8 @@ get_paper_fulltext       pmcid="PMC5321187", format="sections", sections=["Metho
 
 `format` is `markdown`, `sections` (typed blocks) or `outline`. `max_chars` cuts the text at a block boundary and sets `truncated`, so a long paper fits in one response. `get_papers_fulltext_batch` reads up to 20 papers within a size budget and reports each paper's status (`ok`, `not_open_access`, `not_in_pmc`, `no_matching_section`, `skipped_budget`, ...).
 
+`fulltext_index_query` searches the server's local [full-text index](fulltext-index.md), by default `~/.pyeuropepmc/fts_index.db`. Its `index_path` argument can name another index inside `~/.pyeuropepmc` (or `:memory:`); paths that resolve outside that directory are refused.
+
 Europe PMC serves full-text XML only for papers in its open-access set. For any other paper, `find_open_access` asks Unpaywall where a free copy is (publisher, repository or preprint) and returns the best link, the licence and a few alternatives.
 
 ### Pull the methods or results of a paper
