@@ -80,35 +80,46 @@ def is_public_url(url: str) -> bool:
 def fetch_pdf(url: str, output_path: Path, max_bytes: int | None = None) -> bool:
     """Save the PDF behind ``url`` at ``output_path``; ``False`` and no file if it is not one.
 
+    The link is requested with :func:`open_public`. A page of type HTML, a status other
+    than 200, a body over ``max_bytes`` (declared or counted while reading) or one that
+    does not start with ``%PDF`` all mean "no".
+    """
+    response = open_public(
+        url,
+        stream=True,
+        timeout=FETCH_TIMEOUT,
+        headers={"User-Agent": get_user_agent(), "Accept": "application/pdf,*/*;q=0.5"},
+    )
+    if response is None:
+        return False
+    try:
+        return _save_if_pdf(response, output_path, max_bytes)
+    finally:
+        response.close()
+
+
+def open_public(url: str, timeout: float | tuple[float, float], **kwargs: Any) -> Any:
+    """``requests.get`` for a link taken from a third-party record.
+
     Redirects are followed by hand, at most ``MAX_REDIRECTS``, each target checked with
-    :func:`is_public_url`. A page of type HTML, a status other than 200, a body over
-    ``max_bytes`` (declared or counted while reading) or one that does not start with
-    ``%PDF`` all mean "no".
+    :func:`is_public_url`. Returns the first response that is not a redirect, which the
+    caller closes, or ``None`` if a link is refused or there is nowhere to go.
     """
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         if not is_public_url(current):
             logger.debug(f"Refusing a non-public or malformed link: {current}")
-            return False
-        response = requests.get(
-            current,
-            stream=True,
-            timeout=FETCH_TIMEOUT,
-            allow_redirects=False,
-            headers={"User-Agent": get_user_agent(), "Accept": "application/pdf,*/*;q=0.5"},
-        )
-        try:
-            if response.status_code in _REDIRECT_STATUS:
-                target = response.headers.get("location")
-                if not target:
-                    return False
-                current = urljoin(current, target)
-                continue
-            return _save_if_pdf(response, output_path, max_bytes)
-        finally:
-            response.close()
+            return None
+        response = requests.get(current, allow_redirects=False, timeout=timeout, **kwargs)
+        if response.status_code not in _REDIRECT_STATUS:
+            return response
+        target = response.headers.get("location")
+        response.close()
+        if not target:
+            return None
+        current = urljoin(current, target)
     logger.debug(f"Too many redirects from {url}")
-    return False
+    return None
 
 
 def _save_if_pdf(response: Any, output_path: Path, max_bytes: int | None) -> bool:

@@ -12,6 +12,7 @@ from contextlib import suppress
 from functools import partial
 import gzip
 import hashlib
+import io
 import json
 import logging
 import os
@@ -37,6 +38,7 @@ from pyeuropepmc.cache.cache import CacheBackend, CacheConfig
 from pyeuropepmc.core.base import APIClientError, BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import FullTextError, UnpaywallError
+from pyeuropepmc.features.fulltext.oa_pdf import open_public
 from pyeuropepmc.features.fulltext.pdf_result import PdfResult, normalize_license
 from pyeuropepmc.utils.helpers import (
     DownloadTooLarge,
@@ -120,6 +122,34 @@ def _display_pmcid(pmcid: str) -> str:
     """Return *pmcid* with exactly one ``PMC`` prefix, whether or not it had one."""
     text = str(pmcid).strip()
     return text if text.upper().startswith("PMC") else f"PMC{text}"
+
+
+#: Largest XML accepted from a link that Unpaywall reports.
+MAX_UNPAYWALL_XML_BYTES = 100 * 1024 * 1024
+
+
+def _is_foreign(path: Path) -> bool:
+    """Whether ``path``, or what it links to, exists and belongs to another user (POSIX)."""
+    if not hasattr(os, "getuid") or not os.path.lexists(path):
+        return False
+    uid = os.getuid()
+    return path.lstat().st_uid != uid or (path.exists() and path.stat().st_uid != uid)
+
+
+def _make_private_dir(path: Path) -> bool:
+    """Create ``path`` for the current user alone, or close it to others if it exists.
+
+    Returns ``False`` if it belongs to somebody else. Windows keeps a temporary directory
+    per user, so nothing is checked there.
+    """
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not hasattr(os, "getuid"):
+        return True
+    if _is_foreign(path):
+        return False
+    if path.stat().st_mode & 0o077:
+        path.chmod(0o700)
+    return True
 
 
 def looks_like_jats_xml(text: str) -> bool:
@@ -527,7 +557,10 @@ class FullTextClient(BaseAPIClient):
             Whether to enable file caching to avoid re-downloading existing files
             (default is True).
         cache_dir : str or Path, optional
-            Directory to use for caching downloaded files. If None, uses system temp directory.
+            Directory to use for caching downloaded files. If None, uses
+            ``pyeuropepmc_cache`` in the system temp directory, which is kept private to the
+            current user: file caching is turned off if another user owns it. A directory
+            given here is used as it is.
         cache_max_age_days : int, optional
             Maximum age in days for cached files before they're considered stale
             (default is 30).
@@ -549,20 +582,27 @@ class FullTextClient(BaseAPIClient):
         self.cache_max_age_days = cache_max_age_days
         self.verify_cached_files = verify_cached_files
 
-        self.cache_dir: Path | None
+        self.cache_dir: Path | None = None
+        # The default directory is in the shared temp dir, so its owner is checked
+        self._default_cache_dir = cache_dir is None
         if enable_cache:
             if cache_dir is None:
-                # Use a subdirectory in the system temp directory
-                self.cache_dir = Path(tempfile.gettempdir()) / "pyeuropepmc_cache"
-            elif isinstance(cache_dir, Path):
-                self.cache_dir = cache_dir
+                default_dir = Path(tempfile.gettempdir()) / "pyeuropepmc_cache"
+                if _make_private_dir(default_dir):
+                    self.cache_dir = default_dir
+                else:
+                    self.enable_cache = False
+                    self.logger.warning(
+                        f"File cache disabled: {default_dir} belongs to another user. "
+                        "Pass cache_dir= to use a directory of your own."
+                    )
             else:
                 self.cache_dir = Path(cache_dir)
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
 
-            self.cache_dir.mkdir(parents=True, exist_ok=True)
+        if self.cache_dir:
             self.logger.info(f"File cache enabled: {self.cache_dir}")
         else:
-            self.cache_dir = None
             self.logger.info("File cache disabled")
 
         # API response cache (for availability checks and metadata)
@@ -595,18 +635,21 @@ class FullTextClient(BaseAPIClient):
         Returns
         -------
         Path or None
-            Cache file path if caching is enabled, None otherwise
+            Cache file path if caching is enabled, None otherwise. Also None if, in the
+            default cache directory, the folder or file belongs to another user.
         """
         if not self.enable_cache or not self.cache_dir:
             return None
 
         # Create format-specific subdirectory
         format_dir = self.cache_dir / format_type
-        format_dir.mkdir(exist_ok=True)
-
-        # Generate cache filename
-        filename = f"PMC{pmcid}.{format_type}"
-        return format_dir / filename
+        cache_path = format_dir / f"PMC{pmcid}.{format_type}"
+        if not self._default_cache_dir:
+            format_dir.mkdir(exist_ok=True)
+        elif not _make_private_dir(format_dir) or _is_foreign(cache_path):
+            self.logger.warning(f"Not using {cache_path}: it belongs to another user")
+            return None
+        return cache_path
 
     def _is_cached_file_valid(self, cache_path: Path) -> bool:
         """
@@ -1362,7 +1405,10 @@ class FullTextClient(BaseAPIClient):
         if not self.enable_cache or not self.cache_dir:
             return None
         folder = self.cache_dir / "pdf-provenance"
-        folder.mkdir(exist_ok=True)
+        if not self._default_cache_dir:
+            folder.mkdir(exist_ok=True)
+        elif not _make_private_dir(folder):
+            return None
         return folder / f"PMC{normalized_pmcid}.json"
 
     @staticmethod
@@ -2726,11 +2772,22 @@ class FullTextClient(BaseAPIClient):
                 return False
 
             self.logger.info(f"Downloading from Unpaywall: {download_url}")
-            response = requests.get(download_url, timeout=30)
-            response.raise_for_status()
+            response = open_public(download_url, timeout=30, stream=True)
+            if response is None:
+                self.logger.warning(f"Refused the Unpaywall link for DOI {doi}: {download_url}")
+                return False
+            try:
+                response.raise_for_status()
+                content_type = response.headers.get("content-type", "").lower()
+                text = (
+                    self._read_capped_text(response, MAX_UNPAYWALL_XML_BYTES)
+                    if "xml" in content_type
+                    else ""
+                )
+            finally:
+                response.close()
 
-            content_type = response.headers.get("content-type", "").lower()
-            if "xml" not in content_type or not looks_like_jats_xml(response.text):
+            if not looks_like_jats_xml(text):
                 self.logger.debug(
                     "Unpaywall link for DOI %s is not XML (%s) — leaving it for the PDF chain",
                     doi,
@@ -2739,7 +2796,7 @@ class FullTextClient(BaseAPIClient):
                 return False
 
             with atomic_write(output_path, "w", encoding="utf-8") as f:
-                f.write(response.text)
+                f.write(text)
 
             if output_path.exists() and output_path.stat().st_size > 0:
                 self.logger.info(f"Successfully downloaded XML from Unpaywall: {output_path}")
@@ -2755,6 +2812,9 @@ class FullTextClient(BaseAPIClient):
                 f"Network error during Unpaywall download for PMC{normalized_pmcid}: {e}"
             )
             return False
+        except DownloadTooLarge:
+            self.logger.warning(f"Unpaywall XML for PMC{normalized_pmcid} was too large")
+            return False
         except OSError as e:
             self.logger.error(
                 f"File system error while saving Unpaywall download for PMC{normalized_pmcid}: {e}"
@@ -2762,6 +2822,15 @@ class FullTextClient(BaseAPIClient):
             return False
 
     _copy_capped = staticmethod(copy_capped)
+
+    def _read_capped_text(self, response: Any, max_bytes: int) -> str:
+        """The body of a streamed response as text; ``DownloadTooLarge`` past ``max_bytes``."""
+        body = io.BytesIO()
+        self._copy_capped(response.iter_content(chunk_size=65536), body, max_bytes)
+        try:
+            return body.getvalue().decode(response.encoding or "utf-8", errors="replace")
+        except LookupError:  # the server named a charset Python does not know
+            return body.getvalue().decode("utf-8", errors="replace")
 
     @staticmethod
     def _save_pdf_stream(
@@ -2857,22 +2926,28 @@ class FullTextClient(BaseAPIClient):
             self.logger.info(f"Downloading PDF from Unpaywall: {download_url}")
 
             # Download the PDF from Unpaywall
-            response = requests.get(download_url, timeout=30, stream=True)
-            response.raise_for_status()
-
-            # Validate content type
-            content_type = response.headers.get("content-type", "").lower()
-            if "pdf" not in content_type and "application" not in content_type:
-                self.logger.warning(f"Unexpected content type from Unpaywall: {content_type}")
+            response = open_public(download_url, timeout=30, stream=True)
+            if response is None:
+                self.logger.warning(f"Refused the Unpaywall link for DOI {doi}: {download_url}")
                 return False
+            try:
+                response.raise_for_status()
 
-            if not self._save_pdf_stream(
-                response, output_path, max_bytes, self._validate_pdf_content
-            ):
-                self.logger.warning(
-                    f"Unpaywall PDF for PMC{normalized_pmcid} was too large or not a valid PDF"
-                )
-                return False
+                # Validate content type
+                content_type = response.headers.get("content-type", "").lower()
+                if "pdf" not in content_type and "application" not in content_type:
+                    self.logger.warning(f"Unexpected content type from Unpaywall: {content_type}")
+                    return False
+
+                if not self._save_pdf_stream(
+                    response, output_path, max_bytes, self._validate_pdf_content
+                ):
+                    self.logger.warning(
+                        f"Unpaywall PDF for PMC{normalized_pmcid} was too large or not a valid PDF"
+                    )
+                    return False
+            finally:
+                response.close()
 
             self.logger.info(f"Successfully downloaded PDF from Unpaywall: {output_path}")
             if provenance is not None:

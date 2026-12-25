@@ -4,6 +4,17 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **fulltext:** the default file cache (`pyeuropepmc_cache` in the system temporary directory) is
+  now created for the current user only (mode 0700), and an existing one of yours is closed to
+  other users. Files and folders in it that belong to another user are not read. If the directory
+  itself belongs to another user, `FullTextClient` warns and runs without a file cache; pass
+  `cache_dir=` to choose another. A `cache_dir` you pass is used as before.
+- **fulltext:** the Unpaywall PDF and XML fallbacks request only http(s) links to public
+  addresses, check every redirect the same way and follow at most five. Unpaywall XML larger than
+  100 MiB is refused. A host that only a proxy can resolve is refused too.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
