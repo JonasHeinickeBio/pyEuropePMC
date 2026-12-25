@@ -763,8 +763,9 @@ async def unified_search(
             description="Also return `sources`: for each queried source whether it answered "
             "(`ok`), found nothing (`empty`), failed (`error`), was rate limited "
             "(`rate_limited`) or could not be created (`unavailable`), with its record count, "
-            "seconds, the query sent and the error; and `matched_sources` on every record, "
-            "the sources that returned that paper"
+            "seconds, the query sent and the error; and on every record `matched_sources`, "
+            "the sources that returned that paper, and `provenance`, the identifier each "
+            "of them gave it"
         ),
     ] = False,
     ctx: Context | None = None,

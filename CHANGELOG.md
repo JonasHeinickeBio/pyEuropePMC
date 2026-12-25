@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **search:** `UnifiedSearch.search(diagnostics=True)` adds `provenance` to every merged record, a
+  `{"source", "source_id"}` for each input record merged into it, and `successful_sources` and
+  `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
+  merged by title similarity alone. Without `diagnostics` the result is unchanged.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

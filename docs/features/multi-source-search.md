@@ -50,7 +50,7 @@ Clients are created at the first search. Use `UnifiedSearch` as a context manage
 | `limit` | `int` | `25` | Records requested from each source; the primary source is asked for `limit × primary_limit_factor` |
 | `sort` | `str` or `None` | `None` | `"relevance"`, `"date"` or `"citations"`, translated into each source's own sort vocabulary; see below |
 | `sources` | `list[str]` or `None` | `None` | Query only these configured sources |
-| `diagnostics` | `bool` | `False` | Add a status record per source to `report.metadata["source_status"]` and `matched_sources` to every record; see [Source status and provenance](#source-status-and-provenance) |
+| `diagnostics` | `bool` | `False` | Add a status record per source to `report.metadata["source_status"]`, the successful and failed sources, and `provenance` and `matched_sources` on every record; see [Source status and provenance](#source-status-and-provenance) |
 | `**kwargs` | | | Passed to the sources whose `search()` accepts them |
 
 `sort` takes one of three canonical values, which `UnifiedSearch` rewrites into what each source expects:
@@ -71,6 +71,7 @@ A failing source does not stop the others. `report` is a [`MergeReport`](dedup.m
 | `source_errors` | `{source: message}` for sources that failed, including `"client not initialised"` |
 | `effective_limits` | `{source: {"rate_limit_delay", "max_concurrency"}}` for the queried sources: the limits that applied to this search |
 | `source_status` | With `diagnostics=True`: the status record of each source; see [Source status and provenance](#source-status-and-provenance) |
+| `successful_sources`, `failed_sources` | With `diagnostics=True`: the queried sources whose status is `ok` or `empty`, and the rest |
 | `source_times` | Seconds from the start of the parallel requests until each source finished |
 | `sources_used` | The sources queried |
 | `primary_source`, `primary_records`, `added_by_source` | With a primary source: its name, how many merged records match one of its records, and how many new records each other source added |
@@ -81,9 +82,11 @@ A failing source does not stop the others. `report` is a [`MergeReport`](dedup.m
 
 ### Source status and provenance
 
-`report.metadata` always says how many records each source returned (`source_counts`) and which sources raised (`source_errors`). It does not say why a source returned nothing, or whether it was asked at all. With `diagnostics=True` the result keeps its shape and gains two things:
+`report.metadata` always says how many records each source returned (`source_counts`) and which sources raised (`source_errors`). It does not say why a source returned nothing, or whether it was asked at all. With `diagnostics=True` the result keeps its shape and gains:
 
 - `report.metadata["source_status"]`: one record per source you queried.
+- `report.metadata["successful_sources"]` and `report.metadata["failed_sources"]`: the queried sources by outcome. A source that answered with nothing is successful; `error`, `rate_limited` and `unavailable` are failed. The queried sources themselves are in `sources_used`.
+- `provenance` on every merged record: one `{"source", "source_id"}` for each input record that was merged into it, in the order the sources were asked. `source` is the registry key used in `source_status`, and `source_id` the identifier that source gave the record. `record.source` and `record.source_id` still describe only the record that won the merge.
 - `matched_sources` on every merged record: the sources that returned that paper, in the order the sources were asked, found by the DOI, PMID or title they share. `record.source` is the source whose version of the record won the merge and is always in the list. It is an extra field of the record, so `record.model_dump()` has it too.
 
 ```python
@@ -91,6 +94,19 @@ results, report = searcher.search("chronic fatigue syndrome", limit=10, diagnost
 for name, row in report.metadata["source_status"].items():
     print(name, row["status"], row["records"], row["error"])
 print(results[0].source, results[0].matched_sources)  # europepmc ['europepmc', 'pubmed']
+print(results[0].provenance)
+# [{'source': 'europepmc', 'source_id': '...'}, {'source': 'pubmed', 'source_id': '...'}]
+if report.metadata["failed_sources"]:
+    print("incomplete search:", report.metadata["failed_sources"])
+```
+
+```mermaid
+flowchart LR
+    Q[search] --> S[each queried source]
+    S -- ok or empty --> OK[successful_sources]
+    S -- error, rate_limited or unavailable --> F[failed_sources]
+    OK --> M[merge and deduplicate]
+    M --> R[records with provenance]
 ```
 
 | Field | Content |

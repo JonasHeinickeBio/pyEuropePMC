@@ -122,6 +122,10 @@ class LiteratureResult(BaseModel):
         use their own name; the value is stripped and lower-cased.
     source_id : str
         Original source identifier
+
+    ``UnifiedSearch.search(diagnostics=True)`` adds two extra fields to merged
+    records: ``provenance``, a ``{"source", "source_id"}`` per input record, and
+    ``matched_sources``, the names of those sources.
     """
 
     model_config = ConfigDict(extra="allow")
