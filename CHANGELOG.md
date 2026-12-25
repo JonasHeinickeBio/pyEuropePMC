@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **zotero:** `ZoteroClient` can be imported from `pyeuropepmc`. The import works without the
+  `zotero` extra; creating a client then raises `ImportError`. New
+  [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
+  `examples/12-zotero/`.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
