@@ -19,7 +19,12 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 import logging
 import os
+import re
+import shutil
 from typing import Any
+from urllib.error import HTTPError
+from urllib.parse import urlparse
+import urllib.request
 from xml.etree import ElementTree as ET  # nosec B405
 
 from pyeuropepmc.features.fulltext.parsers.base_parser import BaseParser
@@ -46,6 +51,30 @@ _ASSET_TAGS = FILE_TAGS | {"supplementary-material"}
 
 #: Tags whose file name may be written without an extension.
 _EXTENSIONLESS_TAGS = frozenset({"graphic", "inline-graphic"})
+
+#: The only hosts assets are downloaded from. An article's XML can name any URL.
+_DOWNLOAD_HOSTS = frozenset({"europepmc.org", "www.europepmc.org", "www.ebi.ac.uk"})
+#: Seconds.
+_DOWNLOAD_TIMEOUT = 60
+
+
+def _is_download_url(url: str) -> bool:
+    """Whether ``url`` is http(s) on a Europe PMC host, without credentials or a port."""
+    parts = urlparse(url)
+    return parts.scheme in ("http", "https") and parts.netloc.lower() in _DOWNLOAD_HOSTS
+
+
+class _EuropePMCRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only when its target passes :func:`_is_download_url`."""
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> urllib.request.Request | None:
+        if not _is_download_url(newurl):
+            raise HTTPError(
+                newurl, code, "redirect to a host outside Europe PMC refused", headers, fp
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 class AssetType(str, Enum):
@@ -398,6 +427,9 @@ class ImageFetcher(BaseParser):
         Download assets to the local download directory.
 
         Requires ``download_dir`` to be set and policy to allow downloads.
+        Only ``http`` and ``https`` URLs on Europe PMC hosts (``europepmc.org``,
+        ``www.europepmc.org``, ``www.ebi.ac.uk``) are fetched, redirects
+        included. Other URIs are logged and skipped.
 
         Parameters
         ----------
@@ -445,29 +477,32 @@ class ImageFetcher(BaseParser):
 
     def _download_single_asset(self, asset: AssetRef) -> str:
         """Download a single asset and return the local path."""
-        import urllib.parse
-        import urllib.request
-
         if not self.download_dir:
             return ""
 
-        # Validate URI scheme to prevent SSRF / file:// attacks
-        parsed = urllib.parse.urlparse(asset.uri)
-        if parsed.scheme not in ("http", "https"):
-            logger.warning(
-                f"Skipping asset with unsupported scheme '{parsed.scheme}': {asset.uri}"
-            )
+        if not _is_download_url(asset.uri):
+            logger.warning(f"Skipping asset that is not a Europe PMC http(s) URL: {asset.uri}")
             return ""
 
         # Determine filename from URI
         filename = os.path.basename(asset.uri.split("?")[0])
-        if not filename:
+        if filename in ("", ".", ".."):
             filename = f"{asset.id or 'asset'}.bin"
+        # The URI and the id come from the article: no separators in the name.
+        filename = re.sub(r"[\\/:\x00]", "_", filename)
 
         local_path = os.path.join(self.download_dir, filename)
 
         try:
-            urllib.request.urlretrieve(asset.uri, local_path)  # nosec
+            opener = urllib.request.build_opener(_EuropePMCRedirects)
+            with (
+                opener.open(asset.uri, timeout=_DOWNLOAD_TIMEOUT) as response,  # nosec B310
+                open(local_path, "wb") as target,
+            ):
+                shutil.copyfileobj(response, target)
+                expected = response.headers.get("content-length")
+                if expected and target.tell() < int(expected):
+                    raise OSError(f"got {target.tell()} of {expected} bytes")
             logger.info(f"Downloaded {asset.uri} -> {local_path}")
             return local_path
         except Exception as e:

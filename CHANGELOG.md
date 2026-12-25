@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **fulltext:** `ImageFetcher.download_assets()` downloads only `http`/`https` URLs on Europe PMC
+  hosts (`europepmc.org`, `www.europepmc.org`, `www.ebi.ac.uk`), checks every redirect the same way
+  and skips other URIs. Path separators in the local file name are replaced, so the file stays in
+  `download_dir`. Downloads now time out after 60 seconds.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
