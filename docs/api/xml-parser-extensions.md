@@ -149,8 +149,8 @@ $$\mathcal{L}_{P - T} = - \frac{1}{2N}\s
 | `convert_to_latex(mathml_element)` | `str` | LaTeX without delimiters |
 | `convert_mathml(mathml_element)` | `str` | Class method: `convert()` with inline delimiters |
 | `convert_display_mathml(mathml_element)` | `str` | Class method: `convert()` with display delimiters |
-| `to_html(mathml_element)` | `str` | A `<span>` holding MathJax-style LaTeX, for example `<span class="math-inline">\({x}_{1}\)</span>` |
-| `to_svg(mathml_element)` | `str` | SVG rendered with a system LaTeX installation and `dvisvgm` |
+| `to_html(mathml_element)` | `str` | A `<span>` holding MathJax-style LaTeX (HTML-escaped), for example `<span class="math-inline">\({x}_{1}\)</span>` |
+| `to_svg(mathml_element)` | `str` | SVG rendered with a system LaTeX installation and `dvisvgm`, from the presentation MathML only: TeX annotations are ignored and document text is escaped |
 
 Every method takes an `Element`; a string raises `AttributeError`. Parse strings with `defusedxml.ElementTree.fromstring` first.
 
