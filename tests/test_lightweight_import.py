@@ -66,6 +66,35 @@ def test_public_attributes_still_resolve() -> None:
     assert "SmartCitationAnalysis" in dir(pyeuropepmc)
 
 
+def test_zotero_client_is_exported_lazily() -> None:
+    import pyeuropepmc
+    from pyeuropepmc.features.bibliography.zotero import ZoteroClient
+
+    assert pyeuropepmc.ZoteroClient is ZoteroClient
+    assert "ZoteroClient" in pyeuropepmc.__all__
+
+
+def test_zotero_client_imports_without_pyzotero() -> None:
+    """Without the extra the name imports and construction says what to install."""
+    code = textwrap.dedent(
+        """
+        import sys
+        sys.modules["pyzotero"] = None  # makes "import pyzotero" raise ImportError
+        from pyeuropepmc import ZoteroClient
+        try:
+            ZoteroClient(library_id="1", api_key="k")
+        except ImportError as exc:
+            assert "pyeuropepmc[zotero]" in str(exc), exc
+        else:
+            raise SystemExit("expected ImportError")
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_unknown_attribute_raises_attribute_error() -> None:
     import pyeuropepmc
 

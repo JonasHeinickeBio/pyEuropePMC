@@ -80,6 +80,11 @@ Welcome to the PyEuropePMC examples directory! This folder contains organized ex
 - SPARQL queries on literature data
 - Modular RDF conversion workflows
 
+### [12-zotero](./12-zotero/) - Zotero Import
+**2 examples** - Add papers to a Zotero collection
+- Import by DOI into a collection chosen by name
+- Import by PubMed ID
+
 ## 🚀 Getting Started
 
 ### For New Users

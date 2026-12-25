@@ -104,6 +104,8 @@ _LAZY: dict[str, str] = {
     "extract_relationships": (
         "pyeuropepmc.features.fulltext.annotation_parser:extract_relationships"
     ),
+    # Zotero (needs pyeuropepmc[zotero] to create a client)
+    "ZoteroClient": "pyeuropepmc.features.bibliography.zotero:ZoteroClient",
     # Enrichment (needs pyeuropepmc[enrichment] for some sources)
     "SemanticScholarClient": "pyeuropepmc.features.enrich:SemanticScholarClient",
     "PaperEnricher": "pyeuropepmc.features.enrich.enricher:PaperEnricher",
@@ -210,6 +212,7 @@ if TYPE_CHECKING:  # help IDEs / type checkers without paying import cost at run
         LLMClient as LLMClient,
         create_llm_client as create_llm_client,
     )
+    from pyeuropepmc.features.bibliography.zotero import ZoteroClient as ZoteroClient
     from pyeuropepmc.features.enrich.enricher import (
         EnrichmentConfig as EnrichmentConfig,
         PaperEnricher as PaperEnricher,
