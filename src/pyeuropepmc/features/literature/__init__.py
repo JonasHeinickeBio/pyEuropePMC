@@ -38,6 +38,9 @@ _LAZY = {
     "filter_pmc_papers": "pyeuropepmc.features.literature.filters:filter_pmc_papers",
     "filter_pmc_papers_or": "pyeuropepmc.features.literature.filters:filter_pmc_papers_or",
     "FTPDownloader": "pyeuropepmc.features.literature.ftp_downloader:FTPDownloader",
+    "IdentifierMatch": "pyeuropepmc.features.literature.identifiers:IdentifierMatch",
+    "IdentifierResolution": "pyeuropepmc.features.literature.identifiers:IdentifierResolution",
+    "IdentifierResolver": "pyeuropepmc.features.literature.identifiers:IdentifierResolver",
     "is_valid_doi": "pyeuropepmc.features.literature.normalization:is_valid_doi",
     "is_valid_pmid": "pyeuropepmc.features.literature.normalization:is_valid_pmid",
     "normalize_abstract": "pyeuropepmc.features.literature.normalization:normalize_abstract",
@@ -93,6 +96,11 @@ if TYPE_CHECKING:
         filter_pmc_papers_or as filter_pmc_papers_or,
     )
     from pyeuropepmc.features.literature.ftp_downloader import FTPDownloader as FTPDownloader
+    from pyeuropepmc.features.literature.identifiers import (
+        IdentifierMatch as IdentifierMatch,
+        IdentifierResolution as IdentifierResolution,
+        IdentifierResolver as IdentifierResolver,
+    )
     from pyeuropepmc.features.literature.normalization import (
         is_valid_doi as is_valid_doi,
         is_valid_pmid as is_valid_pmid,

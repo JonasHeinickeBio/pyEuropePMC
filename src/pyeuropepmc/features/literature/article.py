@@ -16,6 +16,10 @@ from pyeuropepmc.cache.cache import CacheBackend, CacheConfig
 from pyeuropepmc.core.base import BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import APIClientError, ValidationError
+from pyeuropepmc.features.literature.identifiers import (
+    IdentifierResolution,
+    IdentifierResolver,
+)
 from pyeuropepmc.features.literature.search_parser import EuropePMCParser
 from pyeuropepmc.utils.helpers import warn_if_empty_hitcount
 
@@ -875,6 +879,37 @@ class ArticleClient(BaseAPIClient):
 
     # Validation helper methods
 
+    _identifier_resolver: IdentifierResolver | None = None
+
+    def resolve_identifier(self, identifier: str) -> IdentifierResolution:
+        """
+        Find the record behind a DOI, PMID, PMCID or arXiv id.
+
+        See :class:`~pyeuropepmc.features.literature.identifiers.IdentifierResolver`. For a
+        resolved Europe PMC record, ``result.match.epmc_source`` and
+        ``result.match.source_id`` are the arguments of the other methods of this client.
+
+        Args:
+            identifier: DOI, PMID, PMCID or arXiv id
+
+        Returns:
+            IdentifierResolution with status 'resolved', 'ambiguous', 'unresolved' or 'failed'
+
+        Raises:
+            APIClientError: If the client is closed
+
+        Example:
+            >>> client = ArticleClient()
+            >>> match = client.resolve_identifier('10.1038/nature12373').match
+            >>> if match and match.epmc_source:
+            ...     details = client.get_article_details(match.epmc_source, match.source_id)
+        """
+        if self.is_closed:
+            raise APIClientError(ErrorCodes.FULL007)
+        if self._identifier_resolver is None:
+            self._identifier_resolver = IdentifierResolver(rate_limit_delay=self.rate_limit_delay)
+        return self._identifier_resolver.resolve(identifier)
+
     def _validate_source_and_id(self, source: str, article_id: str) -> None:
         """Validate source and article_id parameters."""
         if not source or not isinstance(source, str) or len(source) != 3:
@@ -994,6 +1029,8 @@ class ArticleClient(BaseAPIClient):
             self._cache.close()
         except Exception as e:
             self.logger.warning(f"Error closing cache: {e}")
+        if self._identifier_resolver is not None:
+            self._identifier_resolver.close()
         # Close the HTTP session too; without this is_closed stayed False.
         super().close()
 
