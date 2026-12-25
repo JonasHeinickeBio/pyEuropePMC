@@ -87,6 +87,11 @@ class TestMarkdown:
         body = '<sec><preformat language="python">a_b = x * 2</preformat></sec>'
         assert "```python\na_b = x * 2\n```" in _parser(body).to_markdown()
 
+    @pytest.mark.parametrize("language", ["python&#10;text", "py`thon"])
+    def test_an_invalid_code_language_is_left_out(self, language):
+        body = f'<sec><preformat language="{language}">x = 2</preformat></sec>'
+        assert "\n```\nx = 2\n```" in _parser(body).to_markdown()
+
     def test_a_list(self):
         body = (
             '<sec><list list-type="order"><list-item><p>first</p></list-item>'
