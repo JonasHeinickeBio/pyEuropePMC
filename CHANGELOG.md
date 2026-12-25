@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **annotations:** `AnnotationsClient.get_annotations_batch()` retrieves the text-mining annotations
+  for a list of PMIDs or PMCIDs, 8 per request, grouped by article ID.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
