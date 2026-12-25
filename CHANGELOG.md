@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Documentation
+
+- API reference pages for `AnnotationsClient`, `UnifiedSearch`, `PaperEnricher`, the bibliography
+  module and the agentic integrations. The annotations skill card shows the current `page_size`
+  default (8) and an entity type the API accepts.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
