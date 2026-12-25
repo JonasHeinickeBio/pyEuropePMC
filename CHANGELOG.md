@@ -4,6 +4,16 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- **ui:** the review UI refuses requests addressed to a host name other than `127.0.0.1`,
+  `localhost` or `::1`. `pyeuropepmc claim serve --host <other address>` lifts the check; if you run
+  `create_app()` behind your own server, set `app.config["UI_ALLOWED_HOSTS"]`.
+- **ui:** request bodies are limited to 256 KiB and the input text to 50,000 characters, at most two
+  workflows run at once (HTTP 429 otherwise), only the newest 100 workflows are kept, and a body
+  that is not a JSON object with a text string gets HTTP 400.
+- **ui:** the BibTeX download TeX-escapes text fields and percent-encodes unbalanced braces.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
