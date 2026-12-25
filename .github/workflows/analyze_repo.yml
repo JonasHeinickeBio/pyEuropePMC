@@ -47,15 +47,24 @@ jobs:
           extras: all
 
       - name: Install additional analysis tools
+        env:
+          SCC_VERSION: "3.1.0"
+          # From checksums.txt of that scc release.
+          SCC_SHA256: "906ce2453690ca5de9e7dbb48f70cd2cedb9df7737c475ff9247b63454fc61b6"
         run: |
           # Install scc for code counting (best effort - the analysis degrades
-          # gracefully without it rather than failing the whole run).
-          if curl -fsSL https://github.com/boyter/scc/releases/download/v3.1.0/scc_3.1.0_Linux_x86_64.tar.gz | tar xz scc; then
-            chmod +x scc
-            sudo mv scc /usr/local/bin/
+          # gracefully without it rather than failing the whole run). A download
+          # that does not match the checksum fails the step.
+          if curl -fsSL -o scc.tar.gz \
+            "https://github.com/boyter/scc/releases/download/v${SCC_VERSION}/scc_${SCC_VERSION}_Linux_x86_64.tar.gz"; then
+            echo "${SCC_SHA256}  scc.tar.gz" | sha256sum -c -
+            tar xzf scc.tar.gz scc
+            sudo install -m 755 scc /usr/local/bin/scc
           else
             echo "::warning::scc download failed; code-structure metrics will be missing."
           fi
+
+          rm -f scc scc.tar.gz
 
           # Install CodeScene CLI
           curl -s https://downloads.codescene.io/enterprise/cli/install-cs-tool.sh | bash -s -- -y

@@ -171,7 +171,7 @@ jobs:
           set -euo pipefail
           # README.md is the long description; PyPI rejects a description it
           # cannot render, and only readme_renderer[md] can tell us here.
-          python -m pip install --quiet 'twine>=6.2,<7' 'readme_renderer[md]>=44'
+          python -m pip install --quiet 'twine==6.2.0' 'readme_renderer[md]==46.0'
           python -m twine check --strict dist/*
 
       - name: Extract release notes from CHANGELOG
