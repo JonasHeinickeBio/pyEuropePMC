@@ -1,6 +1,6 @@
 # Enrichment skill
 
-Use `PaperEnricher` to combine a paper's metadata from Europe PMC, CrossRef, OpenAlex, Semantic Scholar and NIH iCite into one record. The full guide is [Metadata enrichment](../enrichment.md).
+Use `PaperEnricher` to combine a paper's metadata from Europe PMC, CrossRef, OpenAlex, Semantic Scholar and NIH iCite into one record. The full guide is [Metadata enrichment](../enrichment.md), and the methods are listed in the [PaperEnricher reference](../../api/paper-enricher.md).
 
 ```python
 from pyeuropepmc import EnrichmentConfig, PaperEnricher

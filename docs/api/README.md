@@ -108,3 +108,9 @@ Behind a proxy, set `HTTPS_PROXY`, which `requests` reads.
 - [EuropePMCParser](parser.md)
 - [XML parser](xml-parser.md) and [XML parser extensions](xml-parser-extensions.md)
 - [Analytics and visualization](analytics-visualization.md)
+- [AnnotationsClient](annotations-client.md)
+- [UnifiedSearch](unified-search.md)
+- [PaperEnricher](paper-enricher.md)
+- [Bibliography](bibliography.md): BibTeX, format conversion, reference resolution and Zotero
+- [Agentic and MCP integrations](agentic.md)
+- [Citation graph walking](../features/citation-walking.md) and the [MCP server](../features/mcp-server.md)

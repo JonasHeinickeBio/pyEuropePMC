@@ -1,6 +1,6 @@
 # Metadata enrichment
 
-`PaperEnricher` looks up a paper in Europe PMC and several scholarly APIs and merges their answers into one metadata record. This guide covers installation, configuration, the result format, batch enrichment, the individual source clients and the rules for merging conflicting values.
+`PaperEnricher` looks up a paper in Europe PMC and several scholarly APIs and merges their answers into one metadata record. This guide covers installation, configuration, the result format, batch enrichment, the individual source clients and the rules for merging conflicting values. The [PaperEnricher reference](../api/paper-enricher.md) lists the methods and errors.
 
 ## Installation
 
