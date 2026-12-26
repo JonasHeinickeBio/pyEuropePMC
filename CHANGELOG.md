@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **enrich:** `LiteratureMerger.merge_results` is faster and returns the same output. The fuzzy title
+  pass normalises each title once and runs `SequenceMatcher` only on pairs whose upper bounds reach the
+  threshold. On synthetic records, 1,000 take 0.14 s instead of 16 s, 10,000 take 5.4 s instead of
+  1,671 s, and 1,000 without a publication year take 0.18 s instead of 87 s.
+
 ### Fixed
 
 - **enrich:** `LiteratureMerger` keeps papers without a title. The fuzzy title pass dropped them from
