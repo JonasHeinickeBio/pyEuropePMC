@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **search:** sources published under the `pyeuropepmc.sources` entry-point group are registered on
+  the first listing or lookup of sources. Nothing called the loader, so an installed plugin was
+  missing from `available_sources()` and `UnifiedSearch` unless the caller ran
+  `load_entry_point_sources()`. Each group is now loaded once per process.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

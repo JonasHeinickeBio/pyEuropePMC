@@ -8,7 +8,8 @@ makes the source set:
 * **discoverable** — :func:`available_sources` (optionally filtered to what is
   actually installed) and :func:`source_capabilities`;
 * **extensible** — third-party packages can call :func:`register_source` (e.g.
-  from a ``pyeuropepmc.sources`` entry point) without editing this file;
+  from a ``pyeuropepmc.sources`` entry point, loaded on the first listing or
+  lookup) without editing this file;
 * **honest about dependencies** — :func:`load_source` raises a helpful
   :class:`~pyeuropepmc._optional_imports.OptionalDependencyError` naming the
   extra to ``pip install`` when a source needs a library that is missing.
@@ -23,6 +24,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 import importlib
 import logging
+import threading
 from typing import Any
 
 from pyeuropepmc._optional_imports import OptionalDependencyError, is_package_available
@@ -98,6 +100,9 @@ class SourceSpec:
 
 
 _REGISTRY: dict[str, SourceSpec] = {}
+_LOADED_GROUPS: set[str] = set()
+# Reentrant because a plugin may list or look up sources while it is being loaded.
+_LOAD_LOCK = threading.RLock()
 
 
 def register_source(spec: SourceSpec, *, replace: bool = False) -> None:
@@ -111,7 +116,12 @@ def register_source(spec: SourceSpec, *, replace: bool = False) -> None:
 
 
 def get_source_spec(name: str) -> SourceSpec:
-    """Return the :class:`SourceSpec` for ``name`` or raise ``KeyError``."""
+    """
+    Return the :class:`SourceSpec` for ``name`` or raise ``KeyError``.
+
+    The first listing or lookup loads the entry-point sources.
+    """
+    load_entry_point_sources()
     try:
         return _REGISTRY[name]
     except KeyError:
@@ -122,11 +132,14 @@ def available_sources(*, installed_only: bool = False) -> list[str]:
     """
     List registered source names.
 
+    The first listing or lookup loads the entry-point sources.
+
     Parameters
     ----------
     installed_only
         When ``True``, omit sources whose optional dependency is not importable.
     """
+    load_entry_point_sources()
     names = sorted(_REGISTRY)
     if installed_only:
         names = [n for n in names if _REGISTRY[n].is_installed]
@@ -183,17 +196,28 @@ def load_entry_point_sources(group: str = "pyeuropepmc.sources") -> None:
 
     Each entry point is expected to be a zero-argument callable that performs
     its own :func:`register_source` call(s).  Failures are logged, not raised.
+
+    :func:`available_sources`, :func:`get_source_spec` and the functions built
+    on them call this for the default group, so an explicit call is only needed
+    for another ``group``.  A group is loaded once per process; later calls do
+    nothing, including for entry points that failed.
     """
     from importlib.metadata import entry_points
 
-    eps: Iterable[Any] = entry_points(group=group)
+    with _LOAD_LOCK:
+        if group in _LOADED_GROUPS:
+            return
+        # Marked before loading so that a lookup made by a plugin does not recurse.
+        _LOADED_GROUPS.add(group)
 
-    for ep in eps:
-        try:
-            ep.load()()
-            logger.info("Loaded literature sources from entry point '%s'", ep.name)
-        except Exception as exc:  # noqa: BLE001 - third-party plugin, stay resilient
-            logger.warning("Failed to load source entry point '%s': %s", ep.name, exc)
+        eps: Iterable[Any] = entry_points(group=group)
+
+        for ep in eps:
+            try:
+                ep.load()()
+                logger.info("Loaded literature sources from entry point '%s'", ep.name)
+            except Exception as exc:  # noqa: BLE001 - third-party plugin, stay resilient
+                logger.warning("Failed to load source entry point '%s': %s", ep.name, exc)
 
 
 def _acceptable_kwargs(cls: type) -> set[str] | None:
