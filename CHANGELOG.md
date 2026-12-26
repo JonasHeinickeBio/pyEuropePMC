@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **search:** Crossref is a `UnifiedSearch` source (`sources=["crossref"]`, or
+  `CrossrefSearchClient` on its own), with paging, `doi`, `title` and `author` filters and the
+  polite pool through `credentials={"email": ...}` or `CROSSREF_EMAIL`.
+
 ### Fixed
 
 - **bibliography:** `ReferenceResolver` reads Europe PMC hits from `resultList.result`. It read a

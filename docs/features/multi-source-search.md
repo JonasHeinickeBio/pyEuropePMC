@@ -61,6 +61,8 @@ Clients are created at the first search. Use `UnifiedSearch` as a context manage
 | `"date"` | `P_PDATE_D desc` | `pub_date` | `date` | `date` | `publicationDate:desc` |
 | `"citations"` (alias `"citation_count"`) | `CITED desc` | not supported | not supported | `citation_count` | `citationCount:desc` |
 
+Crossref supports all three, newest or most cited first.
+
 A source that cannot sort the way you asked keeps its own default order instead of receiving a value it would reject. Any other `sort` value is passed through unchanged, so a source-native value such as `sort="P_PDATE_D desc"` still works when Europe PMC is the only source you query.
 
 A failing source does not stop the others. `report` is a [`MergeReport`](dedup.md#mergereport), and `report.metadata` holds:
@@ -132,7 +134,7 @@ With `translate=True` the query is rewritten for each source by `pyeuropepmc.fea
 |---|---|
 | `europepmc`, `pubmed`, `clinicaltrials` | `TITLE:"gene editing" AND CRISPR`, passed through |
 | `arxiv` | `all:"gene editing CRISPR"`; a query that already uses arXiv prefixes such as `ti:` or `cat:` is sent as written |
-| `openalex`, `semantic_scholar`, `core`, `zenodo`, `doaj`, `dblp`, `hal` | `gene editing CRISPR`, with field tags, Boolean operators, quotes and parentheses removed |
+| `openalex`, `semantic_scholar`, `crossref`, `core`, `zenodo`, `doaj`, `dblp`, `hal` | `gene editing CRISPR`, with field tags, Boolean operators, quotes and parentheses removed |
 
 Field syntax is not converted between Europe PMC and PubMed, so a fielded query written for one of them reaches the other as written. `translate_query()` never raises and returns the query unchanged for an unknown source.
 
@@ -154,6 +156,7 @@ print(sorted(registry.source_capabilities("europepmc")))  # ['date_filter', 'ful
 | `clinicaltrials` | `ClinicalTrialsClient` | ClinicalTrials.gov; see [ClinicalTrials.gov client](clinical-trials.md) | |
 | `semantic_scholar` | `SemanticScholarLiteratureAdapter` | Semantic Scholar; needs `pip install "pyeuropepmc[semanticscholar]"` | `api_key` |
 | `openalex` | `OpenAlexLiteratureAdapter` | OpenAlex | `email` |
+| `crossref` | `CrossrefSearchClient` | Works registered with Crossref; see [Crossref](#crossref) | `email` |
 | `zenodo` | `ZenodoClient` | Zenodo datasets, software and publications | |
 | `doaj` | `DOAJClient` | Directory of Open Access Journals articles | |
 | `dblp` | `DBLPClient` | DBLP computer-science bibliography | |
@@ -175,7 +178,7 @@ with UnifiedSearch(
 ```
 
 - `api_key` is passed to both Semantic Scholar and CORE; to use different keys, create those clients directly. `COREClient` reads the `CORE_API_KEY` environment variable when it gets no key.
-- `email` is added to the User-Agent header of PubMed requests and puts OpenAlex requests in its polite pool (the address is sent as the `mailto` parameter).
+- `email` is added to the User-Agent header of PubMed and Crossref requests (Crossref's polite pool; without it `CrossrefSearchClient` reads `CROSSREF_EMAIL`) and puts OpenAlex requests in its polite pool (the address is sent as the `mailto` parameter).
 - Constructor arguments a client does not accept are discarded. A credential the registry lists for that source is logged as a warning when it is dropped, so a mismatch does not pass unnoticed; other arguments are dropped at debug level.
 
 ### Rate limits
@@ -184,7 +187,7 @@ with UnifiedSearch(
 |---|---|
 | `PubMedClient` | 0.35 |
 | `ClinicalTrialsClient` | 0.5 |
-| `EuropePMCLiteratureAdapter`, `OpenAlexLiteratureAdapter`, `DOAJClient`, `HALClient`, `COREClient` | 1.0 |
+| `EuropePMCLiteratureAdapter`, `OpenAlexLiteratureAdapter`, `CrossrefSearchClient`, `DOAJClient`, `HALClient`, `COREClient` | 1.0 |
 | `SemanticScholarLiteratureAdapter` | 1.2 |
 | `ArxivClient`, `ZenodoClient`, `DBLPClient` | 3.0 |
 
@@ -313,6 +316,29 @@ print(len(papers), len(works))
 ```
 
 `SemanticScholarLiteratureAdapter(enrichment_client=None, api_key=None, rate_limit_delay=1.2, timeout=15)` passes `sort` to Semantic Scholar as given. `OpenAlexLiteratureAdapter(enrichment_client=None, rate_limit_delay=1.0, timeout=15, cache_config=None)` accepts `sort` values `"citation_count"`, `"date"` and `"relevance"`. Both classes are also exported by `pyeuropepmc.features.literature`. Semantic Scholar answers HTTP 429 to most requests, with a key as well as without one, so a search is made in up to four attempts (the first plus three retries, each paced by the client's delay, waiting as `Retry-After` says as seconds or as a date, else 1.5 s, 3 s, 6 s, never more than 10 s) before it is reported as `rate_limited`; the key is read from `SEMANTIC_SCHOLAR_API_KEY` when `api_key` is not passed, and a key the service does not accept is an HTTP 403 `error`, not an empty source.
+
+### Crossref
+
+```python
+from pyeuropepmc.features.search import CrossrefSearchClient, UnifiedSearch
+
+with CrossrefSearchClient(email="you@example.org") as client:
+    papers = client.search("long covid", limit=150, sort="date", author="Smith")
+    paper = client.get_paper("10.1038/s41586-020-2649-2")
+
+with UnifiedSearch(sources=["europepmc", "crossref"]) as searcher:
+    results, report = searcher.search("long covid", limit=10, author="Smith")
+```
+
+`CrossrefSearchClient(rate_limit_delay=1.0, timeout=30, email=None)` requests pages of up to 100 records until `limit` is reached; `offset` skips records (at most 10,000). Its `search()` also takes these filters:
+
+| Argument | Sent to Crossref as |
+|---|---|
+| `doi` | `filter=doi:...` |
+| `title` | `query.bibliographic`, which also matches author names, journal and year |
+| `author` | `query.author` |
+
+Through `UnifiedSearch.search()` the filters narrow the Crossref records only; the other sources ignore them. Abstracts are returned without their JATS tags, and only when the publisher deposited one. To look up metadata for a DOI you already have, the [enrichment client](../guides/enrichment.md) returns more fields.
 
 ### Zenodo, DOAJ, DBLP, HAL and CORE
 

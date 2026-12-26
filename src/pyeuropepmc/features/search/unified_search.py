@@ -71,6 +71,7 @@ _UNSET = _Unset()
 #: ``sort="P_PDATE_D desc"`` still work when you search a single source.
 _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
     "relevance": {
+        "crossref": "relevance",
         "europepmc": None,  # Europe PMC's default order is relevance
         "pubmed": "relevance",
         "openalex": "relevance",
@@ -78,6 +79,7 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "clinicaltrials": "relevance",
     },
     "date": {
+        "crossref": "date",
         "europepmc": "P_PDATE_D desc",
         "pubmed": "pub_date",
         "arxiv": "date",
@@ -91,6 +93,7 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "dblp": None,
     },
     "citations": {
+        "crossref": "citations",
         "europepmc": "CITED desc",
         "pubmed": None,
         "arxiv": None,
