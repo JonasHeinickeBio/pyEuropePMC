@@ -242,7 +242,9 @@ class ZoteroClient:
         Returns
         -------
         dict or None
-            Created item dict, or None if failed.
+            Zotero's write response, or None if no item was created. It is also
+            returned when the item was created but could not be added to
+            ``collection_key``; that failure is logged as a warning.
         """
         if self._local:
             logger.warning("Cannot write to local Zotero API (read-only)")
@@ -276,7 +278,15 @@ class ZoteroClient:
                     list(items_created.values())[0] if isinstance(items_created, dict) else None
                 )
                 if first_key:
-                    self._client.addto_collection(collection_key, first_key)  # type: ignore[arg-type]
+                    try:
+                        self._client.addto_collection(collection_key, first_key)  # type: ignore[arg-type]
+                    except Exception as exc:
+                        # The item exists; returning None would invite a duplicate on retry
+                        logger.warning(
+                            "Item created, but adding it to collection %s failed: %s",
+                            collection_key,
+                            exc,
+                        )
             result: dict[str, Any] | None = response if isinstance(response, dict) else None
             return result
         except Exception as exc:

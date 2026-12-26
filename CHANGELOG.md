@@ -11,6 +11,12 @@ All notable changes to PyEuropePMC are documented here.
   [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
   `examples/12-zotero/`.
 
+### Fixed
+
+- **zotero:** `ZoteroClient.add_paper()` returns the write response when the item was created but
+  could not be added to the collection, and logs a warning with the collection key. It used to
+  return `None`, so that a retry created a duplicate.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
