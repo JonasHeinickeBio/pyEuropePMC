@@ -9,6 +9,9 @@ All notable changes to PyEuropePMC are documented here.
 - **fulltext:** `download_fulltext_batch_parallel()` no longer reassigns the client's `session` from its
   worker threads. Workers could send requests through each other's sessions, and the client could be
   left holding a closed worker session after the batch.
+- **fulltext:** PDF requests made by `download_fulltext_batch_parallel()` workers go through the
+  worker's session (and so send its User-Agent). `last_xml_source` is now kept per thread, and
+  `download_stats["xml_sources"]` gives the source of each XML file in a parallel batch.
 
 ## [4.8.2] - 2026-12-16
 

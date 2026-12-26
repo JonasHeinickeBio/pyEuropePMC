@@ -55,7 +55,7 @@ The three download methods save to `output_path`, a file path whose parent direc
 | `doi` | `str \| None` | `None` | DOI for the DOI-based steps, including Unpaywall; looked up in Europe PMC when needed and not given |
 | `extra_strategies` | `bool` | `True` | Try the non-Europe-PMC sources before Unpaywall |
 
-Steps, in order; the name of the successful step is stored in `client.last_xml_source`:
+Steps, in order; the name of the successful step is stored in `client.last_xml_source`, which is kept per thread:
 
 | Step | `last_xml_source` |
 |---|---|
@@ -151,7 +151,15 @@ Downloads one article after another with the `download_*_by_pmcid` method for th
 | `show_progress` | `bool` | `True` | Show a tqdm progress bar |
 | `verbose` | `bool` | `False` | Extra debug logging |
 
-Each worker thread uses its own HTTP session and a `RateLimiter` of one request per second, applied after the cache lookup. The client's own `session` is not reassigned while the batch runs, so other threads using the client keep it. Failed downloads are not retried. The result has the same form as `download_fulltext_batch()`. Afterwards, `client.download_stats` is a dict with `total_items`, `format_type`, `max_workers`, `start_time`, `end_time`, `total_time_seconds`, `avg_speed`, `success_rate`, `worker_stats` (per worker: `requests`, `failures`, `successes`, `time_spent`) and `global_stats` (`total_requests`, `total_failures`, `total_successes`).
+Each worker thread uses its own HTTP session and a `RateLimiter` of one request per second, applied after the cache lookup. The client's own `session` is not reassigned while the batch runs, so other threads using the client keep it. The PDF file requests of a worker go through its session too. Failed downloads are not retried. The result has the same form as `download_fulltext_batch()`. Afterwards, `client.download_stats` is a dict with `total_items`, `format_type`, `max_workers`, `start_time`, `end_time`, `total_time_seconds`, `avg_speed`, `success_rate`, `worker_stats` (per worker: `requests`, `failures`, `successes`, `time_spent`) and `global_stats` (`total_requests`, `total_failures`, `total_successes`), and `xml_sources`.
+
+For `format_type="xml"`, `xml_sources` maps each PMC ID to the step that produced its file (the names of `last_xml_source`), or `None` if it failed:
+
+```python
+client.download_fulltext_batch_parallel(["3258128", "3312970"], format_type="xml")
+for pmcid, source in client.download_stats["xml_sources"].items():
+    print(pmcid, source)
+```
 
 ### search_and_download_fulltext
 
