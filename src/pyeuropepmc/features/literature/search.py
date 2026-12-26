@@ -5,7 +5,7 @@ import requests
 from pyeuropepmc.cache.cache import CacheBackend, CacheConfig
 from pyeuropepmc.core.base import BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
-from pyeuropepmc.core.exceptions import EuropePMCError, ParsingError, SearchError
+from pyeuropepmc.core.exceptions import APIClientError, EuropePMCError, ParsingError, SearchError
 from pyeuropepmc.features.literature.search_parser import EuropePMCParser
 from pyeuropepmc.utils.helpers import safe_int
 
@@ -140,7 +140,8 @@ class SearchClient(BaseAPIClient):
         Raises
         ------
         SearchError
-            If request fails or response is invalid
+            If request fails or response is invalid. A failed request keeps the
+            code of the base client's APIClientError, such as HTTP404 or RATE429.
         """
         # Validate format parameter
         response_format = params.get("format", "json").lower()
@@ -164,6 +165,9 @@ class SearchClient(BaseAPIClient):
         except SearchError:
             # Keep the specific code (SEARCH003, NET002) instead of re-wrapping it as NET001.
             raise
+        except APIClientError as e:
+            context = {**e.context, "method": method.upper(), "endpoint": endpoint}
+            raise SearchError(e.error_code, context) from e
         except requests.exceptions.HTTPError as e:
             raise self._handle_http_error(e, method, endpoint) from e
         except requests.exceptions.RequestException as e:

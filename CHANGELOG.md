@@ -4,6 +4,14 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **search:** a failed request keeps the code for its HTTP status. `SearchClient` raised `SearchError` with
+  `NET001` for every HTTP error, so a 404, a 429 and a server error looked the same. The error code is now
+  `HTTP404`, `RATE429`, `HTTP500` and so on, `context["status_code"]` holds the status, and network errors
+  and timeouts stay `NET001`. A closed client gives `FULL007`. Code that compares `error_code` with
+  `NET001` to catch HTTP errors has to be updated.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
