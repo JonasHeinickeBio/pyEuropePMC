@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **cli:** LangGraph is imported by `claim verify` and `claim stream` when they run, not by every
+  command. With the `agentic` extra installed, importing the CLI takes about 300 ms instead of 670 ms
+  (measured on one Linux machine with CPython 3.10), and `pyeuropepmc mcp` starts sooner too.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

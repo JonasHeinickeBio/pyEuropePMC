@@ -62,12 +62,6 @@ except ImportError:
     Syntax = None  # type: ignore[assignment]
     Text = None  # type: ignore[assignment]
 
-from pyeuropepmc.agentic.langgraph import (
-    LANGGRAPH_AVAILABLE,
-    run_supervisor_graph,
-    stream_supervisor_graph,
-)
-
 claim_app = typer.Typer(
     name="claim",
     help="Multi-agent claim verification from Europe PMC literature",
@@ -79,6 +73,9 @@ console = Console() if Console else None
 
 def _require_langgraph() -> None:
     """Exit with error if LangGraph is not installed."""
+    # LangGraph and LangChain are slow to import, so only the commands that run them do.
+    from pyeuropepmc.agentic.langgraph import LANGGRAPH_AVAILABLE
+
     if not LANGGRAPH_AVAILABLE:
         msg = (
             "LangGraph is required for the claim verification workflow.\n"
@@ -205,6 +202,7 @@ def verify(
     or piped through stdin.
     """
     _require_langgraph()
+    from pyeuropepmc.agentic.langgraph import run_supervisor_graph
 
     resolved = _read_text(text, file)
     if not resolved.strip():
@@ -434,6 +432,7 @@ def stream(
     phase routing and sub-agent results in real time.
     """
     _require_langgraph()
+    from pyeuropepmc.agentic.langgraph import stream_supervisor_graph
 
     resolved = _read_text(text, file)
     if not resolved.strip():
