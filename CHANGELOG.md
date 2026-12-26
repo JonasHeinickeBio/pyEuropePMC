@@ -14,6 +14,13 @@ All notable changes to PyEuropePMC are documented here.
   that is not a JSON object with a text string gets HTTP 400.
 - **ui:** the BibTeX download TeX-escapes text fields and percent-encodes unbalanced braces.
 
+### Fixed
+
+- **ui:** the RIS download of the review UI holds one record with its title for each entry. Writing
+  a review with `bibliography_format="ris"` used to fail with `AttributeError`.
+- **bibliography:** `CitationConverter.to_ris()` replaces line breaks inside values with spaces and
+  keeps the `url` of a `BibEntry`.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

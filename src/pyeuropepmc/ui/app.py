@@ -30,6 +30,8 @@ from urllib.parse import urlsplit
 import uuid
 
 from pyeuropepmc.agentic.langgraph.claims_graph import build_supervisor_graph
+from pyeuropepmc.features.bibliography.conversion import CitationConverter
+from pyeuropepmc.features.bibliography.models import BibEntry
 from pyeuropepmc.mcp._export import tex_escape
 
 logger = logging.getLogger(__name__)
@@ -512,24 +514,25 @@ def _bibtex_value(key: str, value: str) -> str:
 
 
 def _bib_to_ris(bibliography: list[dict[str, Any]]) -> str:
-    """Convert bibliography list to RIS format string."""
-    lines = ["TY  - JOUR"]
-    for entry in bibliography:
-        if entry.get("author"):
-            for author in str(entry["author"]).split(" and "):
-                lines.append(f"AU  - {author.strip()}")
-        if entry.get("title"):
-            lines.append(f"TI  - {entry['title']}")
-        if entry.get("journal"):
-            lines.append(f"JO  - {entry['journal']}")
-        if entry.get("year"):
-            lines.append(f"PY  - {entry['year']}")
-        if entry.get("doi"):
-            lines.append(f"DO  - {entry['doi']}")
-        if entry.get("url"):
-            lines.append(f"UR  - {entry['url']}")
-        lines.append("ER  - \n")
-    return "\n".join(lines)
+    """Convert bibliography list to RIS format string, one record per entry.
+
+    ``ClaimWriter`` stores a RIS bibliography already converted, as
+    ``[{"format": "ris", "content": ...}]``; that content is returned unchanged.
+    """
+    if bibliography and bibliography[0].get("format") == "ris":
+        return str(bibliography[0]["content"])
+
+    converter = CitationConverter()
+    return "\n\n".join(
+        converter.to_ris(
+            BibEntry(
+                citation_key=str(entry.get("id", f"ref{i + 1}")),
+                entry_type=entry.get("type", "article"),
+                fields={k: str(v) for k, v in entry.items() if v},
+            )
+        )
+        for i, entry in enumerate(bibliography)
+    )
 
 
 # ---------------------------------------------------------------------------
