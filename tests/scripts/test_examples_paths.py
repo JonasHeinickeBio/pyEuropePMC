@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 import sys
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -55,3 +56,37 @@ def test_kg_structure_demo_loads_the_fixture_from_any_directory(monkeypatch, tmp
     fixture = REPO / "tests" / "fixtures" / "fulltext_downloads" / "PMC3359999.xml"
 
     assert module.load_sample_xml() == fixture.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "examples/04-fulltext-parser/demo.py",
+        "examples/05-ftp-downloader/bulk-xml-demo.py",
+    ],
+)
+def test_demo_downloads_below_its_own_folder(script, monkeypatch, tmp_path):
+    # Run a copy so the download directory is created in tmp_path, not in the repository.
+    folder = tmp_path / "example"
+    folder.mkdir()
+    copy = folder / Path(script).name
+    copy.write_bytes((REPO / script).read_bytes())
+    module = _load(copy, monkeypatch)
+    client = MagicMock()
+    client.__enter__.return_value = client
+    client.download_xml_by_pmcid.return_value = None
+    client.download_xml_by_pmcid_bulk.return_value = None
+    client._determine_bulk_archive_range.return_value = None
+    monkeypatch.setattr(module, "FullTextClient", lambda: client)
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+
+    module.main()
+
+    calls = client.download_xml_by_pmcid.call_args_list
+    calls += client.download_xml_by_pmcid_bulk.call_args_list
+    assert calls
+    assert {call.args[1].parent for call in calls} == {folder / "downloads"}
+    assert (folder / "downloads").is_dir()
+    assert list(cwd.iterdir()) == []
