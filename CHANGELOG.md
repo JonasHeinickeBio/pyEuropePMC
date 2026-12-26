@@ -4,6 +4,11 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Removed
+
+- **dependencies:** `tenacity` is no longer a dependency of the base install; nothing in the package
+  imports it. Install it yourself if your own code relied on pyeuropepmc bringing it in.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
