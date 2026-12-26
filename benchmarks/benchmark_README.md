@@ -10,6 +10,17 @@
 
 A comprehensive, modular benchmarking system for testing the complete PyEuropePMC pipeline from search to RDF Knowledge Graph generation.
 
+## Performance and size measurements
+
+`perf_report.py` in this directory is separate from the pipeline benchmark below. It needs no network access to literature services and writes `perf.json` and `perf.md` to `perf_output/`:
+
+```bash
+python benchmarks/perf_report.py all
+python benchmarks/perf_report.py hotpaths --repeats 9   # one section
+```
+
+Method and recorded numbers: [performance report](../docs/development/performance-report.md).
+
 ## Overview
 
 This benchmarking suite provides structured performance testing for the PyEuropePMC library with:
@@ -222,7 +233,7 @@ from pathlib import Path
 config = BenchmarkConfig(
     query='(OPEN_ACCESS:y) AND "machine learning" AND (CITED:[10 TO *])',
     target_paper_count=500,
-    output_dir=Path("ml_benchmark_output")
+    output_dir=Path("ml_benchmark_output"),
 )
 
 # Run benchmark
@@ -241,8 +252,10 @@ The benchmarking system is modular - you can extend or replace components:
 ```python
 from benchmark_pipeline import BulkSearchLoader, BenchmarkConfig
 
+
 class CustomSearchLoader(BulkSearchLoader):
     """Custom search implementation."""
+
     def search_papers(self):
         # Your custom search logic
         pass

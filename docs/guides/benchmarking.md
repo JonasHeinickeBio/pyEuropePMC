@@ -439,6 +439,14 @@ The options override the project's default pytest settings, which deselect `benc
 
 The Weekly Benchmarks workflow (`.github/workflows/benchmark.yml`) runs this test every Monday at 02:00 UTC. It uploads both files as the `benchmark-results` artifact (kept for 90 days) and opens a pull request that refreshes the Performance section of the repository README and `.github/benchmark-history.json`.
 
+## Import time, memory, hot paths and package size
+
+`benchmarks/perf_report.py` measures the package itself, offline: import time, resident memory, the parsing, query, cache, export and deduplication paths with cProfile, the test suite and the size of the distributions. The [performance report](../development/performance-report.md) explains the sections and records one run.
+
+```bash
+python benchmarks/perf_report.py all
+```
+
 ## Module layout
 
 ```text

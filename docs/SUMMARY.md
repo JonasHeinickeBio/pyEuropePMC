@@ -84,4 +84,5 @@
 * [Testing](development/testing-improvements.md)
 * [Benchmarking and profiling](guides/benchmarking.md)
 * [XML parser internals](development/xml-parser-internals.md)
+* [Performance report](development/performance-report.md)
 * [Feature Suggester workflow](development/feature-suggester.md)
