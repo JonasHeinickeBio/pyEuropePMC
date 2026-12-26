@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **core:** the `VALID001` message says that an argument is invalid. It told `ArticleClient` and
+  `AnnotationsClient` callers that both arguments must be dictionaries; `deep_merge_dicts()` keeps
+  that wording for its own check.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
