@@ -559,8 +559,9 @@ class UnifiedSearch:
         order: list[str],
     ) -> None:
         """Set ``matched_sources`` on each merged record: every source that returned it, taken
-        from its ``provenance`` and from the DOI, PMID or title the records share, in the order
-        the sources were asked."""
+        from its ``provenance`` and from the DOI, PMID or title the records share, under the
+        registry names, in the order the sources were asked. ``rec.source`` is not used: a
+        client may spell it differently (``semanticscholar``)."""
         index: dict[str, set[str]] = {}
         for name, records in per_source.items():
             for rec in records:
@@ -568,7 +569,7 @@ class UnifiedSearch:
                     index.setdefault(key, set()).add(name)
         rank = {name: i for i, name in enumerate(order)}
         for rec in merged:
-            found = {rec.source, *(entry["source"] for entry in getattr(rec, "provenance", []))}
+            found = {entry["source"] for entry in getattr(rec, "provenance", [])}
             for key in _record_keys(rec):
                 found |= index.get(key, set())
             rec.matched_sources = sorted(found, key=lambda n: (rank.get(n, len(rank)), n))  # type: ignore[attr-defined]

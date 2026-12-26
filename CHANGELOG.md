@@ -11,6 +11,11 @@ All notable changes to PyEuropePMC are documented here.
   `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
   merged by title similarity alone. Without `diagnostics` the result is unchanged.
 
+### Fixed
+
+- **search:** `matched_sources` names Semantic Scholar once, as `semantic_scholar`. A record from it
+  also listed `semanticscholar`, the value of its `source` field, which is unchanged.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
