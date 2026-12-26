@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 import json
 import logging
+import os
 from pathlib import Path, PurePosixPath
 import tarfile
 from typing import Any
@@ -24,6 +25,7 @@ import zipfile
 
 from pyeuropepmc._optional_imports import is_package_available
 from pyeuropepmc.core.exceptions import ValidationError
+from pyeuropepmc.utils.env_loader import load_env
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +92,7 @@ DATASETS: dict[str, DatasetInfo] = {
             "2000 bioRxiv preprints with manually reviewed NLM XML. "
             "Originally compiled by Daniel Ecer (eLife)."
         ),
-        filename_glob="*.nxml",
+        filename_glob="*.xml",
         expected_subdir="",
     ),
     "PLOS_1000": DatasetInfo(
@@ -114,7 +116,7 @@ DATASETS: dict[str, DatasetInfo] = {
             "984 eLife articles with publisher JATS XML + HTML. "
             "From eLife's open collection on GitHub."
         ),
-        filename_glob="*.nxml",
+        filename_glob="*.xml",
         expected_subdir="",
     ),
 }
@@ -208,8 +210,8 @@ class BenchmarkDataset:
     def is_downloaded(self) -> bool:
         """Check whether the dataset is already downloaded.
 
-        Looks for files matching the dataset's own ``filename_glob`` — ``*.nxml``
-        for PMC_sample_1943, eLife_984 and biorxiv-10k-test-2000 — as
+        Looks for files matching the dataset's own ``filename_glob`` (``*.nxml``
+        for PMC_sample_1943, ``*.xml`` for the other standard datasets), as
         :meth:`iter_articles` does.
         """
         return self._local_dir.exists() and any(self._local_dir.rglob(self.info.filename_glob))
@@ -356,16 +358,8 @@ def _try_huggingface_download(
         target_dir.mkdir(parents=True, exist_ok=True)
 
         # Load HF token from .env if available
-        token: str | None = None
-        try:
-            import os
-
-            from dotenv import load_dotenv
-
-            load_dotenv()
-            token = os.environ.get("HUGGINGFACE_API_KEY") or os.environ.get("HF_TOKEN")
-        except ImportError:
-            token = None
+        load_env()
+        token = os.environ.get("HUGGINGFACE_API_KEY") or os.environ.get("HF_TOKEN")
 
         # The GROBID evaluation datasets are stored as subdirectories
         # inside the HF repo: PMC_sample_1943/, PLOS_1000/, etc.

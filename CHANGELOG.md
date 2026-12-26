@@ -8,6 +8,10 @@ All notable changes to PyEuropePMC are documented here.
 
 - **benchmark:** the Hugging Face download fetches the files that match the dataset's `filename_glob`.
   It always asked for `*.nxml`, so `PLOS_1000`, whose articles are `.xml`, downloaded no articles.
+- **benchmark:** `eLife_984` and `biorxiv-10k-test-2000` match `*.xml`. Their pattern was `*.nxml`,
+  so their downloads matched no articles.
+- **benchmark:** the Hugging Face token is loaded with the package's `.env` loader. It searches the
+  current directory, its parents and `~/.config/pyeuropepmc/`, and leaves set variables as they are.
 
 ### Security
 
