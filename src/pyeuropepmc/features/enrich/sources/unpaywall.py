@@ -76,7 +76,7 @@ class UnpaywallClient(BaseEnrichmentClient):
             cache_config=cache_config,
         )
         self.email = email
-        logger.info(f"Unpaywall client initialized with email: {email}")
+        logger.info("Unpaywall client initialized with a contact address")
 
     def enrich(
         self, identifier: str | None = None, use_cache: bool = True, **kwargs: Any

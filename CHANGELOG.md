@@ -16,6 +16,9 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich:** the enrichment `UnpaywallClient` quotes `#`, `?` and spaces in DOIs, and keeps a record
   whose `oa_locations` is `null`. `UnpaywallClient.lookup_by_doi` raises `UnpaywallError` for a blank
   DOI and for a response that is not JSON.
+- **enrich, search:** contact e-mail addresses are kept out of log records at INFO and above, including
+  logged request parameters and request error messages. The `backoff` logger no longer repeats the
+  client's own retry messages.
 
 ## [4.8.2] - 2026-12-16
 

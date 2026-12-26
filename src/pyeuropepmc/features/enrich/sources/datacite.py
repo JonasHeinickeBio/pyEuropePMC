@@ -78,7 +78,7 @@ class DataCiteClient(BaseEnrichmentClient):
         # Add email to user agent if provided
         if email:
             self.session.headers.update({"User-Agent": get_user_agent(email)})
-            logger.info(f"DataCite client initialized with email: {email}")
+            logger.info("DataCite client initialized with a contact address")
 
     def enrich(
         self, identifier: str | None = None, use_cache: bool = True, **kwargs: Any
