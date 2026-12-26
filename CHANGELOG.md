@@ -11,6 +11,11 @@ All notable changes to PyEuropePMC are documented here.
   `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
   offline example in `examples/03-article-client/02-batch-metadata.py`.
 
+### Changed
+
+- **article:** the batch identifier helpers moved from `pyeuropepmc.mcp` to
+  `pyeuropepmc.features.literature`, so `ArticleClient` no longer imports the MCP package.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

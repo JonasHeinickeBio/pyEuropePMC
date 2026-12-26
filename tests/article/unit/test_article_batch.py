@@ -14,6 +14,7 @@ from unittest.mock import patch
 import pytest
 import requests
 
+import pyeuropepmc
 from pyeuropepmc import ArticleClient, BatchArticleItem, BatchArticleResult
 from pyeuropepmc.cache.cache import CacheConfig
 from pyeuropepmc.core.exceptions import APIClientError, ValidationError
@@ -196,3 +197,16 @@ def test_offline_example_runs(capsys):
 
     out = capsys.readouterr().out
     assert "3 records, check by hand: ['1000004', 'not-an-id'], run again: []" in out
+
+
+def test_features_do_not_import_the_mcp_package():
+    features = Path(pyeuropepmc.__file__).parent / "features"
+    pattern = re.compile(r"pyeuropepmc\.mcp|from pyeuropepmc import .*\bmcp\b|from \.+mcp\b")
+
+    offenders = [
+        str(path.relative_to(features))
+        for path in features.rglob("*.py")
+        if pattern.search(path.read_text(encoding="utf-8"))
+    ]
+
+    assert offenders == []
