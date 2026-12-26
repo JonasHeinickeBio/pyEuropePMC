@@ -31,6 +31,8 @@ urls = { Homepage = "https://github.com/JonasHeinickeBio/pyEuropePMC", Documenta
 [tool.poetry]
 packages = [{ include = "pyeuropepmc", from = "src" }]
 include = [{ path = "src/pyeuropepmc/py.typed", format = ["sdist", "wheel"] }]
+# The MCP tool reference is read on GitHub and by the tests, never at run time.
+exclude = ["src/pyeuropepmc/mcp/README.md"]
 
 # PEP 735 dependency group. Both uv and Poetry 2.x read this; the previous
 # [tool.poetry.group.dev.dependencies] form was Poetry-only, so uv could not
