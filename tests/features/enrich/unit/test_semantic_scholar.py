@@ -92,3 +92,31 @@ class TestSemanticScholarRecommendations:
             "649def34f8be52c8b66281af98ae884c09aef38b", limit=0
         )
         assert result == []
+
+    def test_enrich_batch_keys_results_by_input_identifiers(self) -> None:
+        """Each record is keyed by the identifier it was asked for, not by position."""
+        client = SemanticScholarClient(rate_limit_delay=0)
+        client._pro_client = MagicMock()
+        first = {"s2_paper_id": "aaa", "external_ids": {"DOI": "10.1/A"}}
+        second = {"s2_paper_id": "bbb", "external_ids": {"PubMed": "123"}, "corpus_id": 7}
+        third = {"s2_paper_id": "ccc", "external_ids": {"ArXiv": "1805.02262"}}
+        client._pro_client.get_papers.return_value = [third, first, second]
+
+        results = client.enrich_batch(
+            ["doi:10.1/a", "10.9/unknown", "PMID:123", "CCC", "CorpusId:7"]
+        )
+
+        assert results == {
+            "doi:10.1/a": first,
+            "PMID:123": second,
+            "CCC": third,
+            "CorpusId:7": second,
+        }
+
+    def test_enrich_batch_keys_bare_doi(self) -> None:
+        client = SemanticScholarClient(rate_limit_delay=0)
+        client._pro_client = MagicMock()
+        paper = {"s2_paper_id": "aaa", "external_ids": {"DOI": "10.1/A"}}
+        client._pro_client.get_papers.return_value = [paper]
+
+        assert client.enrich_batch(["10.1/a", "PMID:999"]) == {"10.1/a": paper}

@@ -11,6 +11,11 @@ All notable changes to PyEuropePMC are documented here.
   author first. `title` is still accepted but is not sent, as ECitMatch has no title field.
 - **enrich:** `ProfessionalSemanticScholarClient` applies `rate_limit_delay` (default 1.1 s) before
   each request and retry. The delay was configured but never applied, so consecutive calls now wait.
+- **enrich:** `SemanticScholarClient.enrich_batch` keys its result by the identifiers passed in. It
+  keyed by Semantic Scholar paper ID or DOI, so records could not be matched to the input. `URL:`
+  identifiers are not matched and are left out.
+- **enrich:** `ProfessionalSemanticScholarClient.search_paper` also applies `rate_limit_delay` before
+  the second and later result pages, and no longer requests a page beyond `limit`.
 
 ## [4.8.2] - 2026-12-16
 
