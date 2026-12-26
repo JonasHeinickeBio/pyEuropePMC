@@ -11,6 +11,12 @@ All notable changes to PyEuropePMC are documented here.
   and skips other URIs. Path separators in the local file name are replaced, so the file stays in
   `download_dir`. Downloads now time out after 60 seconds.
 
+### Fixed
+
+- **fulltext:** `ImageFetcher.download_assets()` names each file after the URL's `fileName` query
+  parameter. Europe PMC asset URLs share one path, so every file of an article was saved as
+  `fulltextRepo`, each replacing the one before.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
