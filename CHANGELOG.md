@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **fulltext:** importing `pyeuropepmc.features.fulltext` no longer imports the pydantic models,
+  which the full-text index only needs for type hints. The import takes about 145 ms instead of
+  225 ms (measured on one Linux machine with CPython 3.10).
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
