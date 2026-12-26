@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **mcp:** `--idle-timeout SECONDS` and `PYEUROPEPMC_MCP_IDLE_TIMEOUT` make the stdio server exit
+  with status 0 when no request has arrived for that long; a running call is completed first. Off
+  by default.
+
 ### Changed
 
 - **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at

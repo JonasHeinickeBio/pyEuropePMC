@@ -22,6 +22,8 @@ Environment variables (fallbacks for the CLI flags below):
     PYEUROPEPMC_MCP_AUTH_TOKEN_FILE  file with one token per line (same as --auth-token-file)
     PYEUROPEPMC_MCP_DOWNLOAD_DIR  where download_papers_pdf saves PDFs
                                 (default: ~/Downloads/pyeuropepmc)
+    PYEUROPEPMC_MCP_IDLE_TIMEOUT  seconds without a request after which the stdio
+                                  server exits (default: 0, off)
 
 Resources (templates; a client attaches them without a tool call):
         epmc://paper/{pmcid}             — Markdown full text, same limits as get_paper_fulltext
@@ -105,6 +107,7 @@ from importlib.metadata import PackageNotFoundError, version as _pkg_version
 from importlib.util import find_spec
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import re
@@ -138,6 +141,7 @@ from pyeuropepmc.mcp import (
     _enrich as en,
     _export as ex,
     _fulltext as ft,
+    _idle as idle,
     _links as lk,
     _mesh as mm,
     _openaccess as oa,
@@ -3847,6 +3851,14 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "comma separated). Needs MCP Python SDK 2.x, which answers HTTP 421 to unknown hosts",
     )
     parser.add_argument(
+        "--idle-timeout",
+        type=_idle_seconds,
+        default=os.environ.get("PYEUROPEPMC_MCP_IDLE_TIMEOUT") or "0",
+        metavar="SECONDS",
+        help="Exit with status 0 when no request has arrived for this long and none is "
+        "running (also PYEUROPEPMC_MCP_IDLE_TIMEOUT; default 0, never). stdio only",
+    )
+    parser.add_argument(
         "--auth-token-file",
         default="",
         metavar="PATH",
@@ -3875,6 +3887,16 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Logging verbosity, written to stderr (default: INFO)",
     )
     return parser
+
+
+def _idle_seconds(value: str) -> float:
+    try:
+        seconds = float(value)
+    except ValueError:
+        seconds = math.nan
+    if not (math.isfinite(seconds) and seconds >= 0):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a number of seconds (0 or more)")
+    return seconds
 
 
 def _host_name(value: str) -> str:
@@ -3961,8 +3983,12 @@ def _serve(args: argparse.Namespace) -> None:
             or os.environ.get(au.ENV_TOKEN_FILE)
         ):
             logger.warning("authentication tokens are ignored: stdio has no HTTP requests")
+        if args.idle_timeout:
+            idle.start(mcp, args.idle_timeout, _MCP_SDK_2)
         mcp.run(transport="stdio")
         return
+    if args.idle_timeout:
+        logger.warning("the idle timeout is ignored: it applies to stdio only")
     tokens = _auth_tokens(args)
     if args.allowed_host and not _MCP_SDK_2:  # pragma: no cover - the "mcp 1.x" CI job
         raise SystemExit("--allowed-host needs the MCP Python SDK 2.x (pip install -U mcp)")
