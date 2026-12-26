@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **search:** `QueryBuilder(validate=True)` accepts the Europe PMC syntax the builder writes: ranges
+  from `date_range()` and `citation_count()`, quoted phrases and `AND NOT`. These raised `QUERY004`.
+  `build()` now returns the query unchanged; it used to return PubMed syntax such as `cancer[all]`,
+  which Europe PMC does not accept. Reversed or malformed ranges are rejected.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed

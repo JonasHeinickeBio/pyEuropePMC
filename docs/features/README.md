@@ -75,7 +75,7 @@ query = (
 print(query)  # TITLE:cancer AND (CITED:[50 TO *]) AND (PUB_YEAR:[2020 TO <current year>])
 ```
 
-A `date_range()` without `end_year` ends at the year in which the query is built, so a saved query does not cover later years. `QueryBuilder(validate=True)` runs the search-query package's checks when you call `build()`, but these checks reject `PUB_YEAR` and `CITED` ranges and return other queries in PubMed syntax (for example `cancer[all] AND therapy[all]`), which Europe PMC does not accept; build Europe PMC queries without `validate=True`. More: [Query Builder](query-builder-load-save-translate.md) and the [QueryBuilder API](../api/query-builder.md).
+A `date_range()` without `end_year` ends at the year in which the query is built, so a saved query does not cover later years. `QueryBuilder(validate=True)` checks the query structure with the search-query package when you call `build()` and returns the query unchanged. More: [Query Builder](query-builder-load-save-translate.md) and the [QueryBuilder API](../api/query-builder.md).
 
 ## Systematic review tracking
 
