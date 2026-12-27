@@ -18,12 +18,12 @@ from pyeuropepmc.cache.cache import CacheBackend, CacheConfig
 from pyeuropepmc.core.base import BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import APIClientError, ValidationError
+from pyeuropepmc.features.literature import _batch as bm
 from pyeuropepmc.features.literature.identifiers import (
     IdentifierResolution,
     IdentifierResolver,
 )
 from pyeuropepmc.features.literature.search_parser import EuropePMCParser
-from pyeuropepmc.mcp import _batch as bm
 from pyeuropepmc.utils.helpers import warn_if_empty_hitcount
 
 __all__ = ["ArticleClient", "BatchArticleItem", "BatchArticleResult"]

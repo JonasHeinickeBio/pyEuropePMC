@@ -230,6 +230,9 @@ All notable changes to PyEuropePMC are documented here.
   startup. Importing `pyeuropepmc.mcp.server` with all extras installed takes 0.89 s and 71 MB
   instead of 1.61 s and 113 MB (`benchmarks/benchmark_mcp_startup.py`, one Linux server).
 
+- **article:** the batch identifier helpers moved from `pyeuropepmc.mcp` to
+  `pyeuropepmc.features.literature`, so `ArticleClient` no longer imports the MCP package.
+
 ### Documentation
 
 - API reference pages for `AnnotationsClient`, `UnifiedSearch`, `PaperEnricher`, the bibliography
