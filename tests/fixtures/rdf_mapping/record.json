@@ -1,0 +1,12 @@
+{
+  "paper": {
+    "doi": "10.1234/roundtrip.1",
+    "title": "Mapping round trip",
+    "publication_year": 2024,
+    "is_oa": true,
+    "keywords": ["metadata", "rdf"],
+    "journal": {"title": "Journal of Tests", "issn": "1234-5678"},
+    "grants": [{"award_id": "AW-1", "recipients": [{"full_name": "Grace Hopper"}]}]
+  },
+  "authors": [{"full_name": "Ada Lovelace"}, {"full_name": "Alan Turing"}]
+}
