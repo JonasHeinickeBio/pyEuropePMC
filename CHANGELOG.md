@@ -17,6 +17,9 @@ All notable changes to PyEuropePMC are documented here.
 - **cli:** `claim verify --output json` writes only the JSON document to stdout. The text preview and
   the "LLM: enabled" line came before it, so the output could not be parsed. `--output quiet` no
   longer prints the "LLM: enabled" line either.
+- **mappers:** `RDFMapper.serialize_graph()` returns JSON-LD for a `Dataset` when `format="json-ld"` is
+  requested; it returned TriG. `RMLRDFizer.entities_to_rdf()` passes booleans to the RML mapping as
+  `true`/`false`; `True`/`False` are not valid `xsd:boolean` values.
 
 ## [4.8.2] - 2026-12-16
 
