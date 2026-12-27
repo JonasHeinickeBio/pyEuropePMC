@@ -98,7 +98,7 @@ There is no global configuration file: configure each client through its constru
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `LLMClient` (`agentic` extra) | Model access |
 | `LLM_ENABLED` | `pyeuropepmc agentic` commands | `false` turns the LLM off |
 | `ZOTERO_LIBRARY_ID`, `ZOTERO_API_KEY`, `ZOTERO_LOCAL` | Zotero integration (`zotero` extra) | Library access |
-| `PYEUROPEPMC_MCP_TRANSPORT`, `PYEUROPEPMC_MCP_HOST`, `PYEUROPEPMC_MCP_PORT`, `PYEUROPEPMC_MCP_LOG_LEVEL` | `pyeuropepmc-mcp` | Server transport, address and log level |
+| `PYEUROPEPMC_MCP_TRANSPORT`, `PYEUROPEPMC_MCP_HOST`, `PYEUROPEPMC_MCP_PORT`, `PYEUROPEPMC_MCP_LOG_LEVEL`, `PYEUROPEPMC_MCP_IDLE_TIMEOUT` | `pyeuropepmc-mcp` | Server transport, address, log level and [idle timeout](../features/mcp-server.md#idle-timeout) |
 | `PYEUROPEPMC_UI_SECRET_KEY`, `PYEUROPEPMC_UI_DEBUG` | Claim-review web interface (`ui` extra) | Flask settings |
 
 The `pyeuropepmc` command also reads a `.env` file. One found in the current directory or a parent sets only known API keys, contact e-mails and options; `OPENAI_BASE_URL`, proxy, CA-bundle and server settings have to come from the environment or `~/.config/pyeuropepmc/.env`. The [README](https://github.com/JonasHeinickeBio/pyEuropePMC#%EF%B8%8F-configuration) lists the variables.

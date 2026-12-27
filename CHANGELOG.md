@@ -146,12 +146,10 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich, search:** contact e-mail addresses are kept out of log records at INFO and above, including
   logged request parameters and request error messages. The `backoff` logger no longer repeats the
   client's own retry messages.
-
 - **ui:** the RIS download of the review UI holds one record with its title for each entry. Writing
   a review with `bibliography_format="ris"` used to fail with `AttributeError`.
 - **bibliography:** `CitationConverter.to_ris()` replaces line breaks inside values with spaces and
   keeps the `url` of a `BibEntry`.
-
 - **zotero:** `ZoteroClient.add_paper()` returns the write response when the item was created but
   could not be added to the collection, and logs a warning with the collection key. It used to
   return `None`, so that a retry created a duplicate.
@@ -196,6 +194,9 @@ All notable changes to PyEuropePMC are documented here.
 - **search:** `IdentifierResolver` looks up a DOI, PMID, PMCID or arXiv id in Europe PMC or arXiv and returns the
   record's identifiers and the source that answered, with separate `resolved`, `ambiguous`, `unresolved` and
   `failed` outcomes. `ArticleClient`, `FullTextClient` and `UnifiedSearch` offer it as `resolve_identifier()`.
+- **mcp:** `--idle-timeout SECONDS` and `PYEUROPEPMC_MCP_IDLE_TIMEOUT` make the stdio server exit
+  with status 0 when no request has arrived for that long; a running call is completed first. Off
+  by default.
 
 ### Security
 
