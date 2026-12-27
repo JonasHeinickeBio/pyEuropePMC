@@ -134,6 +134,10 @@ All notable changes to PyEuropePMC are documented here.
 - **benchmark:** the Hugging Face token is loaded with the package's `.env` loader. It searches the
   current directory, its parents and `~/.config/pyeuropepmc/`, and leaves set variables as they are.
 
+- **fulltext:** `ImageFetcher.download_assets()` names each file after the URL's `fileName` query
+  parameter. Europe PMC asset URLs share one path, so every file of an article was saved as
+  `fulltextRepo`, each replacing the one before.
+
 ### Added
 
 - **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
@@ -242,12 +246,6 @@ All notable changes to PyEuropePMC are documented here.
 - API reference pages for `AnnotationsClient`, `UnifiedSearch`, `PaperEnricher`, the bibliography
   module and the agentic integrations. The annotations skill card shows the current `page_size`
   default (8) and an entity type the API accepts.
-
-### Fixed
-
-- **fulltext:** `ImageFetcher.download_assets()` names each file after the URL's `fileName` query
-  parameter. Europe PMC asset URLs share one path, so every file of an article was saved as
-  `fulltextRepo`, each replacing the one before.
 
 ## [4.8.2] - 2026-12-16
 
