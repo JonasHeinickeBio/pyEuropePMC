@@ -33,6 +33,14 @@ class TestArticleClientValidation:
         assert exc.value.error_code == ErrorCodes.VALID001
         assert exc.value.field_name == "source"
 
+    def test_invalid_argument_message(self, client):
+        """The default VALID001 text covers any argument, not only dictionaries."""
+        with pytest.raises(ValidationError) as exc:
+            client.get_article_details("MED", "")
+        assert "Invalid argument" in str(exc.value)
+        assert "dictionar" not in str(exc.value)
+        assert exc.value.context["field_name"] == "article_id"
+
     def test_validate_source_and_id_invalid_source_length(self, client):
         """Test validation with wrong source length."""
         with pytest.raises(ValidationError) as exc:

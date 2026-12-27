@@ -725,8 +725,9 @@ class EuropePMCParser:
             first_index_date=first_index_date,
             first_publication_date=first_publication_date,
             # Additional metadata
+            # funders is built by extract_publication_metadata, which stores grantId as "grant_id"
             grants=[
-                GrantEntity(funding_source=f.get("agency"), award_id=f.get("grantId"))
+                GrantEntity(funding_source=f.get("agency"), award_id=f.get("grant_id"))
                 for f in funders
             ]
             if funders

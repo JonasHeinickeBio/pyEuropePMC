@@ -70,7 +70,11 @@ def deep_merge_dicts(original: dict[Any, Any], new: dict[Any, Any]) -> dict[Any,
             "original_type": type(original).__name__,
             "new_type": type(new).__name__,
         }
-        raise ValidationError(ErrorCodes.VALID001, context)
+        raise ValidationError(
+            ErrorCodes.VALID001,
+            context,
+            message="Both arguments of deep_merge_dicts() must be dictionaries.",
+        )
 
     # Create a copy to avoid modifying the original
     result = original.copy()

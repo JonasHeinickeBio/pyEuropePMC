@@ -115,6 +115,10 @@ Every entity has these fields from `BaseEntity`:
 | `merge_from_source(source_data, source_name)` | `None` | Copies values from a dict and records the source |
 | `mint_uri(path)` | `rdflib.URIRef` | Returns `http://example.org/data/<path>/<id>`, assigning a UUID `id` first if it is `None`. `to_rdf()` does not use this URI. |
 
+`extraction_info` (for example `{"method": "xml_parser", "timestamp": "2024-01-01T00:00:00Z"}`)
+sets the provenance of the entity and of every related entity written with it. An entity that
+already has provenance in the graph keeps it.
+
 ```python
 from pyeuropepmc.models import BaseEntity
 
