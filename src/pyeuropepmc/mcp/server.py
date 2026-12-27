@@ -22,6 +22,8 @@ Environment variables (fallbacks for the CLI flags below):
     PYEUROPEPMC_MCP_AUTH_TOKEN_FILE  file with one token per line (same as --auth-token-file)
     PYEUROPEPMC_MCP_DOWNLOAD_DIR  where download_papers_pdf saves PDFs
                                 (default: ~/Downloads/pyeuropepmc)
+    PYEUROPEPMC_MCP_IDLE_TIMEOUT  seconds without a request after which the stdio
+                                  server exits (default: 0, off)
 
 Resources (templates; a client attaches them without a tool call):
         epmc://paper/{pmcid}             — Markdown full text, same limits as get_paper_fulltext
@@ -105,6 +107,7 @@ from importlib.metadata import PackageNotFoundError, version as _pkg_version
 from importlib.util import find_spec
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import re
@@ -128,6 +131,7 @@ from pyeuropepmc.core.exceptions import (
     ParsingError,
     UnpaywallError,
 )
+from pyeuropepmc.features.fulltext.utils.flat_blocks import escape_markdown
 from pyeuropepmc.features.literature.annotations import AnnotationsClient
 from pyeuropepmc.features.literature.article import ArticleClient
 from pyeuropepmc.mcp import (
@@ -138,6 +142,7 @@ from pyeuropepmc.mcp import (
     _enrich as en,
     _export as ex,
     _fulltext as ft,
+    _idle as idle,
     _links as lk,
     _mesh as mm,
     _openaccess as oa,
@@ -177,6 +182,7 @@ except ImportError:
     CLINICAL_TRIALS_AVAILABLE = False
 
 try:
+    from pyeuropepmc.features.fulltext import index as fulltext_index
     from pyeuropepmc.features.fulltext.index import FullTextIndex
 
     FTS_AVAILABLE = True
@@ -763,8 +769,9 @@ async def unified_search(
             description="Also return `sources`: for each queried source whether it answered "
             "(`ok`), found nothing (`empty`), failed (`error`), was rate limited "
             "(`rate_limited`) or could not be created (`unavailable`), with its record count, "
-            "seconds, the query sent and the error; and `matched_sources` on every record, "
-            "the sources that returned that paper"
+            "seconds, the query sent and the error; and on every record `matched_sources`, "
+            "the sources that returned that paper, and `provenance`, the identifier each "
+            "of them gave it"
         ),
     ] = False,
     ctx: Context | None = None,
@@ -1072,6 +1079,21 @@ async def clinical_trial_search(
 # ---------------------------------------------------------------------------
 
 
+def _index_db_path(index_path: str) -> str:
+    """``index_path`` resolved, if it is inside the directory of the default index.
+
+    The value comes from the MCP client, so files elsewhere (also through ``..`` or a
+    symlink) are refused. Relative paths are resolved against the working directory.
+    """
+    if index_path == ":memory:":
+        return index_path
+    root = Path(fulltext_index._DEFAULT_INDEX_PATH).parent.resolve()
+    path = Path(index_path).resolve()
+    if not path.is_relative_to(root):
+        raise ToolError("index_path must be inside the server's ~/.pyeuropepmc directory")
+    return str(path)
+
+
 @mcp.tool(annotations=_ro("Query local full-text index", local=True))
 async def fulltext_index_query(
     query: Annotated[str, Field(description="Full-text search query")],
@@ -1089,8 +1111,10 @@ async def fulltext_index_query(
     """
     _require_available(FTS_AVAILABLE, "FullTextIndex")
 
+    db_path = _index_db_path(index_path) if index_path else None
+
     def _query() -> dict[str, Any]:
-        idx = FullTextIndex(db_path=index_path) if index_path else FullTextIndex()
+        idx = FullTextIndex(db_path=db_path) if db_path else FullTextIndex()
         results = idx.search(query, limit=limit)
         stats = idx.stats() if hasattr(idx, "stats") else {}
         return {"results": results, "stats": stats}
@@ -3370,7 +3394,7 @@ async def paper_fulltext_resource(pmcid: str) -> str:
     ident = _resource_pmcid(pmcid)
     paper = await get_paper_fulltext(pmcid=ident)
     title = paper.get("title") or ident
-    text = f"# {title}\n\n{paper['content']}"
+    text = f"# {escape_markdown(' '.join(title.split()))}\n\n{paper['content']}"
     if paper["truncated"]:
         text += (
             f"\n\n---\nShown {paper['returned_chars']} of {paper['total_chars']} characters. "
@@ -3847,6 +3871,14 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "comma separated). Needs MCP Python SDK 2.x, which answers HTTP 421 to unknown hosts",
     )
     parser.add_argument(
+        "--idle-timeout",
+        type=_idle_seconds,
+        default=os.environ.get("PYEUROPEPMC_MCP_IDLE_TIMEOUT") or "0",
+        metavar="SECONDS",
+        help="Exit with status 0 when no request has arrived for this long and none is "
+        "running (also PYEUROPEPMC_MCP_IDLE_TIMEOUT; default 0, never). stdio only",
+    )
+    parser.add_argument(
         "--auth-token-file",
         default="",
         metavar="PATH",
@@ -3875,6 +3907,16 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Logging verbosity, written to stderr (default: INFO)",
     )
     return parser
+
+
+def _idle_seconds(value: str) -> float:
+    try:
+        seconds = float(value)
+    except ValueError:
+        seconds = math.nan
+    if not (math.isfinite(seconds) and seconds >= 0):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a number of seconds (0 or more)")
+    return seconds
 
 
 def _host_name(value: str) -> str:
@@ -3961,8 +4003,12 @@ def _serve(args: argparse.Namespace) -> None:
             or os.environ.get(au.ENV_TOKEN_FILE)
         ):
             logger.warning("authentication tokens are ignored: stdio has no HTTP requests")
+        if args.idle_timeout:
+            idle.start(mcp, args.idle_timeout, _MCP_SDK_2)
         mcp.run(transport="stdio")
         return
+    if args.idle_timeout:
+        logger.warning("the idle timeout is ignored: it applies to stdio only")
     tokens = _auth_tokens(args)
     if args.allowed_host and not _MCP_SDK_2:  # pragma: no cover - the "mcp 1.x" CI job
         raise SystemExit("--allowed-host needs the MCP Python SDK 2.x (pip install -U mcp)")

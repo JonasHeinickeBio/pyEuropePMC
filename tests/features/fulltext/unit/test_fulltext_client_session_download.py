@@ -168,6 +168,7 @@ class TestParallelWorkerRequests:
             patch.object(client, "_lookup_doi_for_pmcid", return_value="10.1/x"),
             patch(unpaywall) as unpaywall_client,
             patch("requests.get", side_effect=AssertionError("request outside a session")) as bare,
+            patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]),
         ):
             unpaywall_client.return_value.get_best_oa_location.return_value = {
                 "url_for_pdf": "https://oa.example.org/paper.pdf"
