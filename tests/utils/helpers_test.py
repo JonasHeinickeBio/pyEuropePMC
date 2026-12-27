@@ -159,7 +159,7 @@ class TestDeepMergeDicts:
         # Check that the error message indicates dictionary validation failure
         error_str = str(exc_info.value)
         assert "[VALID001]" in error_str
-        assert "Both arguments must be dictionaries" in error_str
+        assert "Both arguments of deep_merge_dicts() must be dictionaries" in error_str
 
     def test_type_error_non_dict_new(self):
         """Test ValidationError when new is not a dict."""
@@ -172,7 +172,7 @@ class TestDeepMergeDicts:
         # Check that the error message indicates dictionary validation failure
         error_str = str(exc_info.value)
         assert "[VALID001]" in error_str
-        assert "Both arguments must be dictionaries" in error_str
+        assert "Both arguments of deep_merge_dicts() must be dictionaries" in error_str
 
     def test_type_error_both_non_dict(self):
         """Test ValidationError when both arguments are not dicts."""
@@ -185,7 +185,7 @@ class TestDeepMergeDicts:
         # Check that the error message indicates dictionary validation failure
         error_str = str(exc_info.value)
         assert "[VALID001]" in error_str
-        assert "Both arguments must be dictionaries" in error_str
+        assert "Both arguments of deep_merge_dicts() must be dictionaries" in error_str
 
     def test_complex_types(self):
         """Test merging with complex data types."""

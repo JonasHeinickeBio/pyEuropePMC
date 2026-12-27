@@ -75,7 +75,7 @@ query = (
 print(query)  # TITLE:cancer AND (CITED:[50 TO *]) AND (PUB_YEAR:[2020 TO <current year>])
 ```
 
-A `date_range()` without `end_year` ends at the year in which the query is built, so a saved query does not cover later years. `QueryBuilder(validate=True)` runs the search-query package's checks when you call `build()`, but these checks reject `PUB_YEAR` and `CITED` ranges and return other queries in PubMed syntax (for example `cancer[all] AND therapy[all]`), which Europe PMC does not accept; build Europe PMC queries without `validate=True`. More: [Query Builder](query-builder-load-save-translate.md) and the [QueryBuilder API](../api/query-builder.md).
+A `date_range()` without `end_year` ends at the year in which the query is built, so a saved query does not cover later years. `QueryBuilder(validate=True)` checks the query structure with the search-query package when you call `build()` and returns the query unchanged. More: [Query Builder](query-builder-load-save-translate.md) and the [QueryBuilder API](../api/query-builder.md).
 
 ## Systematic review tracking
 
@@ -108,6 +108,11 @@ More: [Systematic Review Tracking](systematic-review-tracking.md) and [Search lo
 | MeSH terms and PICO questions | [MeSH and PICO](mesh-pico.md) |
 | Cache API responses and downloads | [Caching](caching/README.md) |
 | Let an AI agent search, read and export papers (48 tools) | [MCP server](mcp-server.md) |
+| Text-mined annotations (genes, diseases, chemicals) | [AnnotationsClient](../api/annotations-client.md) |
+| BibTeX, RIS and CSL-JSON, reference lookup and Zotero | [Bibliography](../api/bibliography.md) |
+| LLM citation analysis, tool registry and claim verification | [Agentic and MCP integrations](../api/agentic.md) |
+
+The API reference also has pages for [UnifiedSearch](../api/unified-search.md) and [PaperEnricher](../api/paper-enricher.md).
 
 The `pyeuropepmc` command (`pyeuropepmc --help`) offers the `normalize`, `unified_search`, `claim` and `benchmark` command groups, and `pyeuropepmc mcp` (or the `pyeuropepmc-mcp` command) runs an MCP server for MCP clients.
 

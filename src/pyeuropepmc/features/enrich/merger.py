@@ -92,6 +92,8 @@ SOURCE_PRIORITY: dict[str, int] = {
     "icite": 65,
     "unpaywall": 60,
     "arxiv": 50,
+    "biorxiv": 50,
+    "medrxiv": 50,
     "core": 45,
     "doaj": 40,
     "hal": 40,
@@ -1268,12 +1270,17 @@ def _merge_two_papers(
     """Merge two paper dicts, preferring the better values from each."""
     merged = dict(kept)
 
+    # ``provenance`` lists the input records behind a paper: the two add up instead of competing
+    listed = [p["provenance"] for p in (kept, removed) if isinstance(p.get("provenance"), list)]
+    if listed:
+        merged["provenance"] = [entry for entries in listed for entry in entries]
+
     # Initialise provenance tracking if requested
     if keep_provenance and "_provenance" not in merged:
         merged["_provenance"] = {}
 
     for key in removed:
-        if key == "_provenance":
+        if key == "_provenance" or (key == "provenance" and listed):
             continue
         if key not in merged or merged[key] is None:
             merged[key] = removed[key]
