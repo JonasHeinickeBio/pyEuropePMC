@@ -265,6 +265,28 @@ The sources run at the same time, so asking for all of them costs about as much 
 
 **Cost control.** Pass `sources` to leave out sources you do not need, keep `ror_details` off unless you want an institution's place or website, and lower `time_budget` for an interactive answer. A slow request that misses the budget keeps its worker thread until it ends; each enricher allows at most four requests per source in flight, so repeated calls against a stalled service queue up, and are reported as `timeout`, instead of starting more threads.
 
+## Startup cost
+
+Importing the server does not load LangChain or the OpenAI SDK. The first call of a tool that needs an LLM loads them, so that call is slower and the process grows by about what is shown below. An install without the `agentic` extra never loads them.
+
+Measured on 25 December 2026 with `benchmarks/benchmark_mcp_startup.py` on one Linux server, Python 3.10, all extras installed; medians of 11 fresh processes, before and after the LLM libraries were made to load on first use:
+
+| `import pyeuropepmc.mcp.server` | before | after |
+|---|---|---|
+| import time | 1.61 s | 0.89 s |
+| loaded modules | 2014 | 972 |
+| peak resident memory | 112.5 MB | 71.1 MB |
+
+```mermaid
+xychart-beta
+    title "Peak resident memory after import (MB)"
+    x-axis ["python", "pyeuropepmc", "mcp.server", "MCP server before", "MCP server after"]
+    y-axis "MB" 0 --> 120
+    bar [7.1, 25.8, 53.8, 112.5, 71.1]
+```
+
+To measure your own install, run `python benchmarks/benchmark_mcp_startup.py` from a checkout.
+
 ## When something fails
 
 Call `epmc_status` first. It makes one request to each of the four endpoints the tools depend on (search, full text, citations, annotations) and answers `ok`, `degraded`, `down` or `unknown` with the HTTP status and the time of each. The answer is kept for 30 seconds, so asking again does not add load to a service that may be struggling. If Europe PMC is healthy and a result looks stale, `cache_status` shows the hit rate of the in-memory caches and `clear_cache` empties one of them (`search`, `article`, `annotations`, `xml` or `all`); nothing on disk is touched.
