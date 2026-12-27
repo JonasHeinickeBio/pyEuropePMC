@@ -1,5 +1,9 @@
 """Unit tests for the auto-generated LinkML models (article_content_schema).
 
+linkml_runtime is not a dependency of this package, so this module is skipped
+unless it is installed. It is also skipped on 1.12 and later, where the models
+cannot be imported (see test_linkml_models_import.py).
+
 Exercises the real validation logic each ``__post_init__`` performs
 (required-field checks, type coercion, enum coercion, list normalization) —
 this is generated code, but the generated ``__post_init__`` bodies are not.
@@ -7,13 +11,22 @@ this is generated code, but the generated ``__post_init__`` bodies are not.
 
 from __future__ import annotations
 
+from importlib.metadata import version
+import json
+
 import pytest
 
 pytest.importorskip("linkml_runtime")
 
-from linkml_runtime.utils.yamlutils import YAMLRoot
+LINKML_VERSION = tuple(int(n) for n in version("linkml-runtime").split(".")[:2])
+if LINKML_VERSION >= (1, 12):
+    pytest.skip("linkml_models does not import with linkml-runtime 1.12", allow_module_level=True)
 
-from pyeuropepmc.features.fulltext.extensions.linkml_models import (
+from linkml_runtime.dumpers import json_dumper, yaml_dumper  # noqa: E402
+from linkml_runtime.loaders import json_loader, yaml_loader  # noqa: E402
+from linkml_runtime.utils.yamlutils import YAMLRoot  # noqa: E402
+
+from pyeuropepmc.features.fulltext.extensions.linkml_models import (  # noqa: E402
     ArticleContent,
     ArticleMetadata,
     AssetRef,
@@ -227,3 +240,142 @@ class TestEnums:
 def test_models_inherit_yamlroot():
     block = ContentBlock(type="paragraph", text="x")
     assert isinstance(block, YAMLRoot)
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: ContentBlock(type="not_a_type"),
+        lambda: ContentBlock(type="list", list_type="roman"),
+        lambda: StructuredSection(
+            title="T",
+            content=[{"type": "paragraph", "text": "x"}],
+            section_type="preface",
+        ),
+        lambda: ArticleMetadata(publication_year="unknown"),
+        lambda: PeerReview(review_type="referee_report", revision_round="first"),
+        lambda: StructuredSection(title="T", content=[{"text": "x", "label": "1"}]),
+        lambda: ArticleContent(
+            article_id="PMC1",
+            sections=[{"title": "T", "content": [{"type": "nope", "text": "x"}]}],
+        ),
+    ],
+    ids=[
+        "block-type",
+        "list-style",
+        "section-type",
+        "publication-year",
+        "revision-round",
+        "nested-block-without-type",
+        "nested-block-type",
+    ],
+)
+def test_invalid_values_rejected(build):
+    with pytest.raises(ValueError):
+        build()
+
+
+def test_unknown_field_rejected():
+    with pytest.raises(TypeError):
+        ContentBlock(type="paragraph", colour="red")
+
+
+@pytest.fixture
+def full_article():
+    return ArticleContent(
+        article_id="PMC1",
+        metadata={"pmid": "1", "publication_year": 2020, "authors": ["Doe J"]},
+        sections=[
+            {
+                "title": "Methods",
+                "section_type": "body",
+                "content": [
+                    {"type": "list", "list_type": "ordered", "items": ["a", "b"]},
+                    {"type": "paragraph", "text": "Zell\u00fcberleben: 5 \u00b5M"},
+                ],
+            }
+        ],
+        assets=[{"asset_type": "figure", "uri": "https://example.org/f1.png"}],
+        peer_reviews=[
+            {
+                "review_type": "referee-report",
+                "revision_round": 1,
+                "sections": [{"title": "R1", "content": [{"type": "paragraph", "text": "ok"}]}],
+            }
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("dumper", "loader"),
+    [(json_dumper, json_loader), (yaml_dumper, yaml_loader)],
+    ids=["json", "yaml"],
+)
+def test_serialization_round_trip(full_article, dumper, loader):
+    restored = loader.loads(dumper.dumps(full_article), target_class=ArticleContent)
+
+    assert restored == full_article
+    assert isinstance(restored.metadata, ArticleMetadata)
+    assert isinstance(restored.sections[0].content[0], ContentBlock)
+    assert isinstance(restored.peer_reviews[0].sections[0], StructuredSection)
+    assert str(restored.sections[0].content[0].list_type) == "ordered"
+
+
+def test_json_output_uses_plain_values(full_article):
+    data = json.loads(json_dumper.dumps(full_article))
+
+    assert data["article_id"] == "PMC1"
+    assert data["sections"][0]["section_type"] == "body"
+    assert data["sections"][0]["content"][0] == {
+        "type": "list",
+        "list_type": "ordered",
+        "items": ["a", "b"],
+    }
+    # unset optional fields and empty lists are left out
+    assert "journal" not in data["metadata"]
+    assert "keywords" not in data["metadata"]
+
+
+def test_dict_round_trip(full_article):
+    data = json.loads(json_dumper.dumps(full_article))
+    data.pop("@type")
+
+    assert ArticleContent(**data) == full_article
+
+
+ONE_KEY_DICT_BUG = (
+    "linkml_runtime reads a one-key dict in a list as {identifier: value}, so a "
+    "model with only its required field cannot be built from such a dict"
+)
+# 1.11 fixed this for classes whose required field is a plain string
+FIXED_FOR_STRING_KEYS = LINKML_VERSION >= (1, 11)
+
+
+def _one_key_xfail(condition=True):
+    return pytest.mark.xfail(
+        condition, strict=True, raises=(TypeError, ValueError), reason=ONE_KEY_DICT_BUG
+    )
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        pytest.param(
+            lambda: StructuredSection(title="T", content=[{"type": "paragraph"}]),
+            marks=_one_key_xfail(),
+            id="block",
+        ),
+        pytest.param(
+            lambda: ArticleContent(article_id="PMC1", assets=[{"asset_type": "figure"}]),
+            marks=_one_key_xfail(not FIXED_FOR_STRING_KEYS),
+            id="asset",
+        ),
+        pytest.param(
+            lambda: ArticleContent(article_id="PMC1", peer_reviews=[{"review_type": "r"}]),
+            marks=_one_key_xfail(not FIXED_FOR_STRING_KEYS),
+            id="peer-review",
+        ),
+    ],
+)
+def test_nested_dict_with_only_required_field(build):
+    build()
