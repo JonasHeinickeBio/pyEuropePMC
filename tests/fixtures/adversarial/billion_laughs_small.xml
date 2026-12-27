@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!DOCTYPE article [
+  <!ENTITY a "ha">
+  <!ENTITY b "&a;&a;&a;&a;">
+  <!ENTITY c "&b;&b;&b;&b;">
+]>
+<article>
+  <front><article-meta><article-id pub-id-type="doi">10.1234/adv</article-id><title-group><article-title>Adversarial fixture</article-title></title-group></article-meta></front>
+  <body><p>&c;</p></body>
+</article>
