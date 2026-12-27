@@ -78,7 +78,13 @@ _LAZY: dict[str, str] = {
     # Literature (Europe PMC core)
     "SearchClient": "pyeuropepmc.features.literature.search:SearchClient",
     "ArticleClient": "pyeuropepmc.features.literature.article:ArticleClient",
+    "BatchArticleItem": "pyeuropepmc.features.literature.article:BatchArticleItem",
+    "BatchArticleResult": "pyeuropepmc.features.literature.article:BatchArticleResult",
     "AnnotationsClient": "pyeuropepmc.features.literature.annotations:AnnotationsClient",
+    "GrantsClient": "pyeuropepmc.features.literature.grants:GrantsClient",
+    "Grant": "pyeuropepmc.features.literature.grants:Grant",
+    "Investigator": "pyeuropepmc.features.literature.grants:Investigator",
+    "GrantSearchResult": "pyeuropepmc.features.literature.grants:GrantSearchResult",
     "FTPDownloader": "pyeuropepmc.features.literature.ftp_downloader:FTPDownloader",
     "EuropePMCParser": "pyeuropepmc.features.literature.search_parser:EuropePMCParser",
     "QueryBuilder": "pyeuropepmc.features.literature.query_builder:QueryBuilder",
@@ -110,6 +116,7 @@ _LAZY: dict[str, str] = {
     "SemanticScholarClient": "pyeuropepmc.features.enrich:SemanticScholarClient",
     "PaperEnricher": "pyeuropepmc.features.enrich.enricher:PaperEnricher",
     "EnrichmentConfig": "pyeuropepmc.features.enrich.enricher:EnrichmentConfig",
+    "OrcidClient": "pyeuropepmc.features.enrich.sources.orcid:OrcidClient",
     # Multi-source search
     "UnifiedSearch": "pyeuropepmc.features.search.unified_search:UnifiedSearch",
     # RDF mapping (needs pyeuropepmc[rdf])
@@ -217,12 +224,23 @@ if TYPE_CHECKING:  # help IDEs / type checkers without paying import cost at run
         EnrichmentConfig as EnrichmentConfig,
         PaperEnricher as PaperEnricher,
     )
+    from pyeuropepmc.features.enrich.sources.orcid import OrcidClient as OrcidClient
     from pyeuropepmc.features.enrich.sources.semantic_scholar import (
         SemanticScholarClient as SemanticScholarClient,
     )
     from pyeuropepmc.features.literature.annotations import AnnotationsClient as AnnotationsClient
-    from pyeuropepmc.features.literature.article import ArticleClient as ArticleClient
+    from pyeuropepmc.features.literature.article import (
+        ArticleClient as ArticleClient,
+        BatchArticleItem as BatchArticleItem,
+        BatchArticleResult as BatchArticleResult,
+    )
     from pyeuropepmc.features.literature.ftp_downloader import FTPDownloader as FTPDownloader
+    from pyeuropepmc.features.literature.grants import (
+        Grant as Grant,
+        GrantsClient as GrantsClient,
+        GrantSearchResult as GrantSearchResult,
+        Investigator as Investigator,
+    )
     from pyeuropepmc.features.literature.search import SearchClient as SearchClient
     from pyeuropepmc.features.literature.search_parser import EuropePMCParser as EuropePMCParser
     from pyeuropepmc.features.search.unified_search import UnifiedSearch as UnifiedSearch

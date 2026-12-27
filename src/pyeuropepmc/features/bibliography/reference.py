@@ -240,24 +240,18 @@ class ReferenceResolver:
         ref = Reference(source="crossref")
         ref.doi = doi
         ref.title = self._clean_str(data.get("title"))
-        ref.year = self._extract_year(data)
+        ref.year = self._safe_int((data.get("publication_date") or "")[:4])
         ref.journal = self._clean_str(data.get("journal"))
         ref.volume = self._clean_str(data.get("volume"))
         ref.issue = self._clean_str(data.get("issue"))
-        ref.pages = self._clean_str(data.get("pages"))
+        ref.pages = self._clean_str(data.get("page"))
         ref.publisher = self._clean_str(data.get("publisher"))
 
         authors = data.get("authors", [])
         if isinstance(authors, list):
-            ref.authors = [
-                f"{a.get('family', '')}, {a.get('given', '')}".strip(", ")
-                if isinstance(a, dict)
-                else str(a)
-                for a in authors
-            ]
+            ref.authors = [self._format_crossref_author(a) for a in authors]
 
         ref.abstract = self._clean_str(data.get("abstract"))
-        ref.url = data.get("url")
 
         # Determine entry type
         ctype = data.get("type", "")
@@ -268,18 +262,9 @@ class ReferenceResolver:
     def _search_crossref(self, query: str, limit: int = 5) -> list[Reference]:
         """Search CrossRef by title/author."""
         client = self._get_crossref_client()
-        results = client.search(query, rows=limit)
         refs: list[Reference] = []
-
-        items = (
-            results
-            if isinstance(results, list)
-            else results.get("message", {}).get("items", [])
-            if isinstance(results, dict)
-            else []
-        )
-        for item in items[:limit]:
-            doi = item.get("DOI", "") if isinstance(item, dict) else ""
+        for item in client.search(query, rows=limit):
+            doi = item.get("DOI")
             if doi:
                 ref = self.resolve_doi(doi)
                 if ref:
@@ -299,63 +284,45 @@ class ReferenceResolver:
             self._search_client = SearchClient()
         return self._search_client
 
+    def _search_papers(self, query: str, limit: int) -> list[dict[str, Any]]:
+        """Return the hits of a Europe PMC JSON search."""
+        response = self._get_search_client().search(query, pageSize=limit, resultType="core")
+        if not isinstance(response, dict):
+            raise TypeError(
+                f"Europe PMC search returned {type(response).__name__}, expected a JSON object"
+            )
+        papers: list[dict[str, Any]] = response.get("resultList", {}).get("result", [])
+        return papers
+
     def _resolve_via_pmc(self, query: str) -> Reference | None:
         """Resolve via Europe PMC search."""
-        client = self._get_search_client()
-        results = client.search(query, pageSize=1)
-        papers = (
-            results.get("results", [])
-            if isinstance(results, dict)
-            else list(results)[:1]
-            if results
-            else []
-        )
-        if not papers:
-            return None
-
-        paper = papers[0] if isinstance(papers, list) else papers
-        if isinstance(paper, dict):
-            ref = Reference(source="europe_pmc")
-            ref.title = paper.get("title")
-            ref.doi = paper.get("doi")
-            ref.pmid = paper.get("pmid")
-            ref.pmcid = paper.get("pmcid")
-            ref.year = self._safe_int(paper.get("pubYear"))
-            ref.journal = paper.get("journalTitle")
-            ref.volume = paper.get("journalVolume")
-            ref.issue = paper.get("journalIssue")
-            ref.pages = paper.get("pageInfo")
-            ref.authors = self._parse_author_string(paper.get("authorString", ""))
-            ref.abstract = paper.get("abstractText")
-            ref.url = paper.get("fullTextUrl")
-            ref.entry_type = "article"
-            return ref
-        return None
+        papers = self._search_papers(query, 1)
+        return self._paper_to_reference(papers[0]) if papers else None
 
     def _search_pmc(self, query: str, limit: int = 5) -> list[Reference]:
         """Search Europe PMC by title/author."""
-        client = self._get_search_client()
-        results = client.search(query, pageSize=limit)
-        papers = (
-            results.get("results", [])
-            if isinstance(results, dict)
-            else list(results)[:limit]
-            if results
-            else []
+        return [self._paper_to_reference(p) for p in self._search_papers(query, limit)]
+
+    def _paper_to_reference(self, paper: dict[str, Any]) -> Reference:
+        """Map a Europe PMC ``resultType=core`` record to a Reference."""
+        journal_info = paper.get("journalInfo", {})
+        urls = paper.get("fullTextUrlList", {}).get("fullTextUrl", [])
+        return Reference(
+            source="europe_pmc",
+            entry_type="article",
+            title=paper.get("title"),
+            doi=paper.get("doi"),
+            pmid=paper.get("pmid"),
+            pmcid=paper.get("pmcid"),
+            year=self._safe_int(paper.get("pubYear")),
+            journal=journal_info.get("journal", {}).get("title"),
+            volume=journal_info.get("volume"),
+            issue=journal_info.get("issue"),
+            pages=paper.get("pageInfo"),
+            authors=self._parse_author_string(paper.get("authorString", "")),
+            abstract=paper.get("abstractText"),
+            url=urls[0].get("url") if urls else None,
         )
-        refs: list[Reference] = []
-        for paper in papers:
-            if isinstance(paper, dict):
-                ref = Reference(source="europe_pmc")
-                ref.title = paper.get("title")
-                ref.doi = paper.get("doi")
-                ref.pmid = paper.get("pmid")
-                ref.pmcid = paper.get("pmcid")
-                ref.year = self._safe_int(paper.get("pubYear"))
-                ref.journal = paper.get("journalTitle")
-                ref.authors = self._parse_author_string(paper.get("authorString", ""))
-                refs.append(ref)
-        return refs
 
     # ------------------------------------------------------------------
     # Helpers
@@ -378,25 +345,21 @@ class ReferenceResolver:
             return None
 
     @staticmethod
-    def _extract_year(data: dict[str, Any]) -> int | None:
-        """Extract year from CrossRef date fields."""
-        for key in ("published_print", "published_online", "issued", "created"):
-            date = data.get(key, data.get(f"_{key}"))
-            if isinstance(date, dict):
-                parts = date.get("date-parts", [])
-                if parts and len(parts[0]) > 0:
-                    try:
-                        return int(parts[0][0])
-                    except (ValueError, IndexError):
-                        pass
-        return None
+    def _format_crossref_author(author: Any) -> str:
+        """Format a CrossRef author as ``Family, Given``."""
+        if not isinstance(author, dict):
+            return str(author)
+        if not author.get("family"):
+            # Organisations have a name only.
+            return str(author.get("name", ""))
+        return f"{author['family']}, {author.get('given', '')}".strip(", ")
 
     @staticmethod
     def _parse_author_string(author_str: str) -> list[str]:
         """Parse a Europe PMC author string into a list of names."""
         if not author_str:
             return []
-        return [a.strip() for a in author_str.split(",") if a.strip()]
+        return [a.strip() for a in author_str.rstrip(".").split(",") if a.strip()]
 
     @staticmethod
     def _crossref_type_to_bibtex(ctype: str) -> str:
