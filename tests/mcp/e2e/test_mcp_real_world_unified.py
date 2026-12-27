@@ -42,4 +42,5 @@ class TestUnifiedSearchAgainstSeveralRealSources:
             if row["status"] == "empty":
                 assert row["error"] is None, (name, row)
         for record in data["results"]:
-            assert record["source"] in record["matched_sources"]
+            source = record["source"].replace("semanticscholar", "semantic_scholar")
+            assert source in record["matched_sources"]

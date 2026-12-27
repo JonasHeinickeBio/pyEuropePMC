@@ -1,6 +1,6 @@
 # Metadata enrichment
 
-`PaperEnricher` looks up a paper in Europe PMC and several scholarly APIs and merges their answers into one metadata record. This guide covers installation, configuration, the result format, batch enrichment, the individual source clients and the rules for merging conflicting values.
+`PaperEnricher` looks up a paper in Europe PMC and several scholarly APIs and merges their answers into one metadata record. This guide covers installation, configuration, the result format, batch enrichment, the individual source clients and the rules for merging conflicting values. The [PaperEnricher reference](../api/paper-enricher.md) lists the methods and errors.
 
 ## Installation
 
@@ -177,7 +177,7 @@ All clients below are importable from `pyeuropepmc.features.enrich`. Every resul
 | `SemanticScholarClient` | `(rate_limit_delay=1.2, timeout=15, cache_config=None, api_key=None)` | DOI, or `semantic_scholar_id=` | See [Semantic Scholar](#semantic-scholar) |
 | `RorClient` | `(email=None, client_id=None, cache_config=None, rate_limit_delay=1.0)` | ROR ID or ROR URL | Organisation record |
 | `DataCiteClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None, email=None)` | DOI | DataCite record |
-| `OrcidClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None)` | ORCID iD | See [ORCID and NIH iCite clients](../features/orcid.md) |
+| `OrcidClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None, access_token=None)` | ORCID iD | See [ORCID and NIH iCite clients](../features/orcid.md) |
 
 ## Semantic Scholar
 
@@ -206,6 +206,8 @@ with SemanticScholarClient(api_key=None) as s2:
 | `search_papers(query, limit=100, use_cache=True, bulk=False, **filters)` | `list[dict]` | Filters: `year`, `venue`, `fieldsOfStudy`, `minCitationCount`, `publicationDateOrYear`. `bulk=True` uses the bulk search endpoint, which does not rank by relevance. Errors return `[]`. |
 | `get_recommendations_for_paper(paper_id, limit=None, fields=None, use_cache=True)` | `list[dict]` | `limit` is capped at 500. An invalid paper ID raises `ValueError`; API errors return `[]`. |
 | `get_recommendations_for_papers(positive_paper_ids, negative_paper_ids=None, limit=None, fields=None, use_cache=True)` | `list[dict]` | An empty `positive_paper_ids`, an invalid ID, or an ID in both lists raises `ValueError`; API errors return `[]`. IDs may contain letters, digits, `:`, `.`, `/`, `_` and `-`. |
+
+With `cache_config=CacheConfig(enabled=True)`, the client caches non-empty results of these methods; `use_cache=False` skips the cache for one call. A search with `limit` above 100 is only cached when it returns `limit` papers, since a later page that fails leaves a shorter list.
 
 `search_papers()` returns up to `limit` papers, at most 1000; a larger `limit` is reduced to 1000. Semantic Scholar serves 100 papers per request, so a `limit` above 100 makes one request per further 100 papers.
 

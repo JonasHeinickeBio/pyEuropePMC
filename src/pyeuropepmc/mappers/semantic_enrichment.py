@@ -8,6 +8,7 @@ citation networks, collaboration networks, and institutional hierarchies.
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -250,7 +251,8 @@ def build_institutional_hierarchies(dataset: Any, named_graph_uris: dict[str, An
 
     # Create institution entities and hierarchies
     for inst_name, members in institution_members.items():
-        inst_uri = EX[f"institution/{hash(inst_name) % 10000}"]
+        digest = hashlib.sha256(inst_name.encode("utf-8")).hexdigest()[:16]
+        inst_uri = EX[f"institution/{digest}"]
         dataset.graph(institutions_context).add((inst_uri, RDF.type, ORG.Organization))
         dataset.graph(institutions_context).add((inst_uri, EX.name, Literal(inst_name)))
 

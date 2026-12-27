@@ -1,7 +1,7 @@
 """Multi-source literature search clients.
 
 This slice provides pluggable clients for searching literature
-from multiple sources (PubMed, arXiv, ClinicalTrials.gov, CORE, DBLP,
+from multiple sources (PubMed, arXiv, bioRxiv, medRxiv, ClinicalTrials.gov, CORE, DBLP,
 DOAJ, HAL, Zenodo) with a unified interface and automatic deduplication.
 
 Clients are imported lazily (PEP 562): ``from pyeuropepmc.features.search
@@ -25,6 +25,8 @@ _LAZY = {
     "load_source": "pyeuropepmc.features.search.registry:load_source",
     "translate_query": "pyeuropepmc.features.search.query_translation:translate_query",
     "ArxivClient": "pyeuropepmc.features.search.sources.arxiv:ArxivClient",
+    "BioRxivClient": "pyeuropepmc.features.search.sources.biorxiv:BioRxivClient",
+    "MedRxivClient": "pyeuropepmc.features.search.sources.biorxiv:MedRxivClient",
     "ClinicalTrialsClient": (
         "pyeuropepmc.features.search.sources.clinicaltrials:ClinicalTrialsClient"
     ),
@@ -55,6 +57,10 @@ if TYPE_CHECKING:
         source_capabilities as source_capabilities,
     )
     from pyeuropepmc.features.search.sources.arxiv import ArxivClient as ArxivClient
+    from pyeuropepmc.features.search.sources.biorxiv import (
+        BioRxivClient as BioRxivClient,
+        MedRxivClient as MedRxivClient,
+    )
     from pyeuropepmc.features.search.sources.clinicaltrials import (
         ClinicalTrialsClient as ClinicalTrialsClient,
     )
