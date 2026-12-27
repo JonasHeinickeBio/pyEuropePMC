@@ -90,6 +90,18 @@ All notable changes to PyEuropePMC are documented here.
   run successfully, does not copy such a result to the global state, sets `completed_at` only for
   completed steps and reports `steps_skipped`. An agent result with an `error` and no `status` now
   stops the run.
+- The ME/CFS readiness demo (`examples/07-advanced/`) now deletes only its
+  `checkpoint.json` when clearing the checkpoint cache, not the whole cache
+  directory, and `--cache-dir ""` disables caching as its help text says.
+- Scripts under `examples/` find `src/`, the test fixtures and the download
+  directory from their own location, so they no longer depend on the current
+  working directory; `codescene_analysis.sh` changes to the repository root first.
+- `examples/scripts/enhanced_rdf_example.py` imported a function that does not
+  exist. It now converts its sample search results with `convert_search_to_rdf`.
+- `examples/scripts/local_test.py` runs from the repository root and uses the
+  current module imports and test directories.
+- `examples/scripts/download_fixtures.py` imports `FullTextClient` from
+  `pyeuropepmc`; the module it used no longer exists.
 
 ### Added
 
