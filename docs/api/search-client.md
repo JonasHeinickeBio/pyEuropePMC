@@ -263,7 +263,9 @@ with SearchClient(cache_config=CacheConfig(enabled=True, ttl=3600)) as client:
 | `SEARCH002` | Page size outside 1 to 1000 |
 | `SEARCH003` | The response was not valid JSON, or an unexpected error occurred |
 | `SEARCH004` | Unsupported `format` |
-| `NET001` | The request failed, including HTTP error responses |
+| `AUTH401`, `RATE429`, `HTTP…` | HTTP error response with status 401, 429 or another [mapped status](../reference/error-codes.md#http-status-http); `error.context["status_code"]` holds the status |
+| `NET001` | Network error, timeout, or an HTTP status without a code of its own |
+| `FULL007` | The client is closed |
 
 ```python
 from pyeuropepmc import EuropePMCError, SearchClient

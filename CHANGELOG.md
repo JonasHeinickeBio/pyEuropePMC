@@ -117,6 +117,11 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich:** the enrichment `UnpaywallClient` quotes `#`, `?` and spaces in DOIs, and keeps a record
   whose `oa_locations` is `null`. `UnpaywallClient.lookup_by_doi` raises `UnpaywallError` for a blank
   DOI and for a response that is not JSON.
+- **search:** a failed request keeps the code for its HTTP status. `SearchClient` raised `SearchError` with
+  `NET001` for every HTTP error, so a 404, a 429 and a server error looked the same. The error code is now
+  `HTTP404`, `RATE429`, `HTTP500` and so on, `context["status_code"]` holds the status, and network errors
+  and timeouts stay `NET001`. A closed client gives `FULL007`. Code that compares `error_code` with
+  `NET001` to catch HTTP errors has to be updated.
 
 ### Added
 

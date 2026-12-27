@@ -291,7 +291,7 @@ with SearchClient() as client:
 - the query fails the local check in `SearchClient.validate_query()`: empty, shorter than two characters, an odd number of double quotes, or more than 30% special characters (error code `SEARCH001`);
 - `pageSize` is outside 1 to 1000 (`SEARCH002`);
 - `format` is not a supported value (`SEARCH004`);
-- the request fails, including HTTP error responses (for example `NET001`).
+- the request fails. An HTTP error response gives the code for its status, such as `HTTP404` or `RATE429`, with the status in `error.context["status_code"]`; a network error or timeout gives `NET001`.
 
 The error code is available as `error.error_code`. All exceptions raised by the package derive from `PyEuropePMCError` in `pyeuropepmc.core.exceptions`. `search_all()` and `search_ids_only()` raise the same errors as `search()`.
 
