@@ -198,6 +198,12 @@ All notable changes to PyEuropePMC are documented here.
   `cache_dir` you pass. The default directory, `pyeuropepmc_cache` in the system temporary
   directory, is also closed to other users (mode 0700); its entries are kept. A cache that
   several accounts shared on purpose no longer uses the disk layer. Not checked on Windows.
+- **cli:** a `.env` file found in the current directory or a parent sets only known API keys,
+  contact e-mails and a few options. `OPENAI_BASE_URL`, proxy and CA-bundle variables, the
+  `PYEUROPEPMC_MCP_*` server settings and any other name are ignored with a warning. Set them in
+  the environment or in `~/.config/pyeuropepmc/.env`, which may set any variable as before.
+- **ui:** `pyeuropepmc claim serve` and `python -m pyeuropepmc.ui.app` no longer let Flask load
+  `.env` or `.flaskenv` files. Both read `.env` with the rules above.
 
 ### Changed
 
