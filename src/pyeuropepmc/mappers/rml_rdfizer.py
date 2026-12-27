@@ -262,6 +262,8 @@ class RMLRDFizer:
                 return {k: filter_none(v) for k, v in obj.items() if v is not None}
             elif isinstance(obj, list):
                 return [filter_none(item) for item in obj]
+            elif isinstance(obj, bool):
+                return "true" if obj else "false"
             else:
                 # Convert all values to strings for RML processing
                 return str(obj)

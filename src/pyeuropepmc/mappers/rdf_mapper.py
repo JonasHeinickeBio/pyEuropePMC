@@ -968,8 +968,9 @@ class RDFMapper:
         # Bind namespaces from configuration to ensure proper prefixes
         self._bind_namespaces(g)
 
-        # Use TriG format for Dataset (named graphs), Turtle for regular Graph
-        actual_format = "trig" if hasattr(g, "graphs") else format
+        # Use TriG format for Dataset (named graphs), Turtle for regular Graph.
+        # JSON-LD can express named graphs itself.
+        actual_format = "trig" if hasattr(g, "graphs") and format != "json-ld" else format
 
         if destination:
             g.serialize(destination=destination, format=actual_format)
