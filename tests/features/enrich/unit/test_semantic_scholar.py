@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from pyeuropepmc.cache.cache import CacheConfig
 from pyeuropepmc.features.enrich.sources.semantic_scholar import SemanticScholarClient
 from pyeuropepmc.utils.dependencies import is_dependency_available
 
@@ -92,3 +93,76 @@ class TestSemanticScholarRecommendations:
             "649def34f8be52c8b66281af98ae884c09aef38b", limit=0
         )
         assert result == []
+
+
+PAPER_ID = "649def34f8be52c8b66281af98ae884c09aef38b"
+
+CACHED_CALLS = [
+    ("get_paper", "enrich", ("10.1234/a",), {"title": "A"}),
+    ("get_papers", "enrich_batch", (["10.1234/a"],), [{"s2_paper_id": "p1"}]),
+    ("get_author", "enrich_author", ("1741101",), {"name": "A"}),
+    ("search_paper", "search_papers", ("CRISPR",), [{"title": "A"}]),
+    ("get_recommendations", "get_recommendations_for_paper", (PAPER_ID,), [{"title": "A"}]),
+    (
+        "get_recommendations_from_lists",
+        "get_recommendations_for_papers",
+        ([PAPER_ID],),
+        [{"title": "A"}],
+    ),
+]
+
+
+def _caching_client() -> SemanticScholarClient:
+    client = SemanticScholarClient(rate_limit_delay=0, cache_config=CacheConfig(enabled=True))
+    client._pro_client = MagicMock()
+    return client
+
+
+class TestSemanticScholarCache:
+    @pytest.mark.parametrize("pro_method, method, args, response", CACHED_CALLS)
+    def test_second_call_is_served_from_the_cache(
+        self, pro_method, method, args, response
+    ) -> None:
+        client = _caching_client()
+        request = getattr(client._pro_client, pro_method)
+        request.return_value = response
+
+        first = getattr(client, method)(*args)
+        second = getattr(client, method)(*args)
+
+        assert second == first
+        assert request.call_count == 1
+
+    @pytest.mark.parametrize("pro_method, method, args, response", CACHED_CALLS)
+    def test_use_cache_false_requests_again(self, pro_method, method, args, response) -> None:
+        client = _caching_client()
+        request = getattr(client._pro_client, pro_method)
+        request.return_value = response
+
+        getattr(client, method)(*args)
+        getattr(client, method)(*args, use_cache=False)
+
+        assert request.call_count == 2
+
+    def test_changing_a_result_does_not_change_the_cache(self) -> None:
+        client = _caching_client()
+        client._pro_client.get_paper.return_value = {"title": "A"}
+
+        client.enrich("10.1234/a")["title"] = "changed"
+        client.enrich("10.1234/a")["title"] = "changed"
+
+        assert client.enrich("10.1234/a") == {"title": "A"}
+
+    def test_search_cut_short_after_the_first_page_is_not_cached(self) -> None:
+        client = _caching_client()
+        client._pro_client.search_paper.return_value = [{"title": "A"}] * 100
+
+        client.search_papers("CRISPR", limit=200)
+        client.search_papers("CRISPR", limit=200)
+
+        assert client._pro_client.search_paper.call_count == 2
+
+
+def test_api_key_is_not_set_as_a_bearer_header() -> None:
+    client = SemanticScholarClient(rate_limit_delay=0, api_key="test-key")
+    assert "Authorization" not in client.session.headers

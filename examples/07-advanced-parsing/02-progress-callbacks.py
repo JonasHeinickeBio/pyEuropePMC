@@ -30,6 +30,8 @@ except ImportError:
 # PyEuropePMC imports
 from pyeuropepmc import FullTextClient, ProgressInfo
 
+DOWNLOADS_DIR = Path(__file__).resolve().parents[1] / "downloads"
+
 
 class ProgressTracker:
     """Enhanced progress tracker with multiple visualization options."""
@@ -147,7 +149,7 @@ def demo_basic_progress():
         "PMC7654321",  # Another likely failure
     ]
 
-    output_dir = Path("examples/downloads/progress_demo_basic")
+    output_dir = DOWNLOADS_DIR / "progress_demo_basic"
 
     print(f"Downloading {len(pmcids)} articles to {output_dir}")
     print("Using simple progress callback with 2-second intervals")
@@ -186,7 +188,7 @@ def demo_detailed_progress():
         "PMC8888888",
     ]
 
-    output_dir = Path("examples/downloads/progress_demo_detailed")
+    output_dir = DOWNLOADS_DIR / "progress_demo_detailed"
 
     print(f"Downloading {len(pmcids)} articles to {output_dir}")
     print("Using detailed progress callback with 1-second intervals")
@@ -226,7 +228,7 @@ def demo_enhanced_progress():
         "PMC6666666",
     ]
 
-    output_dir = Path("examples/downloads/progress_demo_enhanced")
+    output_dir = DOWNLOADS_DIR / "progress_demo_enhanced"
 
     print(f"Downloading {len(pmcids)} articles to {output_dir}")
     print("Using enhanced progress tracker with visual bars")
@@ -266,7 +268,7 @@ def demo_xml_progress():
         "PMC1234567",
     ]
 
-    output_dir = Path("examples/downloads/progress_demo_xml")
+    output_dir = DOWNLOADS_DIR / "progress_demo_xml"
 
     print(f"Downloading {len(pmcids)} XML articles to {output_dir}")
 
@@ -304,7 +306,7 @@ def demo_progress_statistics():
         "PMC8888888",  # Will likely fail
     ]
 
-    output_dir = Path("examples/downloads/progress_demo_stats")
+    output_dir = DOWNLOADS_DIR / "progress_demo_stats"
 
     print(f"Downloading {len(pmcids)} articles for statistics demo")
 

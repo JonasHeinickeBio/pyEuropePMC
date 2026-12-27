@@ -167,7 +167,7 @@ class TestMarkdown:
             == "*Fig 1: c*"
         )
         assert ft.block_to_markdown({"type": "list", "items": ["a", {"text": "b"}]}) == "- a\n- b"
-        assert ft.block_to_markdown({"type": "code", "text": "x"}) == "x"
+        assert ft.block_to_markdown({"type": "code", "text": "x"}) == "```\nx\n```"
         assert ft.block_to_markdown({"type": "formula"}) == ""
 
 
