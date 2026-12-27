@@ -61,6 +61,8 @@ All notable changes to PyEuropePMC are documented here.
   criteria and a different paper list returned the first list's screening.
 - **benchmark:** the Hugging Face download fetches the files that match the dataset's `filename_glob`.
   It always asked for `*.nxml`, so `PLOS_1000`, whose articles are `.xml`, downloaded no articles.
+- **claims:** the interactive review prints its summary table. The `total` row has no style, and the
+  empty Rich tags raised `MarkupError` before the first claim was shown.
 
 ### Added
 
