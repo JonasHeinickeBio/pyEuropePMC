@@ -140,6 +140,10 @@ All notable changes to PyEuropePMC are documented here.
   PMC for them in groups of 50 and returns one item per input, in input order, with a status of
   `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
   offline example in `examples/03-article-client/02-batch-metadata.py`.
+- **search:** `UnifiedSearch.search(diagnostics=True)` adds `provenance` to every merged record, a
+  `{"source", "source_id"}` for each input record merged into it, and `successful_sources` and
+  `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
+  merged by title similarity alone. Without `diagnostics` the result is unchanged.
 
 ### Security
 
