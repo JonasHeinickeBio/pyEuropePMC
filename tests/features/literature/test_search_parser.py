@@ -1147,6 +1147,17 @@ class TestExtractPublicationMetadata:
 class TestCreatePaperEntity:
     """Tests for comprehensive PaperEntity creation."""
 
+    def test_grant_award_id_is_kept(self) -> None:
+        """The grantId of a search result becomes GrantEntity.award_id."""
+        result = {
+            "title": "Funded article",
+            "grantsList": {"grant": [{"grantId": "P30 CA008748", "agency": "NCI NIH HHS"}]},
+        }
+        paper, _ = EuropePMCParser.create_paper_entity_from_result(result)
+        assert paper.grants is not None
+        assert paper.grants[0].award_id == "P30 CA008748"
+        assert paper.grants[0].funding_source == "NCI NIH HHS"
+
     FULL_RESULT: dict[str, Any] = {
         "doi": "10.1234/test.2024.001",
         "pmcid": "PMC1234567",

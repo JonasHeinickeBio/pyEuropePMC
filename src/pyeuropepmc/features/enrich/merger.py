@@ -92,6 +92,8 @@ SOURCE_PRIORITY: dict[str, int] = {
     "icite": 65,
     "unpaywall": 60,
     "arxiv": 50,
+    "biorxiv": 50,
+    "medrxiv": 50,
     "core": 45,
     "doaj": 40,
     "hal": 40,
@@ -786,11 +788,21 @@ def _canonical_score(
     return (lic, doc, src)
 
 
+# "index", "toc" and "contents" are common words in paper titles, so they count
+# only when the title holds nothing but index or volume wording. The pattern is
+# compiled with re.VERBOSE.
 _NON_PAPER_PATTERNS = re.compile(
     r"""
-    \b(table\s+of\s+contents|toc)\b |
-    \b(subject\s+)?index\b |
-    ^contents\b |
+    ^\W*
+    (?:contents|
+       (?:(?:subject|author|keyword|name|cumulative|annual|volume|issue|and|\d+)\b\W+)*
+       (?:table\s+of\s+contents|toc|index))\b
+    (?:\W+(?:to|of|for|and|volumes?|vols?|issues?|no|numbers?|authors?|subjects?|continued|
+        jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|
+        sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|\d+)\b)*
+    \W*$ |
+    ^\W*(?:table\s+of\s+contents\b|contents\s*:) |
+    (?:[:|–—]|\s-)\s*(?:table\s+of\s+contents|(?:subject|author)\s+index)\W*$ |
     \beditorial\s+board\b |
     \b(instructions|information)\s+for\s+authors\b |
     \bcover\s+(page|image)\b |
@@ -1218,12 +1230,17 @@ def _merge_two_papers(
     """Merge two paper dicts, preferring the better values from each."""
     merged = dict(kept)
 
+    # ``provenance`` lists the input records behind a paper: the two add up instead of competing
+    listed = [p["provenance"] for p in (kept, removed) if isinstance(p.get("provenance"), list)]
+    if listed:
+        merged["provenance"] = [entry for entries in listed for entry in entries]
+
     # Initialise provenance tracking if requested
     if keep_provenance and "_provenance" not in merged:
         merged["_provenance"] = {}
 
     for key in removed:
-        if key == "_provenance":
+        if key == "_provenance" or (key == "provenance" and listed):
             continue
         if key not in merged or merged[key] is None:
             merged[key] = removed[key]
@@ -1645,8 +1662,8 @@ class LiteratureMerger:
                 keep_provenance=cfg.keep_provenance,
             )
 
-        # Build result list
-        result = [papers[i] for i in sorted(kept_indices)]
+        # Untitled papers never enter the comparison, so keep everything not removed
+        result = [p for i, p in enumerate(papers) if i not in removed_map]
         return result, report
 
     def _apply_merges(

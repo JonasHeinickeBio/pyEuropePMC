@@ -142,7 +142,7 @@ Creative Commons licences are recognised in the usual spellings, for example `cc
 
 ```text
 europepmc 110, pubmed 100, crossref 90, openalex 80, semanticscholar 70, icite 65, unpaywall 60,
-arxiv 50, core 45, doaj 40, hal 40, zenodo 35, dblp 30, clinicaltrials 30, unknown 10
+arxiv 50, biorxiv 50, medrxiv 50, core 45, doaj 40, hal 40, zenodo 35, dblp 30, clinicaltrials 30, unknown 10
 ```
 
 Pass `DedupConfig(source_priority={...})` to change it. `UnifiedSearch` raises its primary source above all others.

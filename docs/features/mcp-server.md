@@ -108,6 +108,8 @@ The sample metrics need `pip install "pyeuropepmc[analytics]"` (pandas and numpy
 
 `export_papers` writes BibTeX, RIS, CSL-JSON, CSV, JSON or Markdown for a search `query` or a list of `ids`. Nothing is written to disk; the text comes back in the response.
 
+In CSV, a text value that a spreadsheet would read as a formula starts with an apostrophe. In Markdown tables and in the Markdown full text of `get_paper_fulltext`, text from the record or article is escaped with backslashes and code blocks are fenced; DOIs stay as they are.
+
 ```text
 export_papers  query="malaria AND TITLE:vaccine", format="bibtex", limit=50
 export_papers  ids=["16004729", "PMC5321187", "10.1038/s41579-019-0296-0"], format="ris"
@@ -123,6 +125,8 @@ get_paper_fulltext       pmcid="PMC5321187", format="sections", sections=["Metho
 ```
 
 `format` is `markdown`, `sections` (typed blocks) or `outline`. `max_chars` cuts the text at a block boundary and sets `truncated`, so a long paper fits in one response. `get_papers_fulltext_batch` reads up to 20 papers within a size budget and reports each paper's status (`ok`, `not_open_access`, `not_in_pmc`, `no_matching_section`, `skipped_budget`, ...).
+
+`fulltext_index_query` searches the server's local [full-text index](fulltext-index.md), by default `~/.pyeuropepmc/fts_index.db`. Its `index_path` argument can name another index inside `~/.pyeuropepmc` (or `:memory:`); paths that resolve outside that directory are refused.
 
 Europe PMC serves full-text XML only for papers in its open-access set. For any other paper, `find_open_access` asks Unpaywall where a free copy is (publisher, repository or preprint) and returns the best link, the licence and a few alternatives.
 
@@ -264,6 +268,28 @@ The sources run at the same time, so asking for all of them costs about as much 
 **Failures.** Semantic Scholar did not know the DOI-only paper and answered "not found" in all 9 calls for it, which shows up as `error` in `sources` and does not affect the rest. No rate limit (HTTP 429) occurred in these calls without an API key; if one does, the source shows `error` with the reason and the record is partial.
 
 **Cost control.** Pass `sources` to leave out sources you do not need, keep `ror_details` off unless you want an institution's place or website, and lower `time_budget` for an interactive answer. A slow request that misses the budget keeps its worker thread until it ends; each enricher allows at most four requests per source in flight, so repeated calls against a stalled service queue up, and are reported as `timeout`, instead of starting more threads.
+
+## Startup cost
+
+Importing the server does not load LangChain or the OpenAI SDK. The first call of a tool that needs an LLM loads them, so that call is slower and the process grows by about what is shown below. An install without the `agentic` extra never loads them.
+
+Measured on 25 December 2026 with `benchmarks/benchmark_mcp_startup.py` on one Linux server, Python 3.10, all extras installed; medians of 11 fresh processes, before and after the LLM libraries were made to load on first use:
+
+| `import pyeuropepmc.mcp.server` | before | after |
+|---|---|---|
+| import time | 1.61 s | 0.89 s |
+| loaded modules | 2014 | 972 |
+| peak resident memory | 112.5 MB | 71.1 MB |
+
+```mermaid
+xychart-beta
+    title "Peak resident memory after import (MB)"
+    x-axis ["python", "pyeuropepmc", "mcp.server", "MCP server before", "MCP server after"]
+    y-axis "MB" 0 --> 120
+    bar [7.1, 25.8, 53.8, 112.5, 71.1]
+```
+
+To measure your own install, run `python benchmarks/benchmark_mcp_startup.py` from a checkout.
 
 ## When something fails
 
