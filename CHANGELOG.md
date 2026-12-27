@@ -6,6 +6,14 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Fixed
 
+- **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
+  because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
+  type or tag is given (100 results were requested), and a list of tags is sent as separate filters
+  instead of one tag joined with spaces.
+- **enrich:** `ICiteClient` reads `field_citation_rate`, the name the iCite API uses;
+  `field_citation_ratio` was always `None` for live responses.
+- **enrich:** `DataCiteClient` keeps the `media` relationship, a single object in the DataCite
+  response; it came out as an empty list.
 - **cli:** `claim verify --output json` writes only the JSON document to stdout. The text preview and
   the "LLM: enabled" line came before it, so the output could not be parsed. `--output quiet` no
   longer prints the "LLM: enabled" line either.
