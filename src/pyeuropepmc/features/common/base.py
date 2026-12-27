@@ -161,7 +161,7 @@ class BaseHTTPClient:
             else:
                 # For APIs with dedicated email header
                 self.session.headers.update({header: email})
-            logger.info(f"Enabled polite pool with email: {email}")
+            logger.info("Enabled polite pool with a contact address")
 
     # ------------------------------------------------------------------
     # Context manager

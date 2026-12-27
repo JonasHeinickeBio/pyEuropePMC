@@ -18,6 +18,12 @@ import time
 from typing import Any
 
 from pyeuropepmc.cache.cache import CacheConfig
+from pyeuropepmc.features.citations.graph import (
+    CitationEdge,
+    CitationGraph,
+    CitationNode,
+    TraversalFailure,
+)
 from pyeuropepmc.features.enrich.merger import (
     DedupConfig,
     DedupMode,
@@ -207,6 +213,123 @@ class CitationWalker:
 
         return results, MergeReport(total_input=len(results), total_output=len(results))
 
+    def walk_graph(
+        self,
+        identifier: str,
+        strategy: str = SnowballingStrategy.FORWARD,
+        max_papers: int = 100,
+        max_depth: int = 1,
+        min_citations: int = 0,
+    ) -> CitationGraph:
+        """
+        Walk the citation graph from a seed paper and keep its edges.
+
+        Parameters are those of :meth:`snowball`. The walk is breadth-first, and
+        ``max_papers`` does not count the seed. Papers that share a DOI, PMID or
+        PMCID, and contradict on none of them, become one node unless the walker
+        was created with ``skip_dedup=True``.
+
+        Parameters
+        ----------
+        identifier : str
+            Seed paper identifier (DOI, PMID, or S2 paperId).
+        strategy : str
+            ``"forward"``, ``"backward"`` or ``"both"``.
+        max_papers : int, optional
+            Maximum number of papers besides the seed (default: 100).
+        max_depth : int, optional
+            As in :meth:`snowball`: 0 follows one step, 1 follows two.
+        min_citations : int, optional
+            Minimum citation count filter (default: 0 = no filter).
+
+        Returns
+        -------
+        CitationGraph
+            Nodes, edges and the requests that failed.
+
+        Raises
+        ------
+        ValueError
+            If ``strategy`` is not one of the three values.
+        """
+        directions = {
+            SnowballingStrategy.FORWARD: ["citations"],
+            SnowballingStrategy.BACKWARD: ["references"],
+            SnowballingStrategy.BOTH: ["citations", "references"],
+        }.get(strategy)
+        if directions is None:
+            raise ValueError(f"Unknown snowballing strategy: {strategy!r}")
+
+        graph = CitationGraph(strategy=strategy)
+        seed = self._resolve_seed(identifier)
+        s2_id = (seed.get("s2_paper_id") or seed.get("paperId")) if seed else None
+        if not seed or not s2_id:
+            graph.failures.append(
+                TraversalFailure(identifier, "seed", 0, "Could not resolve seed paper")
+            )
+            return graph
+
+        ext_ids = seed.get("external_ids") or seed.get("externalIds") or {}
+        graph.seed_id = s2_id
+        nodes = {
+            s2_id: CitationNode(
+                id=s2_id,
+                depth=0,
+                title=seed.get("title"),
+                doi=(ext_ids.get("DOI") or "").lower() or None,
+                pmid=ext_ids.get("PubMed"),
+                pmcid=ext_ids.get("PubMedCentral"),
+                year=seed.get("year"),
+                citation_count=seed.get("citation_count", seed.get("citationCount")),
+            )
+        }
+        # Paper ID as returned by the API -> ID of the node that stands for it.
+        aliases = {s2_id: s2_id}
+        edges: dict[tuple[str, str], CitationEdge] = {}
+
+        for direction in directions:
+            label = (
+                SnowballingStrategy.FORWARD
+                if direction == "citations"
+                else SnowballingStrategy.BACKWARD
+            )
+            frontier = [s2_id]
+            queued = {s2_id}
+            for depth in range(1, max_depth + 2):
+                next_frontier: list[str] = []
+                for current in frontier:
+                    if len(nodes) > max_papers:
+                        graph.truncated = True
+                        break
+                    try:
+                        papers = self._request_direction(current, direction)
+                    except Exception as e:
+                        logger.warning("Failed to fetch %s for %s: %s", direction, current, e)
+                        graph.failures.append(TraversalFailure(current, label, depth, str(e)))
+                        continue
+
+                    for paper_data in papers:
+                        node_id = self._add_node(
+                            graph, nodes, aliases, paper_data, depth, max_papers, min_citations
+                        )
+                        if node_id is None:
+                            continue
+                        source, target = (
+                            (node_id, current) if direction == "citations" else (current, node_id)
+                        )
+                        if source != target:
+                            edges.setdefault(
+                                (source, target), CitationEdge(source, target, label, depth)
+                            )
+                        if node_id not in queued:
+                            queued.add(node_id)
+                            next_frontier.append(node_id)
+                frontier = next_frontier
+
+        graph.nodes = list(nodes.values())
+        graph.edges = list(edges.values())
+        return graph
+
     def get_citations(
         self,
         identifier: str,
@@ -331,7 +454,21 @@ class CitationWalker:
         offset: int = 0,
         limit: int = _S2_PAGE_SIZE,
     ) -> list[dict[str, Any]]:
-        """Fetch papers in one direction from the S2 API."""
+        """Fetch papers in one direction; a failed request is logged and yields none."""
+        try:
+            return self._request_direction(s2_id, direction, offset=offset, limit=limit)
+        except Exception as e:
+            logger.warning("Failed to fetch %s for %s: %s", direction, s2_id, e)
+            return []
+
+    def _request_direction(
+        self,
+        s2_id: str,
+        direction: str,
+        offset: int = 0,
+        limit: int = _S2_PAGE_SIZE,
+    ) -> list[dict[str, Any]]:
+        """Fetch papers in one direction from the S2 API, raising on failure."""
         url = f"{_S2_BASE}/paper/{s2_id}/{direction}"
         params: dict[str, Any] = {
             "fields": _S2_PAPER_FIELDS,
@@ -345,20 +482,16 @@ class CitationWalker:
 
         import requests as _requests
 
-        try:
-            resp = _requests.get(url, params=params, headers=headers, timeout=self.timeout)
-            resp.raise_for_status()
-            data = resp.json()
-            time.sleep(self.rate_limit_delay)
-        except Exception as e:
-            logger.warning("Failed to fetch %s for %s: %s", direction, s2_id, e)
-            return []
+        resp = _requests.get(url, params=params, headers=headers, timeout=self.timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        time.sleep(self.rate_limit_delay)
 
         # {"offset": 0, "data": [{"citingPaper": {...}}, ...]} for citations,
         # {"data": [{"citedPaper": {...}}, ...]} for references.
         edges = data.get("data") if isinstance(data, dict) else None
         if not isinstance(edges, list):
-            return []
+            raise ValueError(f"Response for {direction} of {s2_id} has no list of papers")
         paper_key = _S2_EDGE_PAPER_KEY[direction]
         papers = [edge.get(paper_key) for edge in edges if isinstance(edge, dict)]
         return [paper for paper in papers if isinstance(paper, dict)]
@@ -366,6 +499,53 @@ class CitationWalker:
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _add_node(
+        self,
+        graph: CitationGraph,
+        nodes: dict[str, CitationNode],
+        aliases: dict[str, str],
+        paper_data: dict[str, Any],
+        depth: int,
+        max_papers: int,
+        min_citations: int,
+    ) -> str | None:
+        """Return the node ID for an API record, adding the node if needed.
+
+        None means the record is left out of the graph.
+        """
+        paper = self._s2_paper_to_result(paper_data)
+        paper_id = paper_data.get("paperId")
+        if paper is None or not paper_id:
+            return None
+
+        node_id = aliases.get(paper_id)
+        if node_id is None and not self.skip_dedup:
+            node_id = next((n.id for n in nodes.values() if _same_paper(n, paper)), None)
+            if node_id is not None:
+                aliases[paper_id] = node_id
+                nodes[node_id].merged_ids.append(paper_id)
+
+        if node_id is None:
+            if min_citations > 0 and (paper.citation_count or 0) < min_citations:
+                return None
+            if len(nodes) > max_papers:  # the seed is one of the nodes
+                graph.truncated = True
+                return None
+            node_id = aliases[paper_id] = paper_id
+            nodes[node_id] = CitationNode(
+                id=paper_id,
+                depth=depth,
+                title=paper.title,
+                doi=paper.doi,
+                pmid=paper.pmid,
+                pmcid=paper.pmcid,
+                year=paper.publication_year,
+                citation_count=paper.citation_count,
+            )
+
+        nodes[node_id].depth = min(nodes[node_id].depth, depth)
+        return node_id
 
     def _resolve_seed(self, identifier: str) -> dict[str, Any] | None:
         """Resolve a seed paper identifier to S2 paper data."""
@@ -436,3 +616,13 @@ class CitationWalker:
             source="semanticscholar",
             source_id=data.get("paperId") or "",
         )
+
+
+def _same_paper(node: CitationNode, paper: LiteratureResult) -> bool:
+    """True if the two share a DOI, PMID or PMCID and differ in none of them."""
+    pairs = [
+        (a.lower(), b.lower())
+        for a, b in ((node.doi, paper.doi), (node.pmid, paper.pmid), (node.pmcid, paper.pmcid))
+        if a and b
+    ]
+    return bool(pairs) and all(a == b for a, b in pairs)

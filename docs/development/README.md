@@ -19,8 +19,10 @@ Related pages:
 - [Testing](testing-improvements.md)
 - [Python version support](python-version-strategy.md)
 - [XML parser internals](xml-parser-internals.md)
+- [Performance report](performance-report.md)
 - [Documentation](documentation.md)
 - [Feature Suggester workflow](feature-suggester.md)
+- [Audit remediation, December 2026](audit-remediation-2026-12.md)
 
 ## Setup
 
@@ -332,7 +334,7 @@ A maintainer makes a release in four steps:
 | `docs/` | this documentation |
 | `examples/` | example notebooks and scripts; `examples/scripts/` holds maintenance scripts such as `check_fields.py` and `codescene_analysis.sh` |
 | `benchmark_xmls/xml/` | the JATS XML files the parser benchmark reads |
-| `benchmarks/` | pipeline benchmark scripts and sample output |
+| `benchmarks/` | pipeline benchmark scripts, sample output and `perf_report.py` ([performance report](performance-report.md)) |
 | `schemas/linkml/` | the LinkML schema for article content |
 | `shacl/` | SHACL shapes for the RDF output |
 | `server.json` | the MCP Registry entry for `pyeuropepmc-mcp` |
@@ -349,7 +351,7 @@ A maintainer makes a release in four steps:
 | `core/` | `BaseAPIClient` (a requests session with retries through backoff), `ErrorCodes`, and the exceptions derived from `PyEuropePMCError` |
 | `features/literature/` | the Europe PMC clients `SearchClient`, `ArticleClient`, `AnnotationsClient` and `FTPDownloader`, plus `QueryBuilder`, `EuropePMCParser`, pagination and result filters |
 | `features/fulltext/` | `FullTextClient`; `FullTextXMLParser` with its `parsers/`, `converters/` and `extensions/`; the JATS normalizer, the SQLite FTS5 index, figure extraction and rhetorical-role tagging |
-| `features/search/` | `UnifiedSearch`, query translation and the source registry, with sources for arXiv, ClinicalTrials.gov, CORE, DBLP, DOAJ, HAL, PubMed and Zenodo; more sources can register through the `pyeuropepmc.sources` entry-point group |
+| `features/search/` | `UnifiedSearch`, query translation and the source registry, with sources for arXiv, bioRxiv, medRxiv, ClinicalTrials.gov, CORE, DBLP, DOAJ, HAL, PubMed and Zenodo; more sources can register through the `pyeuropepmc.sources` entry-point group |
 | `features/enrich/` | `PaperEnricher` and record merging (`LiteratureMerger`), with sources for Crossref, DataCite, Europe PMC, iCite, OpenAlex, ORCID, ROR, Semantic Scholar and Unpaywall |
 | `features/citations/`, `features/review/`, `features/bibliography/`, `features/analytics/` | `CitationWalker`; MeSH and PICO tools; BibTeX and Zotero support; analytics and plots |
 | `features/common/` | `BaseHTTPClient`, a common base class for API clients |
@@ -361,6 +363,9 @@ A maintainer makes a release in four steps:
 | `benchmark/` | the parser benchmark suite behind `pyeuropepmc benchmark` |
 | `agentic/`, `claims/`, `prompts/`, `ui/` | LLM workflows, claim verification, prompt templates and the Flask web UI, which need the `agentic` and `ui` extras |
 | `utils/` | helpers, search logging (`SearchLog`), dependency checks and text matching |
+
+The layers, components, partial parts and plan are described in
+[Architecture and completion plan](../ARCHITECTURE.md), with one specification per component in [specs](../specs/README.md).
 
 ## Getting help
 
