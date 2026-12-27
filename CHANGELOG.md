@@ -35,6 +35,9 @@ All notable changes to PyEuropePMC are documented here.
   bioRxiv API has no keyword search, so they filter title and abstract of the preprints in a date
   window (last 30 days by default, `date_from`/`date_to`), newest first and at most 600 records per
   search; a DOI query is looked up directly.
+- **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
+  (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
+  `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
 
 ## [4.8.2] - 2026-12-16
 

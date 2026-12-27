@@ -112,6 +112,7 @@ _LAZY: dict[str, str] = {
     "SemanticScholarClient": "pyeuropepmc.features.enrich:SemanticScholarClient",
     "PaperEnricher": "pyeuropepmc.features.enrich.enricher:PaperEnricher",
     "EnrichmentConfig": "pyeuropepmc.features.enrich.enricher:EnrichmentConfig",
+    "OrcidClient": "pyeuropepmc.features.enrich.sources.orcid:OrcidClient",
     # Multi-source search
     "UnifiedSearch": "pyeuropepmc.features.search.unified_search:UnifiedSearch",
     # RDF mapping (needs pyeuropepmc[rdf])
@@ -218,6 +219,7 @@ if TYPE_CHECKING:  # help IDEs / type checkers without paying import cost at run
         EnrichmentConfig as EnrichmentConfig,
         PaperEnricher as PaperEnricher,
     )
+    from pyeuropepmc.features.enrich.sources.orcid import OrcidClient as OrcidClient
     from pyeuropepmc.features.enrich.sources.semantic_scholar import (
         SemanticScholarClient as SemanticScholarClient,
     )
