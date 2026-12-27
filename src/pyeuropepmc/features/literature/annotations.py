@@ -7,16 +7,21 @@ according to the W3C Open Annotation Data Model.
 """
 
 import logging
+import re
 from typing import Any
 
 from pyeuropepmc.cache.cache import CacheBackend, CacheConfig
 from pyeuropepmc.core.base import BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
-from pyeuropepmc.core.exceptions import APIClientError, ValidationError
+from pyeuropepmc.core.exceptions import APIClientError, ParsingError, ValidationError
 from pyeuropepmc.features.fulltext.annotation_parser import normalize_annotations_response
 
 # annotationsByEntity answers any pageSize outside 1-8 with HTTP 400.
 _ENTITY_MAX_PAGE_SIZE = 8
+# Europe PMC documents at most 8 IDs in `articleIds` of annotationsByArticleIds.
+_MAX_IDS_PER_REQUEST = 8
+# A PMID, a PMCID or "SOURCE:ID" such as "PMC:123" or "PPR:PPR1".
+_ARTICLE_ID = re.compile(r"\d+|PMC\d+|[A-Z]{3}:[A-Za-z0-9]+")
 
 __all__ = ["AnnotationsClient"]
 
@@ -149,6 +154,79 @@ class AnnotationsClient(BaseAPIClient):
             params=params,
             article_ids_str=params["articleIds"],
         )
+
+    def get_annotations_batch(self, article_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+        """
+        Retrieve the annotations of many articles, grouped by article ID.
+
+        The IDs are requested 8 at a time, one request after the other.
+
+        Args:
+            article_ids: PMIDs (``"16004729"``), PMCIDs (``"PMC3359311"``) or
+                ``"SOURCE:ID"`` strings (``"PPR:PPR12345"``)
+
+        Returns:
+            Dict from each ID, as given apart from surrounding whitespace, to the list of
+            its annotations as the API returns them with ``format="JSON"``. An ID the
+            API sent no record for has no key; a record without annotations gives an
+            empty list. An empty ``article_ids`` gives ``{}`` without a request.
+
+        Raises:
+            ValidationError: If article_ids is not a list or holds an unreadable ID;
+                raised before any request
+            APIClientError: If a request fails; results of earlier requests are not returned
+            ParsingError: If a response is not a list of article records
+
+        Examples:
+            >>> client = AnnotationsClient()
+            >>> found = client.get_annotations_batch(["16004729", "PMC3359311"])
+            >>> missing = {"16004729", "PMC3359311"} - found.keys()
+        """
+        if not isinstance(article_ids, list):
+            raise ValidationError(
+                ErrorCodes.VALID001,
+                context={"article_ids": article_ids},
+                field_name="article_ids",
+                actual_value=article_ids,
+            )
+
+        # Request ID ("MED:1", "PMC:2") -> the spellings the caller used for it.
+        requested: dict[str, list[str]] = {}
+        for article_id in article_ids:
+            given = str(article_id).strip()
+            if not _ARTICLE_ID.fullmatch(given):
+                raise ValidationError(
+                    ErrorCodes.VALID001,
+                    context={"article_id": article_id},
+                    field_name="article_ids",
+                    actual_value=article_id,
+                )
+            key = f"MED:{given}" if given.isdigit() else self._normalize_article_ids([given])[0]
+            requested.setdefault(key, []).append(given)
+
+        keys = list(requested)
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for start in range(0, len(keys), _MAX_IDS_PER_REQUEST):
+            chunk = keys[start : start + _MAX_IDS_PER_REQUEST]
+            records = self.get_annotations_by_article_ids(chunk, format="JSON")["raw"]
+            if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+                raise ParsingError(ErrorCodes.PARSE004, {"article_ids": chunk})
+            for record in records:
+                for key in self._record_ids(record).intersection(chunk):
+                    for given in requested[key]:
+                        grouped[given] = record.get("annotations") or []
+        return grouped
+
+    @staticmethod
+    def _record_ids(record: dict[str, Any]) -> set[str]:
+        """Request IDs that an article record of an annotations response answers."""
+        source, ext_id = record.get("source"), str(record.get("extId"))
+        ids = {f"{source}:{ext_id}"}
+        if source == "PMC":
+            ids.add(f"PMC:{ext_id.removeprefix('PMC')}")
+        if record.get("pmcid"):
+            ids.add(f"PMC:{str(record['pmcid']).removeprefix('PMC')}")
+        return ids
 
     def _build_annotation_params(
         self,

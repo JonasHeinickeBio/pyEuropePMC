@@ -17,7 +17,7 @@ for paper in results[:5]:
     print(paper.source, paper.publication_year, paper.title)
 ```
 
-`UnifiedSearch` is also exported as `pyeuropepmc.UnifiedSearch`.
+`UnifiedSearch` is also exported as `pyeuropepmc.UnifiedSearch`. The [API reference page](../api/unified-search.md) lists its members and errors.
 
 ## UnifiedSearch
 
@@ -50,7 +50,7 @@ Clients are created at the first search. Use `UnifiedSearch` as a context manage
 | `limit` | `int` | `25` | Records requested from each source; the primary source is asked for `limit × primary_limit_factor` |
 | `sort` | `str` or `None` | `None` | `"relevance"`, `"date"` or `"citations"`, translated into each source's own sort vocabulary; see below |
 | `sources` | `list[str]` or `None` | `None` | Query only these configured sources |
-| `diagnostics` | `bool` | `False` | Add a status record per source to `report.metadata["source_status"]` and `matched_sources` to every record; see [Source status and provenance](#source-status-and-provenance) |
+| `diagnostics` | `bool` | `False` | Add a status record per source to `report.metadata["source_status"]`, the successful and failed sources, and `provenance` and `matched_sources` on every record; see [Source status and provenance](#source-status-and-provenance) |
 | `**kwargs` | | | Passed to the sources whose `search()` accepts them |
 
 `sort` takes one of three canonical values, which `UnifiedSearch` rewrites into what each source expects:
@@ -71,6 +71,7 @@ A failing source does not stop the others. `report` is a [`MergeReport`](dedup.m
 | `source_errors` | `{source: message}` for sources that failed, including `"client not initialised"` |
 | `effective_limits` | `{source: {"rate_limit_delay", "max_concurrency"}}` for the queried sources: the limits that applied to this search |
 | `source_status` | With `diagnostics=True`: the status record of each source; see [Source status and provenance](#source-status-and-provenance) |
+| `successful_sources`, `failed_sources` | With `diagnostics=True`: the queried sources whose status is `ok` or `empty`, and the rest |
 | `source_times` | Seconds from the start of the parallel requests until each source finished |
 | `sources_used` | The sources queried |
 | `primary_source`, `primary_records`, `added_by_source` | With a primary source: its name, how many merged records match one of its records, and how many new records each other source added |
@@ -81,9 +82,11 @@ A failing source does not stop the others. `report` is a [`MergeReport`](dedup.m
 
 ### Source status and provenance
 
-`report.metadata` always says how many records each source returned (`source_counts`) and which sources raised (`source_errors`). It does not say why a source returned nothing, or whether it was asked at all. With `diagnostics=True` the result keeps its shape and gains two things:
+`report.metadata` always says how many records each source returned (`source_counts`) and which sources raised (`source_errors`). It does not say why a source returned nothing, or whether it was asked at all. With `diagnostics=True` the result keeps its shape and gains:
 
 - `report.metadata["source_status"]`: one record per source you queried.
+- `report.metadata["successful_sources"]` and `report.metadata["failed_sources"]`: the queried sources by outcome. A source that answered with nothing is successful; `error`, `rate_limited` and `unavailable` are failed. The queried sources themselves are in `sources_used`.
+- `provenance` on every merged record: one `{"source", "source_id"}` for each input record that was merged into it, in the order the sources were asked. `source` is the registry key used in `source_status`, and `source_id` the identifier that source gave the record. `record.source` and `record.source_id` still describe only the record that won the merge.
 - `matched_sources` on every merged record: the sources that returned that paper, in the order the sources were asked, found by the DOI, PMID or title they share. `record.source` is the source whose version of the record won the merge and is always in the list. It is an extra field of the record, so `record.model_dump()` has it too.
 
 ```python
@@ -91,6 +94,19 @@ results, report = searcher.search("chronic fatigue syndrome", limit=10, diagnost
 for name, row in report.metadata["source_status"].items():
     print(name, row["status"], row["records"], row["error"])
 print(results[0].source, results[0].matched_sources)  # europepmc ['europepmc', 'pubmed']
+print(results[0].provenance)
+# [{'source': 'europepmc', 'source_id': '...'}, {'source': 'pubmed', 'source_id': '...'}]
+if report.metadata["failed_sources"]:
+    print("incomplete search:", report.metadata["failed_sources"])
+```
+
+```mermaid
+flowchart LR
+    Q[search] --> S[each queried source]
+    S -- ok or empty --> OK[successful_sources]
+    S -- error, rate_limited or unavailable --> F[failed_sources]
+    OK --> M[merge and deduplicate]
+    M --> R[records with provenance]
 ```
 
 | Field | Content |
@@ -132,7 +148,7 @@ With `translate=True` the query is rewritten for each source by `pyeuropepmc.fea
 |---|---|
 | `europepmc`, `pubmed`, `clinicaltrials` | `TITLE:"gene editing" AND CRISPR`, passed through |
 | `arxiv` | `all:"gene editing CRISPR"`; a query that already uses arXiv prefixes such as `ti:` or `cat:` is sent as written |
-| `openalex`, `semantic_scholar`, `core`, `zenodo`, `doaj`, `dblp`, `hal` | `gene editing CRISPR`, with field tags, Boolean operators, quotes and parentheses removed |
+| `openalex`, `semantic_scholar`, `core`, `zenodo`, `doaj`, `dblp`, `hal`, `biorxiv`, `medrxiv` | `gene editing CRISPR`, with field tags, Boolean operators, quotes and parentheses removed |
 
 Field syntax is not converted between Europe PMC and PubMed, so a fielded query written for one of them reaches the other as written. `translate_query()` never raises and returns the query unchanged for an unknown source.
 
@@ -151,6 +167,8 @@ print(sorted(registry.source_capabilities("europepmc")))  # ['date_filter', 'ful
 | `europepmc` | `EuropePMCLiteratureAdapter`, wrapping [`SearchClient`](search/README.md) | Europe PMC | |
 | `pubmed` | `PubMedClient` | PubMed through NCBI E-utilities | `email` |
 | `arxiv` | `ArxivClient` | arXiv preprints; see [arXiv client](arxiv.md) | |
+| `biorxiv` | `BioRxivClient` | bioRxiv preprints from a recent date window; see [bioRxiv and medRxiv](#biorxiv-and-medrxiv) | |
+| `medrxiv` | `MedRxivClient` | medRxiv preprints, the same way | |
 | `clinicaltrials` | `ClinicalTrialsClient` | ClinicalTrials.gov; see [ClinicalTrials.gov client](clinical-trials.md) | |
 | `semantic_scholar` | `SemanticScholarLiteratureAdapter` | Semantic Scholar; needs `pip install "pyeuropepmc[semanticscholar]"` | `api_key` |
 | `openalex` | `OpenAlexLiteratureAdapter` | OpenAlex | `email` |
@@ -184,7 +202,7 @@ with UnifiedSearch(
 |---|---|
 | `PubMedClient` | 0.35 |
 | `ClinicalTrialsClient` | 0.5 |
-| `EuropePMCLiteratureAdapter`, `OpenAlexLiteratureAdapter`, `DOAJClient`, `HALClient`, `COREClient` | 1.0 |
+| `EuropePMCLiteratureAdapter`, `OpenAlexLiteratureAdapter`, `DOAJClient`, `HALClient`, `COREClient`, `BioRxivClient`, `MedRxivClient` | 1.0 |
 | `SemanticScholarLiteratureAdapter` | 1.2 |
 | `ArxivClient`, `ZenodoClient`, `DBLPClient` | 3.0 |
 
@@ -268,7 +286,15 @@ registry.register_source(
 )
 ```
 
-`SourceSpec(name, target, extras=(), pip_extra=None, capabilities=frozenset({"search"}), credential_kwargs=())`. Registering an existing name raises `ValueError` unless you pass `replace=True`. `registry.load_entry_point_sources(group="pyeuropepmc.sources")` calls each zero-argument function published under that entry-point group; call it before creating `UnifiedSearch`.
+`SourceSpec(name, target, extras=(), pip_extra=None, capabilities=frozenset({"search"}), credential_kwargs=())`. Registering an existing name raises `ValueError` unless you pass `replace=True`.
+An installed package can register its sources without the caller doing anything. It publishes a zero-argument function, which calls `register_source`, under the `pyeuropepmc.sources` entry-point group:
+
+```toml
+[project.entry-points."pyeuropepmc.sources"]
+my_repo = "my_package.plugin:register"
+```
+
+The registry runs these functions once per process, on the first listing or lookup (`available_sources`, `get_source_spec`, `source_capabilities` or `load_source`), so `UnifiedSearch` sees the sources too. `import pyeuropepmc` loads no plugin. A function that raises is logged as a warning with its entry-point name, and the other sources stay available. `registry.load_entry_point_sources(group=...)` is only needed for a different group.
 
 The client class must accept `rate_limit_delay`, `timeout` or the credential names as keyword arguments (others are dropped) and return `LiteratureResult` objects from `search(query, limit=...)`. Its records can carry the source's own name, for example `LiteratureResult(source="my_repo", ...)`; the deduplicator ranks a name it does not know below the built-in sources.
 
@@ -293,7 +319,30 @@ print(paper.title, paper.doi, len(batch))
 
 - `search()` runs ESearch and then ESummary; `sort` is the E-utilities sort value, such as `"relevance"` or `"date"`.
 - `get_paper(pmid, use_efetch=False)` and `get_papers_batch(pmids, use_efetch=False)` use ESummary. With `use_efetch=True` they read the full EFetch record, with one request per PMID. It adds MeSH terms, publication types, keywords and grants under `pubmed_data`, the PMCID, and each author's ORCID and affiliations (several joined with `"; "`). The DOI and PMCID are the record's own, from its `<PubmedData><ArticleIdList>`, with the DOI falling back to `<ELocationID>`; a record without a PMCID gets `pmcid=None`.
-- `pmid_for_citation(author=None, year=None, journal=None, volume=None, first_page=None, title=None)` resolves a citation with ECitMatch and returns the PMID or `None`.
+- `pmid_for_citation(author=None, year=None, journal=None, volume=None, first_page=None, title=None)` resolves a citation with ECitMatch and returns the PMID or `None`. ECitMatch matches on journal, year, volume, first page and author; `title` is not sent.
+
+### bioRxiv and medRxiv
+
+```python
+from pyeuropepmc.features.search import BioRxivClient, UnifiedSearch
+
+with BioRxivClient() as client:
+    recent = client.search("single cell", limit=10, date_from="2026-12-01", date_to="2026-12-02")
+    paper = client.get_paper("10.1101/339747")
+
+with UnifiedSearch(sources=["europepmc", "biorxiv", "medrxiv"]) as searcher:
+    results, report = searcher.search("long covid", limit=10)
+```
+
+The [bioRxiv API](https://api.biorxiv.org/), which serves both servers, has no keyword search. It lists the preprints posted or revised in a date interval, 30 per request and oldest first, and looks one up by DOI. These two sources therefore **filter a recent date window; they do not search the whole server**. No match means none among the records that were read. For older literature use `europepmc`, which indexes preprints and has full search.
+
+- Every word of the query must start a word in the title or abstract, ignoring case. Boolean operators, phrases and field tags are not supported.
+- The window is the last 30 days unless you pass `date_from` and `date_to` (`YYYY-MM-DD`). `UnifiedSearch.search` forwards both to the sources that accept them.
+- One search makes at most 20 requests, so it reads at most about 600 records, newest first. On bioRxiv that is only the last few days (about 5,000 records were listed for 1 to 20 December 2026; medRxiv lists about a quarter as many). A warning is logged when the cap leaves records unread. To go further back, move `date_to`, one short window at a time.
+- A query that is a single DOI is looked up directly, whatever its date. The DOI of the published journal article is not found.
+- Results are newest first whatever `sort` says, and each DOI appears once, with its newest version in the window.
+- `extra_metadata` holds `preprint_server`, `date` (when that version was posted, ISO), `version`, `category`, `license` and `published_doi` (the journal article, or `None`). `publication_year` is the year of that version, `journal` is the server's name, and there is no citation count.
+- The API states no rate limit. The clients wait 1 second between requests (1.2 under `UnifiedSearch`), so a full 20-request search takes half a minute or more. The request timeout is 60 seconds; `UnifiedSearch` passes its own `timeout` (30 by default).
 
 ### Semantic Scholar and OpenAlex
 
@@ -341,6 +390,85 @@ for paper in datasets + articles + cs_papers + hal_papers + core_papers:
 - `ZenodoClient(rate_limit_delay=3.0, timeout=30)` also offers `search_publications(query, limit=25)` and `search_software(query, limit=25)`.
 - `COREClient(api_key=None, rate_limit_delay=1.0, timeout=30)` returns at most 100 records per call; `search(..., fulltext_only=True)` limits results to records with full text.
 - `DOAJClient` and `HALClient` default to a 1.0-second delay, `DBLPClient` to 3.0 seconds.
+
+## Resolving an identifier
+
+`IdentifierResolver` finds the record behind a DOI, PMID, PMCID or arXiv id, so you do not
+have to pick the client and method yourself:
+
+```python
+from pyeuropepmc import IdentifierResolver
+
+with IdentifierResolver() as resolver:
+    result = resolver.resolve("https://doi.org/10.1093/nar/gkr1124")
+
+if result.match:
+    print(result.match.source, result.match.pmid, result.match.pmcid, result.match.doi)
+else:
+    print(result.status, result.error, [m.source_id for m in result.matches])
+```
+
+The kind of identifier is decided in this order, and each kind has one source:
+
+| Kind | Accepted forms | Asked |
+|------|----------------|-------|
+| PMCID | `PMC3258128`, any case | Europe PMC |
+| arXiv | `1706.03762`, `arXiv:1706.03762v5`, `hep-th/9901001`, `arxiv.org/abs/` and `/pdf/` URLs, `10.48550/arXiv.` DOIs | arXiv |
+| PMID | bare digits, `PMID:` prefix, PubMed URL | Europe PMC, `SRC:MED` |
+| DOI | bare, `doi:` prefix, `doi.org` URL | Europe PMC |
+
+Bare digits are always read as a PMID; write `PMC` in front of a PMC ID. There is no fallback
+from one source to the other: a DOI that Europe PMC does not hold stays unresolved even if it
+exists elsewhere. Publisher identifiers such as PIIs are not supported.
+
+```mermaid
+flowchart TD
+    A[identifier] --> B{kind?}
+    B -- unknown --> U[unresolved, nothing sent]
+    B -- arXiv --> X[arXiv]
+    B -- DOI, PMID, PMCID --> E[Europe PMC]
+    X --> R{records carrying the identifier}
+    E --> R
+    X -- request fails --> F[failed]
+    E -- request fails --> F
+    R -- one --> OK[resolved]
+    R -- several --> M[ambiguous]
+    R -- none --> N[unresolved]
+```
+
+`result.status` is one of:
+
+- `resolved`: one record, in `result.match`.
+- `ambiguous`: several records carry the identifier. They are all in `result.matches` and
+  `result.match` is `None`.
+- `unresolved`: the source has no such record, or the text is not a supported identifier.
+- `failed`: the request failed, so it is unknown whether the record exists; `result.error`
+  says why. `resolve()` does not raise for this.
+
+A match holds `source` (`europepmc` or `arxiv`), `source_id`, `epmc_source`, `title` and the
+identifiers the record reports (`doi`, `pmid`, `pmcid`, `arxiv_id`). One arXiv limitation: an
+answer that cannot be parsed is logged by `ArxivClient` and shows up as `unresolved`.
+
+The same call is on the clients. Use one resolver or client for a series of lookups, so that
+the rate limit applies across them.
+
+```python
+from pyeuropepmc import ArticleClient, FullTextClient, UnifiedSearch
+
+with ArticleClient() as articles:
+    match = articles.resolve_identifier("22140100").match
+    if match and match.epmc_source:
+        details = articles.get_article_details(match.epmc_source, match.source_id)
+
+with FullTextClient() as fulltext:
+    match = fulltext.resolve_identifier("10.1093/nar/gkr1124").match
+    if match and match.pmcid:
+        xml = fulltext.get_fulltext_content(match.pmcid)
+
+# Only asks sources the object is configured with, under its rate and concurrency limits.
+with UnifiedSearch(sources=["europepmc", "arxiv"]) as search:
+    result = search.resolve_identifier("arXiv:1706.03762")
+```
 
 ## LiteratureResult
 
