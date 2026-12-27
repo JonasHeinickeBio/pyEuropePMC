@@ -7,6 +7,7 @@ directly via the mocked client's return values and side effects.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -16,6 +17,7 @@ import pytest
 pytest.importorskip("semanticscholar")
 
 from semanticscholar.Journal import Journal
+from semanticscholar.PaginatedResults import PaginatedResults
 from semanticscholar.SemanticScholarException import (
     GatewayTimeoutException,
     InternalServerErrorException,
@@ -152,6 +154,52 @@ class TestRateLimitApplied:
             client.get_paper("a")
             client.get_paper("b")
         fake_time.sleep.assert_called_once_with(pytest.approx(1.1))
+
+
+class TestSearchPaperPaging:
+    @staticmethod
+    def _results(pages: list[dict], events: list) -> PaginatedResults:
+        class Requester:
+            async def get_data_async(self, url, parameters, headers):
+                events.append("request")
+                return pages.pop(0)
+
+        async def create():
+            return await PaginatedResults.create(
+                Requester(), lambda item: SimpleNamespace(**item), "url", "q", ["title"], 2
+            )
+
+        return asyncio.run(create())
+
+    def _search(self, pages: list[dict], limit: int) -> list:
+        c = _client(rate_limit_delay=1.0)
+        events: list = []
+        c._client.search_paper.side_effect = lambda **kwargs: self._results(pages, events)
+        with (
+            patch("time.monotonic", return_value=100.0),
+            patch("time.sleep", side_effect=events.append),
+        ):
+            papers = c.search_paper("q", limit=limit)
+        assert len(papers) == min(limit, 3)
+        return events
+
+    def test_waits_before_second_page(self):
+        pages = [
+            {"total": 3, "offset": 0, "next": 2, "data": [{"paperId": "a"}, {"paperId": "b"}]},
+            {"total": 3, "offset": 2, "data": [{"paperId": "c"}]},
+        ]
+        assert self._search(pages, limit=4) == ["request", 1.0, "request"]
+
+    def test_single_page_does_not_wait(self):
+        data = [{"paperId": "a"}, {"paperId": "b"}, {"paperId": "c"}]
+        pages = [{"total": 3, "offset": 0, "data": data}]
+        assert self._search(pages, limit=4) == ["request"]
+
+    def test_limit_at_page_end_requests_no_further_page(self):
+        pages = [
+            {"total": 3, "offset": 0, "next": 2, "data": [{"paperId": "a"}, {"paperId": "b"}]},
+        ]
+        assert self._search(pages, limit=2) == ["request"]
 
 
 class TestGetPaper:

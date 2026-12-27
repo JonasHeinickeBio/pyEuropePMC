@@ -133,13 +133,16 @@ All notable changes to PyEuropePMC are documented here.
   so their downloads matched no articles.
 - **benchmark:** the Hugging Face token is loaded with the package's `.env` loader. It searches the
   current directory, its parents and `~/.config/pyeuropepmc/`, and leaves set variables as they are.
-
 - **fulltext:** `ImageFetcher.download_assets()` names each file after the URL's `fileName` query
   parameter. Europe PMC asset URLs share one path, so every file of an article was saved as
   `fulltextRepo`, each replacing the one before.
-
 - **search:** `matched_sources` names Semantic Scholar once, as `semantic_scholar`. A record from it
   also listed `semanticscholar`, the value of its `source` field, which is unchanged.
+- **enrich:** `SemanticScholarClient.enrich_batch` keys its result by the identifiers passed in. It
+  keyed by Semantic Scholar paper ID or DOI, so records could not be matched to the input. `URL:`
+  identifiers are not matched and are left out.
+- **enrich:** `ProfessionalSemanticScholarClient.search_paper` also applies `rate_limit_delay` before
+  the second and later result pages, and no longer requests a page beyond `limit`.
 
 ### Added
 
@@ -240,7 +243,6 @@ All notable changes to PyEuropePMC are documented here.
 - **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at
   startup. Importing `pyeuropepmc.mcp.server` with all extras installed takes 0.89 s and 71 MB
   instead of 1.61 s and 113 MB (`benchmarks/benchmark_mcp_startup.py`, one Linux server).
-
 - **article:** the batch identifier helpers moved from `pyeuropepmc.mcp` to
   `pyeuropepmc.features.literature`, so `ArticleClient` no longer imports the MCP package.
 
