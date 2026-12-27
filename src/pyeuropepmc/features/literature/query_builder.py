@@ -115,6 +115,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, datetime
+from functools import lru_cache
 from json import JSONDecodeError
 import logging
 import re
@@ -170,6 +171,23 @@ def _to_parser_syntax(query: str) -> str:
     query = _QUOTED_PHRASE.sub("phrase", query)
     query = _FIELD_RANGE.sub(_replace_range, query)
     return re.sub(r"\bAND\s+NOT\b", "NOT", query)
+
+
+@lru_cache(maxsize=1024)
+def _check_syntax(query: str) -> None:
+    """
+    Check the query structure with the search-query package.
+
+    ``lru_cache`` stores only calls that return, so a valid query is parsed once
+    and an invalid one is parsed and raises again on every call.
+    """
+    from search_query.parser import parse
+
+    try:
+        parse(_to_parser_syntax(query), platform="pubmed")
+    except Exception as e:
+        context = {"query": query, "error": str(e)}
+        raise QueryBuilderError(ErrorCodes.QUERY004, context) from e
 
 
 # Europe PMC searchable fields (from official API documentation)
@@ -962,13 +980,7 @@ class QueryBuilder:
 
     def _validate_syntax(self, query: str) -> None:
         """Check the query structure with the search-query package."""
-        from search_query.parser import parse
-
-        try:
-            parse(_to_parser_syntax(query), platform="pubmed")
-        except Exception as e:
-            context = {"query": query, "error": str(e)}
-            raise QueryBuilderError(ErrorCodes.QUERY004, context) from e
+        _check_syntax(query)
 
     def _escape_term(self, term: str) -> str:
         """

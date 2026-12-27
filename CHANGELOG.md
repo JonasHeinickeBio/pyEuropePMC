@@ -4,6 +4,12 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **search:** `QueryBuilder(validate=True)` runs the parser once for a valid query string and reuses
+  that result on later `build()` calls (up to 1024 query strings per process), so the parser's warnings
+  for that string are printed only the first time.
+
 ### Fixed
 
 - **search:** `QueryBuilder(validate=True)` accepts the Europe PMC syntax the builder writes: ranges
