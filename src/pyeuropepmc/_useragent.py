@@ -6,9 +6,20 @@ Kept dependency-free (imported by both the low-level ``core`` client and the
 
 from __future__ import annotations
 
-__all__ = ["get_user_agent", "package_version"]
+import re
+
+__all__ = ["get_user_agent", "mask_contact_address", "package_version"]
 
 _PROJECT_URL = "https://github.com/JonasHeinickeBio/pyEuropePMC"
+# ``email=x`` and ``mailto:x`` in URLs and headers, ``'email': 'x'`` in a params dict.
+_CONTACT_ADDRESS = re.compile(
+    r"""((?:email|mailto)(?:=|:|%3D|['"]:\s*['"]))[^&\s'",;)}]+""", re.IGNORECASE
+)
+
+
+def mask_contact_address(text: str) -> str:
+    """Replace the value of every ``email`` or ``mailto`` field in ``text`` with ``***``."""
+    return _CONTACT_ADDRESS.sub(r"\1***", text)
 
 
 def package_version() -> str:

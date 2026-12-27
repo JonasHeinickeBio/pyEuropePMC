@@ -249,7 +249,7 @@ ERROR_MESSAGES: dict[str, str] = {
     ErrorCodes.PARSE004.value: "Unsupported data format for parsing. The system cannot parse this data format. Check the data format and use a supported format.",
     ErrorCodes.PARSE005.value: "XML entity declaration refused. The document declares an XML entity, and pyeuropepmc parses with defusedxml, which does not expand entity declarations. Remove the <!ENTITY> declaration or obtain the document from a source that does not use one.",
     # Validation Error Codes (VALID)
-    ErrorCodes.VALID001.value: "Both arguments must be dictionaries. Field validation requires dictionary inputs. Check your input parameters and ensure they are dictionaries.",
+    ErrorCodes.VALID001.value: "Invalid argument. A value has the wrong type, is empty or is not one of the allowed values. Check your input parameters.",
     ErrorCodes.VALID002.value: "Parameter value out of range or invalid. Please check the allowed values for this parameter. Review the documentation for valid options.",
     ErrorCodes.VALID003.value: "Required field missing. This field is mandatory and must be provided. Add the required field to your request.",
     ErrorCodes.VALID004.value: "JSON file not found. The file does not exist or is inaccessible. Check file path and permissions, then try again.",
@@ -1111,7 +1111,7 @@ def get_error_recovery_options(error_code: ErrorCodes | str) -> list[str]:
         # Validation errors
         "VALID001": [
             "Check input types",
-            "Ensure dictionaries provided",
+            "Check allowed values",
             "Validate parameter types",
             "Use correct format",
         ],

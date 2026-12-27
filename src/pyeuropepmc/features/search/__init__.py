@@ -1,8 +1,8 @@
 """Multi-source literature search clients.
 
 This slice provides pluggable clients for searching literature
-from multiple sources (PubMed, arXiv, ClinicalTrials.gov, CORE, DBLP,
-DOAJ, HAL, Zenodo) with a unified interface and automatic deduplication.
+from multiple sources (PubMed, arXiv, bioRxiv, medRxiv, ClinicalTrials.gov, CORE,
+Crossref, DBLP, DOAJ, HAL, Zenodo) with a unified interface and automatic deduplication.
 
 Clients are imported lazily (PEP 562): ``from pyeuropepmc.features.search
 import UnifiedSearch`` does not import every source client, and no source
@@ -25,10 +25,13 @@ _LAZY = {
     "load_source": "pyeuropepmc.features.search.registry:load_source",
     "translate_query": "pyeuropepmc.features.search.query_translation:translate_query",
     "ArxivClient": "pyeuropepmc.features.search.sources.arxiv:ArxivClient",
+    "BioRxivClient": "pyeuropepmc.features.search.sources.biorxiv:BioRxivClient",
+    "MedRxivClient": "pyeuropepmc.features.search.sources.biorxiv:MedRxivClient",
     "ClinicalTrialsClient": (
         "pyeuropepmc.features.search.sources.clinicaltrials:ClinicalTrialsClient"
     ),
     "COREClient": "pyeuropepmc.features.search.sources.core:COREClient",
+    "CrossrefSearchClient": "pyeuropepmc.features.search.sources.crossref:CrossrefSearchClient",
     "DBLPClient": "pyeuropepmc.features.search.sources.dblp:DBLPClient",
     "DOAJClient": "pyeuropepmc.features.search.sources.doaj:DOAJClient",
     "HALClient": "pyeuropepmc.features.search.sources.hal:HALClient",
@@ -55,10 +58,17 @@ if TYPE_CHECKING:
         source_capabilities as source_capabilities,
     )
     from pyeuropepmc.features.search.sources.arxiv import ArxivClient as ArxivClient
+    from pyeuropepmc.features.search.sources.biorxiv import (
+        BioRxivClient as BioRxivClient,
+        MedRxivClient as MedRxivClient,
+    )
     from pyeuropepmc.features.search.sources.clinicaltrials import (
         ClinicalTrialsClient as ClinicalTrialsClient,
     )
     from pyeuropepmc.features.search.sources.core import COREClient as COREClient
+    from pyeuropepmc.features.search.sources.crossref import (
+        CrossrefSearchClient as CrossrefSearchClient,
+    )
     from pyeuropepmc.features.search.sources.dblp import DBLPClient as DBLPClient
     from pyeuropepmc.features.search.sources.doaj import DOAJClient as DOAJClient
     from pyeuropepmc.features.search.sources.hal import HALClient as HALClient
