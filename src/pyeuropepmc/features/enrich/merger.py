@@ -92,6 +92,8 @@ SOURCE_PRIORITY: dict[str, int] = {
     "icite": 65,
     "unpaywall": 60,
     "arxiv": 50,
+    "biorxiv": 50,
+    "medrxiv": 50,
     "core": 45,
     "doaj": 40,
     "hal": 40,
