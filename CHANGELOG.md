@@ -107,6 +107,16 @@ All notable changes to PyEuropePMC are documented here.
   author first. `title` is still accepted but is not sent, as ECitMatch has no title field.
 - **enrich:** `ProfessionalSemanticScholarClient` applies `rate_limit_delay` (default 1.1 s) before
   each request and retry. The delay was configured but never applied, so consecutive calls now wait.
+- **enrich:** `SemanticScholarClient` uses `cache_config` and honours `use_cache`. It cached nothing,
+  because the `semanticscholar` library makes the requests. With the cache enabled (as
+  `EnrichmentConfig` and `CitationWalker` can do), repeated calls now return the cached result;
+  `use_cache=False` requests again. A search with `limit` above 100 that returns fewer papers than
+  `limit` is not cached.
+- **enrich:** `SemanticScholarClient` no longer puts the API key in an `Authorization: Bearer` header
+  on its unused HTTP session. Requests are unchanged.
+- **enrich:** the enrichment `UnpaywallClient` quotes `#`, `?` and spaces in DOIs, and keeps a record
+  whose `oa_locations` is `null`. `UnpaywallClient.lookup_by_doi` raises `UnpaywallError` for a blank
+  DOI and for a response that is not JSON.
 
 ### Added
 
