@@ -68,6 +68,9 @@ All notable changes to PyEuropePMC are documented here.
 - **mappers:** institution URIs built from author affiliations use a SHA-256 digest of the name instead of
   Python's `hash()`, which gave a different URI in every process and only 10000 possible values. The
   institution URIs of existing graphs change once.
+- **fulltext:** `download_fulltext_batch_parallel()` no longer reassigns the client's `session` from its
+  worker threads. Workers could send requests through each other's sessions, and the client could be
+  left holding a closed worker session after the batch.
 
 ### Added
 
