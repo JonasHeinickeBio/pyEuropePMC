@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from email.message import Message
+from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
+from urllib.response import addinfourl
 
 import defusedxml.ElementTree as DefusedET
 import pytest
@@ -367,37 +372,99 @@ class TestDownloadAssets:
         assert result[0].local_path == ""
 
 
+EPMC = "https://europepmc.org/files"
+
+
+@contextmanager
+def _https(*replies):
+    """Answer HTTPS requests with ``(status, headers, body)``; yields ``(url, timeout)`` pairs."""
+    pending = list(replies)
+    requested: list[tuple[str, float]] = []
+
+    def https_open(handler, request):
+        requested.append((request.full_url, request.timeout))
+        status, headers, body = pending.pop(0)
+        message = Message()
+        for name, value in headers.items():
+            message[name] = value
+        response = addinfourl(BytesIO(body), message, request.full_url, status)
+        response.msg = ""
+        return response
+
+    with patch("urllib.request.HTTPSHandler.https_open", https_open):
+        yield requested
+
+
+def _asset(uri: str, asset_id: str = "a1") -> AssetRef:
+    return AssetRef(asset_type=AssetType.FIGURE, uri=uri, id=asset_id)
+
+
 class TestDownloadSingleAsset:
     def test_no_download_dir_returns_empty(self):
-        fetcher = _fetcher()
-        asset = AssetRef(asset_type=AssetType.FIGURE, uri="http://x/y.png")
-        assert fetcher._download_single_asset(asset) == ""
+        assert _fetcher()._download_single_asset(_asset(f"{EPMC}/y.png")) == ""
 
     def test_rejects_non_http_scheme(self, tmp_path):
         fetcher = _fetcher(download_dir=str(tmp_path))
-        asset = AssetRef(asset_type=AssetType.FIGURE, uri="file:///etc/passwd")
-        assert fetcher._download_single_asset(asset) == ""
+        assert fetcher._download_single_asset(_asset("file:///etc/passwd")) == ""
+
+    @pytest.mark.parametrize(
+        "uri",
+        ["https://example.org/y.png", "https://europepmc.org@example.org/y.png"],
+    )
+    def test_other_hosts_are_not_requested(self, tmp_path, uri):
+        fetcher = _fetcher(download_dir=str(tmp_path))
+        with _https((200, {}, b"data")) as requested:
+            assert fetcher._download_single_asset(_asset(uri)) == ""
+        assert requested == []
 
     def test_success(self, tmp_path):
         fetcher = _fetcher(download_dir=str(tmp_path))
-        asset = AssetRef(asset_type=AssetType.FIGURE, uri="http://x/y.png", id="a1")
-        with patch("urllib.request.urlretrieve") as mock_retrieve:
-            path = fetcher._download_single_asset(asset)
-        assert path.endswith("y.png")
-        mock_retrieve.assert_called_once()
+        with _https((200, {"content-length": "4"}, b"data")) as requested:
+            path = fetcher._download_single_asset(_asset(f"{EPMC}/y.png"))
+        assert Path(path) == tmp_path / "y.png"
+        assert Path(path).read_bytes() == b"data"
+        assert requested == [(f"{EPMC}/y.png", 60)]
+
+    def test_a_redirect_within_europe_pmc_is_followed(self, tmp_path):
+        fetcher = _fetcher(download_dir=str(tmp_path))
+        moved = (302, {"location": f"{EPMC}/z.png"}, b"")
+        with _https(moved, (200, {}, b"data")) as requested:
+            assert fetcher._download_single_asset(_asset(f"{EPMC}/y.png"))
+        assert requested == [(f"{EPMC}/y.png", 60), (f"{EPMC}/z.png", 60)]
+
+    def test_a_redirect_to_another_host_is_refused(self, tmp_path):
+        fetcher = _fetcher(download_dir=str(tmp_path))
+        moved = (302, {"location": "https://example.org/y.png"}, b"")
+        with _https(moved, (200, {}, b"data")) as requested:
+            assert fetcher._download_single_asset(_asset(f"{EPMC}/y.png")) == ""
+        assert requested == [(f"{EPMC}/y.png", 60)]
+        assert list(tmp_path.iterdir()) == []
 
     def test_filename_falls_back_to_asset_id(self, tmp_path):
         fetcher = _fetcher(download_dir=str(tmp_path))
-        asset = AssetRef(asset_type=AssetType.FIGURE, uri="http://x/?query=1", id="a1")
-        with patch("urllib.request.urlretrieve"):
-            path = fetcher._download_single_asset(asset)
-        assert "a1" in path
+        with _https((200, {}, b"data")):
+            path = fetcher._download_single_asset(_asset(f"{EPMC}/?query=1"))
+        assert Path(path) == tmp_path / "a1.bin"
 
-    def test_urlretrieve_failure_returns_empty(self, tmp_path):
+    def test_an_asset_id_with_separators_stays_in_the_download_dir(self, tmp_path):
+        target = tmp_path / "assets"
+        target.mkdir()
+        fetcher = _fetcher(download_dir=str(target))
+        with _https((200, {}, b"data")):
+            path = fetcher._download_single_asset(_asset(f"{EPMC}/", "../a1"))
+        assert Path(path) == target / ".._a1.bin"
+        assert [p.name for p in tmp_path.iterdir()] == ["assets"]
+
+    def test_a_short_body_is_a_failed_download(self, tmp_path):
         fetcher = _fetcher(download_dir=str(tmp_path))
-        asset = AssetRef(asset_type=AssetType.FIGURE, uri="http://x/y.png")
-        with patch("urllib.request.urlretrieve", side_effect=OSError("network down")):
-            assert fetcher._download_single_asset(asset) == ""
+        with _https((200, {"content-length": "10"}, b"data")) as requested:
+            assert fetcher._download_single_asset(_asset(f"{EPMC}/y.png")) == ""
+        assert requested == [(f"{EPMC}/y.png", 60)]
+
+    def test_request_failure_returns_empty(self, tmp_path):
+        fetcher = _fetcher(download_dir=str(tmp_path))
+        with patch("urllib.request.HTTPSHandler.https_open", side_effect=OSError("network down")):
+            assert fetcher._download_single_asset(_asset(f"{EPMC}/y.png")) == ""
 
 
 class TestResolveFigureUris:
