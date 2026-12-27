@@ -155,6 +155,9 @@ All notable changes to PyEuropePMC are documented here.
   save the supplementary files of an open-access article. The ZIP that Europe PMC serves is cached
   and unpacked with a size cap, and member paths are reduced to file names. `clear_cache()` and the
   cache statistics now include the `zip` folder.
+- **search:** `IdentifierResolver` looks up a DOI, PMID, PMCID or arXiv id in Europe PMC or arXiv and returns the
+  record's identifiers and the source that answered, with separate `resolved`, `ambiguous`, `unresolved` and
+  `failed` outcomes. `ArticleClient`, `FullTextClient` and `UnifiedSearch` offer it as `resolve_identifier()`.
 
 ### Security
 

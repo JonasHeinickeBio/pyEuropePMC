@@ -40,6 +40,9 @@ _LAZY = {
     "filter_pmc_papers": "pyeuropepmc.features.literature.filters:filter_pmc_papers",
     "filter_pmc_papers_or": "pyeuropepmc.features.literature.filters:filter_pmc_papers_or",
     "FTPDownloader": "pyeuropepmc.features.literature.ftp_downloader:FTPDownloader",
+    "IdentifierMatch": "pyeuropepmc.features.literature.identifiers:IdentifierMatch",
+    "IdentifierResolution": "pyeuropepmc.features.literature.identifiers:IdentifierResolution",
+    "IdentifierResolver": "pyeuropepmc.features.literature.identifiers:IdentifierResolver",
     "GrantsClient": "pyeuropepmc.features.literature.grants:GrantsClient",
     "Grant": "pyeuropepmc.features.literature.grants:Grant",
     "Investigator": "pyeuropepmc.features.literature.grants:Investigator",
@@ -108,6 +111,11 @@ if TYPE_CHECKING:
         GrantsClient as GrantsClient,
         GrantSearchResult as GrantSearchResult,
         Investigator as Investigator,
+    )
+    from pyeuropepmc.features.literature.identifiers import (
+        IdentifierMatch as IdentifierMatch,
+        IdentifierResolution as IdentifierResolution,
+        IdentifierResolver as IdentifierResolver,
     )
     from pyeuropepmc.features.literature.normalization import (
         is_valid_doi as is_valid_doi,

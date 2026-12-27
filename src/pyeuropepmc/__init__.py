@@ -119,6 +119,10 @@ _LAZY: dict[str, str] = {
     "OrcidClient": "pyeuropepmc.features.enrich.sources.orcid:OrcidClient",
     # Multi-source search
     "UnifiedSearch": "pyeuropepmc.features.search.unified_search:UnifiedSearch",
+    # Identifier resolution
+    "IdentifierResolver": "pyeuropepmc.features.literature.identifiers:IdentifierResolver",
+    "IdentifierResolution": "pyeuropepmc.features.literature.identifiers:IdentifierResolution",
+    "IdentifierMatch": "pyeuropepmc.features.literature.identifiers:IdentifierMatch",
     # RDF mapping (needs pyeuropepmc[rdf])
     "annotations_to_entities": (
         "pyeuropepmc.features.literature.annotations_to_rdf:annotations_to_entities"
@@ -240,6 +244,11 @@ if TYPE_CHECKING:  # help IDEs / type checkers without paying import cost at run
         GrantsClient as GrantsClient,
         GrantSearchResult as GrantSearchResult,
         Investigator as Investigator,
+    )
+    from pyeuropepmc.features.literature.identifiers import (
+        IdentifierMatch as IdentifierMatch,
+        IdentifierResolution as IdentifierResolution,
+        IdentifierResolver as IdentifierResolver,
     )
     from pyeuropepmc.features.literature.search import SearchClient as SearchClient
     from pyeuropepmc.features.literature.search_parser import EuropePMCParser as EuropePMCParser
