@@ -39,6 +39,41 @@ All notable changes to PyEuropePMC are documented here.
   kept only the last node's entries.
 - **agentic:** the claim workflow finishes with the text unchanged when no claims are found. It
   looped until LangGraph raised `GraphRecursionError`.
+- **bibliography:** `ReferenceResolver` reads Europe PMC hits from `resultList.result`. It read a
+  `results` key that the API does not send, so PMID, PMCID and `source="pmc"` lookups found nothing.
+- **bibliography:** `ReferenceResolver.search_by_title()` works with the default `source="crossref"`.
+  It called a `CrossRefClient.search()` method that did not exist and raised `AttributeError`;
+  `CrossRefClient.search()` now queries CrossRef by title or citation.
+- **bibliography:** `ReferenceResolver` maps the fields its clients return. CrossRef results get
+  `year`, `pages` and organisation authors, which were empty. Europe PMC lookups request
+  `resultType="core"`, so journal, volume, issue, abstract and URL are filled.
+- **enrich:** `LiteratureMerger` keeps papers without a title. The fuzzy title pass dropped them from
+  the result when other papers had one.
+- **enrich:** the non-paper filter removes "index", "toc" and "contents" titles only when the title is
+  index or contents wording (`Subject Index`, `Table of Contents`), so papers such as
+  "Body mass index and mortality" are kept.
+- **cache:** the default key of the `cached()` decorator is built from the bound arguments. Strings
+  that differ only in whitespace, functions that share a name and prefix, and method calls on
+  different instances no longer share an entry, and a new object no longer picks up the entry of a
+  freed one. `f(1)`, `f(x=1)` and a call that omits a default now share one entry, as do equal dicts
+  and sets built in a different order.
+- **agentic:** `screen_papers()` includes the papers in its cache key. A second call with the same
+  criteria and a different paper list returned the first list's screening.
+- **benchmark:** the Hugging Face download fetches the files that match the dataset's `filename_glob`.
+  It always asked for `*.nxml`, so `PLOS_1000`, whose articles are `.xml`, downloaded no articles.
+- **claims:** the interactive review prints its summary table. The `total` row has no style, and the
+  empty Rich tags raised `MarkupError` before the first claim was shown.
+- **search:** `PaperEntity.grants` built from a search result keeps the grant number in `award_id`. It was
+  read under the wrong key and was always `None`.
+- **mappers:** institution URIs built from author affiliations use a SHA-256 digest of the name instead of
+  Python's `hash()`, which gave a different URI in every process and only 10000 possible values. The
+  institution URIs of existing graphs change once.
+- **fulltext:** `download_fulltext_batch_parallel()` no longer reassigns the client's `session` from its
+  worker threads. Workers could send requests through each other's sessions, and the client could be
+  left holding a closed worker session after the batch.
+- **mappers:** `to_rdf()` maps each relationship once, so related entities get the caller's
+  `extraction_info` in their provenance. They used to get the default method and the current time.
+  `RDFMapper.map_fields()` no longer adds relationship triples; call `map_relationships()` for those.
 - **cli:** the `agentic` commands are registered as `pyeuropepmc agentic ...` and call
   `SmartCitationAnalysis` with its real arguments; each of them raised `TypeError` before. Commands
   that analyze papers fetch them from Europe PMC first, `--format json` prints JSON, and a missing
@@ -59,6 +94,12 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
   (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
   `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
+
+### Security
+
+- **benchmark:** a downloaded tar archive is refused with `ValidationError`, before anything is
+  extracted, if a member or link target would leave the dataset directory or is a special file.
+  Extraction uses the `tarfile` `data` filter where Python provides it.
 
 ## [4.8.2] - 2026-12-16
 
