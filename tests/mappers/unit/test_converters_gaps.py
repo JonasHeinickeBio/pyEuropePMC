@@ -270,7 +270,7 @@ class TestConvertIncrementalEnhanced:
 class TestCreateNamedGraph:
     """Tests for create_named_graph helper."""
 
-    @patch("pyeuropepmc.mappers.converters.load_rdf_config")
+    @patch("pyeuropepmc.mappers.config_utils.load_rdf_config")
     def test_create_named_graph_binds_ontologies_and_standard_ns(self, mock_cfg):
         mock_cfg.return_value = {
             "ontologies": {"ex": "http://example.org/", "cito": "http://purl.org/spar/cito/"}
@@ -283,7 +283,7 @@ class TestCreateNamedGraph:
         assert "rdfs" in ns
         assert "xsd" in ns
 
-    @patch("pyeuropepmc.mappers.converters.load_rdf_config")
+    @patch("pyeuropepmc.mappers.config_utils.load_rdf_config")
     def test_create_named_graph_empty_ontologies(self, mock_cfg):
         mock_cfg.return_value = {"ontologies": {}}
         ng = create_named_graph("test", "Title", "Description")
@@ -292,7 +292,7 @@ class TestCreateNamedGraph:
         assert "rdfs" in ns
         assert "xsd" in ns
 
-    @patch("pyeuropepmc.mappers.converters.load_rdf_config")
+    @patch("pyeuropepmc.mappers.config_utils.load_rdf_config")
     def test_create_named_graph_missing_ontologies_key(self, mock_cfg):
         mock_cfg.return_value = {}
         ng = create_named_graph("test", "Title", "Description")
