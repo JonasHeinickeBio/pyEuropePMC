@@ -59,6 +59,8 @@ All notable changes to PyEuropePMC are documented here.
   and sets built in a different order.
 - **agentic:** `screen_papers()` includes the papers in its cache key. A second call with the same
   criteria and a different paper list returned the first list's screening.
+- **benchmark:** the Hugging Face download fetches the files that match the dataset's `filename_glob`.
+  It always asked for `*.nxml`, so `PLOS_1000`, whose articles are `.xml`, downloaded no articles.
 
 ### Added
 
@@ -72,6 +74,12 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
   (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
   `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
+
+### Security
+
+- **benchmark:** a downloaded tar archive is refused with `ValidationError`, before anything is
+  extracted, if a member or link target would leave the dataset directory or is a special file.
+  Extraction uses the `tarfile` `data` filter where Python provides it.
 
 ## [4.8.2] - 2026-12-16
 
