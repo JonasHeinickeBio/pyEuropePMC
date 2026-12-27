@@ -151,6 +151,10 @@ All notable changes to PyEuropePMC are documented here.
   `zotero` extra; creating a client then raises `ImportError`. New
   [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
   `examples/12-zotero/`.
+- **fulltext:** `FullTextClient.download_supplementary_files()` and `download_supplementary_file()`
+  save the supplementary files of an open-access article. The ZIP that Europe PMC serves is cached
+  and unpacked with a size cap, and member paths are reduced to file names. `clear_cache()` and the
+  cache statistics now include the `zip` folder.
 
 ### Security
 
