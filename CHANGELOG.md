@@ -134,6 +134,8 @@ All notable changes to PyEuropePMC are documented here.
   at a time, with a fixed field list and optional deduplication by source and ID.
   `SearchClient.iter_pages()` yields the pages, and `pyeuropepmc.utils.export_pages()` writes any
   iterable of record lists.
+- **annotations:** `AnnotationsClient.get_annotations_batch()` retrieves the text-mining annotations
+  for a list of PMIDs or PMCIDs, 8 per request, grouped by article ID.
 
 ### Security
 
