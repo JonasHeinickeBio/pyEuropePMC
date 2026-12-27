@@ -14,6 +14,7 @@ openalex         free-text ``search=`` — quotes/boolean operators stripped
 semantic_scholar free-text — boolean operators stripped
 crossref         free-text bibliographic query
 dblp / core / …  free-text
+biorxiv/medrxiv  free-text words (or one DOI)
 ===============  ==========================================================
 
 When the optional `search-query` package is available and the query parses as
@@ -37,7 +38,18 @@ __all__ = ["translate_query", "SUPPORTED"]
 _PASSTHROUGH = {"europepmc", "pubmed", "clinicaltrials"}
 
 #: Sources that want a plain free-text string (no field tags / boolean operators).
-_FREETEXT = {"openalex", "semantic_scholar", "crossref", "doaj", "dblp", "hal", "core", "zenodo"}
+_FREETEXT = {
+    "openalex",
+    "semantic_scholar",
+    "crossref",
+    "doaj",
+    "dblp",
+    "hal",
+    "core",
+    "zenodo",
+    "biorxiv",
+    "medrxiv",
+}
 
 SUPPORTED = _PASSTHROUGH | _FREETEXT | {"arxiv"}
 

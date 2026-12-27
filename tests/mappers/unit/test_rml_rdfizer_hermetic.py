@@ -4,7 +4,8 @@ The existing tests/mappers/test_rml_rdfizer.py exercises the real
 SDM-RDFizer end-to-end but is marked @pytest.mark.slow (excluded from the
 default run). These tests mock `semantify` so the same logic — JSON
 serialization, temp config rewriting, namespace binding, output-file
-discovery — gets covered by the default (fast, hermetic) test run.
+discovery — gets covered by the default (fast, hermetic) test run, with or
+without the `rdfizer` package installed.
 """
 
 from __future__ import annotations
@@ -16,16 +17,26 @@ from unittest.mock import patch
 
 import pytest
 
-from pyeuropepmc.mappers.rml_rdfizer import RDFIZER_AVAILABLE, RMLRDFizer
+from pyeuropepmc.mappers.rml_rdfizer import RMLRDFizer
 from pyeuropepmc.models import (
     AuthorEntity,
     FigureEntity,
+    JournalEntity,
     PaperEntity,
     ReferenceEntity,
     SectionEntity,
 )
 
-pytestmark = pytest.mark.skipif(not RDFIZER_AVAILABLE, reason="rdfizer package not installed")
+
+@pytest.fixture(autouse=True)
+def _stub_rdfizer():
+    """Stand in for the optional `rdfizer` package; `semantify` does nothing by default."""
+    module = "pyeuropepmc.mappers.rml_rdfizer"
+    with (
+        patch(f"{module}.RDFIZER_AVAILABLE", True),
+        patch(f"{module}.semantify", create=True, return_value=None),
+    ):
+        yield
 
 
 def _fake_semantify_writes_nt(triples: str = "") -> callable:
@@ -204,6 +215,34 @@ class TestEntitiesToJson:
         author = AuthorEntity(id="a1", label="Jane Doe")
         rdfizer._entities_to_json([author], "widget", str(tmp_path))
         assert (tmp_path / "widget.json").exists()
+
+
+class TestNestedRecords:
+    def test_nested_and_repeated_fields_are_written(self, tmp_path):
+        paper = PaperEntity(
+            doi="10.1/x",
+            keywords=["a", "b"],
+            journal=JournalEntity(title="J", h_index=7),
+        )
+        path = RMLRDFizer()._entities_to_json([paper], "paper", str(tmp_path))
+        record = json.loads(Path(path).read_text(encoding="utf-8"))[0]
+        assert record["keywords"] == ["a", "b"]
+        assert record["journal"]["title"] == "J"
+        assert record["journal"]["h_index"] == "7"
+
+    def test_missing_optional_values_are_left_out_at_every_level(self, tmp_path):
+        paper = PaperEntity(doi="10.1/x", journal=JournalEntity(title="J"))
+        path = RMLRDFizer()._entities_to_json([paper], "paper", str(tmp_path))
+        record = json.loads(Path(path).read_text(encoding="utf-8"))[0]
+        assert "abstract" not in record
+        assert "issn" not in record["journal"]
+
+    @pytest.mark.parametrize(("value", "expected"), [(True, "true"), (False, "false")])
+    def test_booleans_use_the_xsd_lexical_form(self, tmp_path, value, expected):
+        """rml_mappings.ttl types is_oa as xsd:boolean, where "True" is not a valid value."""
+        paper = PaperEntity(doi="10.1/x", is_oa=value)
+        path = RMLRDFizer()._entities_to_json([paper], "paper", str(tmp_path))
+        assert json.loads(Path(path).read_text(encoding="utf-8"))[0]["is_oa"] == expected
 
 
 class TestCreateTempConfig:
