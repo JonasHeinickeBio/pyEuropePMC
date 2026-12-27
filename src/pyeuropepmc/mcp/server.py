@@ -128,6 +128,7 @@ from pyeuropepmc.core.exceptions import (
     ParsingError,
     UnpaywallError,
 )
+from pyeuropepmc.features.fulltext.utils.flat_blocks import escape_markdown
 from pyeuropepmc.features.literature.annotations import AnnotationsClient
 from pyeuropepmc.features.literature.article import ArticleClient
 from pyeuropepmc.mcp import (
@@ -177,6 +178,7 @@ except ImportError:
     CLINICAL_TRIALS_AVAILABLE = False
 
 try:
+    from pyeuropepmc.features.fulltext import index as fulltext_index
     from pyeuropepmc.features.fulltext.index import FullTextIndex
 
     FTS_AVAILABLE = True
@@ -763,8 +765,9 @@ async def unified_search(
             description="Also return `sources`: for each queried source whether it answered "
             "(`ok`), found nothing (`empty`), failed (`error`), was rate limited "
             "(`rate_limited`) or could not be created (`unavailable`), with its record count, "
-            "seconds, the query sent and the error; and `matched_sources` on every record, "
-            "the sources that returned that paper"
+            "seconds, the query sent and the error; and on every record `matched_sources`, "
+            "the sources that returned that paper, and `provenance`, the identifier each "
+            "of them gave it"
         ),
     ] = False,
     ctx: Context | None = None,
@@ -1072,6 +1075,21 @@ async def clinical_trial_search(
 # ---------------------------------------------------------------------------
 
 
+def _index_db_path(index_path: str) -> str:
+    """``index_path`` resolved, if it is inside the directory of the default index.
+
+    The value comes from the MCP client, so files elsewhere (also through ``..`` or a
+    symlink) are refused. Relative paths are resolved against the working directory.
+    """
+    if index_path == ":memory:":
+        return index_path
+    root = Path(fulltext_index._DEFAULT_INDEX_PATH).parent.resolve()
+    path = Path(index_path).resolve()
+    if not path.is_relative_to(root):
+        raise ToolError("index_path must be inside the server's ~/.pyeuropepmc directory")
+    return str(path)
+
+
 @mcp.tool(annotations=_ro("Query local full-text index", local=True))
 async def fulltext_index_query(
     query: Annotated[str, Field(description="Full-text search query")],
@@ -1089,8 +1107,10 @@ async def fulltext_index_query(
     """
     _require_available(FTS_AVAILABLE, "FullTextIndex")
 
+    db_path = _index_db_path(index_path) if index_path else None
+
     def _query() -> dict[str, Any]:
-        idx = FullTextIndex(db_path=index_path) if index_path else FullTextIndex()
+        idx = FullTextIndex(db_path=db_path) if db_path else FullTextIndex()
         results = idx.search(query, limit=limit)
         stats = idx.stats() if hasattr(idx, "stats") else {}
         return {"results": results, "stats": stats}
@@ -3370,7 +3390,7 @@ async def paper_fulltext_resource(pmcid: str) -> str:
     ident = _resource_pmcid(pmcid)
     paper = await get_paper_fulltext(pmcid=ident)
     title = paper.get("title") or ident
-    text = f"# {title}\n\n{paper['content']}"
+    text = f"# {escape_markdown(' '.join(title.split()))}\n\n{paper['content']}"
     if paper["truncated"]:
         text += (
             f"\n\n---\nShown {paper['returned_chars']} of {paper['total_chars']} characters. "

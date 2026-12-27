@@ -108,6 +108,11 @@ More: [Systematic Review Tracking](systematic-review-tracking.md) and [Search lo
 | MeSH terms and PICO questions | [MeSH and PICO](mesh-pico.md) |
 | Cache API responses and downloads | [Caching](caching/README.md) |
 | Let an AI agent search, read and export papers (48 tools) | [MCP server](mcp-server.md) |
+| Text-mined annotations (genes, diseases, chemicals) | [AnnotationsClient](../api/annotations-client.md) |
+| BibTeX, RIS and CSL-JSON, reference lookup and Zotero | [Bibliography](../api/bibliography.md) |
+| LLM citation analysis, tool registry and claim verification | [Agentic and MCP integrations](../api/agentic.md) |
+
+The API reference also has pages for [UnifiedSearch](../api/unified-search.md) and [PaperEnricher](../api/paper-enricher.md).
 
 The `pyeuropepmc` command (`pyeuropepmc --help`) offers the `normalize`, `unified_search`, `claim` and `benchmark` command groups, and `pyeuropepmc mcp` (or the `pyeuropepmc-mcp` command) runs an MCP server for MCP clients.
 
