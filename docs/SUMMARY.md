@@ -92,5 +92,6 @@
 * [Testing](development/testing-improvements.md)
 * [Benchmarking and profiling](guides/benchmarking.md)
 * [XML parser internals](development/xml-parser-internals.md)
+* [Performance report](development/performance-report.md)
 * [Feature Suggester workflow](development/feature-suggester.md)
 * [Audit remediation, December 2026](development/audit-remediation-2026-12.md)
