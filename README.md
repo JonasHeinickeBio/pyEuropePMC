@@ -51,7 +51,7 @@ PyEuropePMC supports Python 3.10 to 3.13. The core install covers search, full-t
 | `bibliography` | bibtexparser | BibTeX parsing, validation and RIS/CSL conversion, including the `bib_*` MCP tools |
 | `zotero` | pyzotero | The Zotero client |
 | `agentic` | openai, langchain, langchain-openai, langgraph, jinja2 | LLM analysis, the LLM MCP tools and `pyeuropepmc claim` |
-| `ui` | flask, tornado | The web UI (`pyeuropepmc claim serve`) |
+| `ui` | flask, tornado | The web UI (`pyeuropepmc claim serve`), for local use: it has no authentication |
 | `signing` | cryptography | Signed search logs for systematic reviews |
 | `benchmark` | huggingface-hub | Downloading the published benchmark datasets (`pyeuropepmc benchmark download`) |
 | `rdf` | nothing | Kept so existing installs keep working; the core rdflib writes JSON-LD itself |
