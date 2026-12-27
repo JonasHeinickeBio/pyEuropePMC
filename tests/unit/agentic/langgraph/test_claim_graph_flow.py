@@ -218,10 +218,6 @@ def test_permanent_failure_stops_after_max_retries(components):
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the supervisor retries on any earlier error of the phase, even after a retry succeeded",
-)
 def test_one_transient_failure_is_recovered_by_a_retry(components):
     claim_set = ClaimSet(source_text="text", claims=_claims())
     components.extractor.extract.side_effect = [RuntimeError("timeout")] + [claim_set] * 3
@@ -281,10 +277,6 @@ def test_run_reports_progress_through_the_callback(components):
     assert result["improved_text"] == "improved"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the progress_callback path overwrites the errors list with each node update",
-)
 def test_run_with_callback_keeps_every_error(components):
     components.extractor.extract.side_effect = RuntimeError("LLM down")
 
