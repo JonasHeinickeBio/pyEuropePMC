@@ -177,7 +177,7 @@ All clients below are importable from `pyeuropepmc.features.enrich`. Every resul
 | `SemanticScholarClient` | `(rate_limit_delay=1.2, timeout=15, cache_config=None, api_key=None)` | DOI, or `semantic_scholar_id=` | See [Semantic Scholar](#semantic-scholar) |
 | `RorClient` | `(email=None, client_id=None, cache_config=None, rate_limit_delay=1.0)` | ROR ID or ROR URL | Organisation record |
 | `DataCiteClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None, email=None)` | DOI | DataCite record |
-| `OrcidClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None)` | ORCID iD | See [ORCID and NIH iCite clients](../features/orcid.md) |
+| `OrcidClient` | `(rate_limit_delay=1.0, timeout=15, cache_config=None, access_token=None)` | ORCID iD | See [ORCID and NIH iCite clients](../features/orcid.md) |
 
 ## Semantic Scholar
 
@@ -276,7 +276,7 @@ Keys without a value from any source are left out.
 - A client that cannot be created, for example because `semanticscholar` is not installed, is logged and skipped.
 - The sources run independently. An exception in one source is logged, and the other sources still contribute.
 - Clients built on `BaseEnrichmentClient` (CrossRef, OpenAlex, Unpaywall, iCite, ROR, DataCite, ORCID) retry connection errors and HTTP 500, 502, 503 and 504 up to 3 times with exponential backoff. HTTP 429 is retried within 3 attempts in total, after the `Retry-After` value or an exponential backoff, capped at 60 seconds. A 404 returns `None`. A 403 on a request sent with an API key is retried once without the key.
-- `ProfessionalSemanticScholarClient` methods retry through their `max_retries` argument (default 3; 2 for `search_paper`).
+- `ProfessionalSemanticScholarClient` methods retry through their `max_retries` argument (default 3; 2 for `search_paper`). Before each request and retry it waits until `rate_limit_delay` seconds (default 1.1; 1.2 through `SemanticScholarClient`) have passed since its previous one; `0` turns the wait off. Further result pages, which the `semanticscholar` library fetches while the results are read, are not spaced.
 
 ## Authentication
 

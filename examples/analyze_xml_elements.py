@@ -18,7 +18,7 @@ from pathlib import Path
 import sys
 
 # Add src to path for imports
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from pyeuropepmc.features.fulltext.fulltext_parser import FullTextXMLParser
 
