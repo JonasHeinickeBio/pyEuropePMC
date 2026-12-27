@@ -144,6 +144,9 @@ All notable changes to PyEuropePMC are documented here.
   `{"source", "source_id"}` for each input record merged into it, and `successful_sources` and
   `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
   merged by title similarity alone. Without `diagnostics` the result is unchanged.
+- **citations:** `CitationWalker.walk_graph()` returns a `CitationGraph` with nodes, directed citing
+  to cited edges, depths, merged duplicate IDs and the requests that failed. `to_json()` and
+  `to_graphml()` export it for network tools.
 
 ### Security
 
