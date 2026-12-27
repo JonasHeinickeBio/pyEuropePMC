@@ -152,6 +152,10 @@ All notable changes to PyEuropePMC are documented here.
 - **bibliography:** `CitationConverter.to_ris()` replaces line breaks inside values with spaces and
   keeps the `url` of a `BibEntry`.
 
+- **zotero:** `ZoteroClient.add_paper()` returns the write response when the item was created but
+  could not be added to the collection, and logs a warning with the collection key. It used to
+  return `None`, so that a retry created a duplicate.
+
 ### Added
 
 - **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder

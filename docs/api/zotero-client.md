@@ -60,10 +60,11 @@ flowchart TD
     K -- yes --> P[add to collection]
     K -- no --> O[return Zotero response]
     P --> O
-    P -- error --> N
+    P -- error --> W[log warning]
+    W --> O
 ```
 
-A created item is listed under `response["successful"]["0"]`, a rejected one under `response["failed"]`. `None` after a failed collection step does not undo the item: it is already in the library. The reason for a `None` is in the log.
+A created item is listed under `response["successful"]["0"]`, a rejected one under `response["failed"]`. `None` means that no item was created. If only the collection step fails, `add_paper()` still returns the write response and logs a warning with the collection key; do not call it again, or the library gets a second copy. The response does not mark this failure. The reason for a `None` is in the log.
 
 ```python
 from pyeuropepmc import ZoteroClient
