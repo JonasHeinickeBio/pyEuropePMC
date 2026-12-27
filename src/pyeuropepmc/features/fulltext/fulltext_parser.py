@@ -560,10 +560,7 @@ class FullTextXMLParser:
             logger.error(f"Error extracting structured sections: {e}")
             raise ParsingError(
                 ErrorCodes.PARSE003,
-                {
-                    "error": str(e),
-                    "message": "Failed to extract structured sections from XML",
-                },
+                message=f"Failed to extract structured sections from XML: {e}",
             ) from e
 
     def to_plaintext(self) -> str:

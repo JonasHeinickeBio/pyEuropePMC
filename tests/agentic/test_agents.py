@@ -231,6 +231,24 @@ class TestScreenPapers:
         assert first == second
         agent.llm_client.generate_with_template.assert_not_called()
 
+    @pytest.mark.parametrize(
+        "other",
+        [
+            [{"pmid": "2"}, {"pmid": "3"}],
+            [{"pmid": "2"}, {"pmid": "1"}],
+            [{"pmid": "1", "abstractText": "revised"}, {"pmid": "2"}],
+        ],
+        ids=["other-papers", "reordered", "changed-content"],
+    )
+    def test_cache_is_not_shared_between_paper_lists(self, other):
+        agent = _agent(
+            result="### Paper 1\n1. Classification: INCLUDE\n2. Reasoning: x\n3. Evidence: y\n"
+        )
+        agent.screen_papers([{"pmid": "1"}, {"pmid": "2"}], ["a"], ["b"])
+        agent.llm_client.generate_with_template.reset_mock()
+        agent.screen_papers(other, ["a"], ["b"])
+        agent.llm_client.generate_with_template.assert_called_once()
+
 
 class TestAnalyzeResearchQuestion:
     def test_disabled_returns_none(self):

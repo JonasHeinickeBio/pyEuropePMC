@@ -102,6 +102,61 @@ print(len(papers), report.summary())
 
 `get_citations(identifier, limit=100)` and `get_references(identifier, limit=100)` return the paper list of a forward or backward `snowball()` with the default depth.
 
+## Citation graph export
+
+`snowball()` returns a flat list of papers. `walk_graph()` takes the same arguments and returns a `CitationGraph` that also records which paper cites which. It returns the graph even when some requests fail.
+
+```python
+# Needs network access.
+from pathlib import Path
+
+from pyeuropepmc.features.citations import CitationWalker
+
+walker = CitationWalker()
+graph = walker.walk_graph("DOI:10.1038/s41586-020-2649-2", strategy="both", max_papers=50)
+
+Path("citations.json").write_text(graph.to_json(), encoding="utf-8")
+Path("citations.graphml").write_text(graph.to_graphml(), encoding="utf-8")
+
+for failure in graph.failures:
+    print("incomplete:", failure.direction, failure.paper_id, failure.error)
+```
+
+The GraphML file opens in tools that read the format, such as Gephi, Cytoscape, yEd, or `networkx.read_graphml()` (NetworkX is not installed with PyEuropePMC).
+
+### Walk
+
+```mermaid
+flowchart TD
+    seed[Resolve the seed paper] -->|not found| empty[Empty graph with one seed failure]
+    seed -->|found| fetch[Fetch citations or references of each paper on the current level]
+    fetch -->|request fails| failure[Add a TraversalFailure and go on]
+    fetch --> node[Find or add the node for each record]
+    node --> edge[Add the edge from citing to cited paper]
+    edge --> next[Newly reached papers form the next level]
+    next -->|up to max_depth| fetch
+```
+
+With `strategy="both"` the forward walk runs first, then the backward walk, over the same nodes.
+
+### Fields
+
+| Class | Fields |
+|---|---|
+| `CitationGraph` | `seed_id`, `strategy`, `nodes`, `edges`, `failures`, `truncated` |
+| `CitationNode` | `id`, `depth`, `title`, `doi`, `pmid`, `pmcid`, `year`, `citation_count`, `source`, `merged_ids` |
+| `CitationEdge` | `source`, `target`, `direction`, `depth` |
+| `TraversalFailure` | `paper_id`, `direction`, `depth`, `error` |
+
+`to_dict()` returns these as dicts and lists, and `to_json()` is its JSON form.
+
+- Node IDs are Semantic Scholar paper IDs. An edge always points from the citing paper (`source`) to the cited paper (`target`); `direction` says which walk found it first.
+- A node's `depth` is the smallest number of steps from the seed found in the walk; the seed has depth 0.
+- A citation cycle appears as edges in both directions or in a longer loop. A paper is expanded at most once per direction, so cycles end.
+- Records that share a DOI, PMID or PMCID and differ in none of them become one node, and the other paper IDs go to `merged_ids`. Unlike `snowball()`, titles are not compared. `skip_dedup=True` turns this off.
+- `max_papers` limits the nodes besides the seed; `truncated` is `True` when the limit stopped the walk.
+- As with `snowball()`, only the first page (up to 100 records) per paper and direction is read, and records without a paper ID or title are left out. Neither sets `truncated` or adds a failure.
+
 ## See also
 
 - [ArticleClient API reference](../api/article-client.md)
