@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from pyeuropepmc.agentic.pipeline import PipelineStage, PipelineStep, ResearchPipeline
 
 
@@ -83,10 +85,7 @@ class TestExecuteStep:
         result = pipeline.execute_step(step)
         assert result == {"result": 10}
 
-    def test_agent_exception_is_caught_inside_execute_agent(self):
-        # _execute_agent catches the exception itself and returns a "failed"
-        # result dict, so execute_step's own try/except never fires and the
-        # step is still marked "completed" (only the *result* reports failure).
+    def test_agent_exception_marks_step_failed(self):
         pipeline = _pipeline()
         agent = MagicMock()
         agent.execute.side_effect = RuntimeError("boom")
@@ -94,7 +93,44 @@ class TestExecuteStep:
         step = PipelineStep(id="s1", name="Step 1", agent_name="agent1")
         result = pipeline.execute_step(step)
         assert result["status"] == "failed"
-        assert step.status == "completed"
+        assert step.status == "failed"
+        assert step.completed_at is None
+
+    @pytest.mark.parametrize("kind", ["agent_name", "tool_name"])
+    def test_missing_agent_or_tool_marks_step_skipped(self, kind):
+        pipeline = _pipeline()
+        step = PipelineStep(id="s1", name="Step 1", **{kind: "missing"})
+        pipeline.execute_step(step)
+        assert step.status == "skipped"
+        assert step.completed_at is None
+
+    def test_failed_result_is_not_copied_to_global_state(self):
+        pipeline = _pipeline()
+        agent = MagicMock()
+        agent.execute.return_value = {"status": "failed", "out": "partial"}
+        pipeline.orchestrator.agents["agent1"] = agent
+        step = PipelineStep(id="s1", name="Step 1", agent_name="agent1", output_keys=["out"])
+        pipeline.execute_step(step)
+        assert step.status == "failed"
+        assert "out" not in pipeline.state.global_state
+
+    def test_agent_error_without_status_stops_the_run(self):
+        pipeline = _pipeline()
+        pipeline.add_stage(PipelineStage.EXECUTION)
+        agent = MagicMock()
+        agent.execute.return_value = {"error": "Unknown task type: x"}
+        pipeline.orchestrator.agents["agent1"] = agent
+        pipeline.add_step("step1", agent_name="agent1", metadata={"stage": "execution"})
+        result = pipeline.run()
+        assert result["status"] == "failed"
+        assert result["steps"][0]["status"] == "failed"
+
+    def test_run_counts_skipped_steps(self):
+        pipeline = _pipeline()
+        pipeline.add_stage(PipelineStage.EXECUTION)
+        pipeline.add_step("step1", agent_name="missing", metadata={"stage": "execution"})
+        result = pipeline.run()
+        assert (result["steps_completed"], result["steps_skipped"]) == (0, 1)
 
     def test_get_step_input_exception_marks_step_failed(self):
         pipeline = _pipeline()

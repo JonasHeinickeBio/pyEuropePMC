@@ -163,6 +163,11 @@ testpaths = ["tests"]
 # tests/mcp/mcp_wire.py: version-neutral reads of MCP SDK objects (mcp 1.x and 2.x)
 pythonpath = ["tests/mcp"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# pytest-asyncio warns at startup when the option above is unset; fail the run instead
+filterwarnings = [
+  'error:The configuration option "asyncio_default_fixture_loop_scope" is unset:pytest.PytestDeprecationWarning',
+]
 markers = [
   "slow: mark test as slow (use '-m \"not slow\"' to skip)",
   "integration: mark test as integration (requires --run-integration)",
