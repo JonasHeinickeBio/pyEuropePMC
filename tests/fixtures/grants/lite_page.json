@@ -1,0 +1,61 @@
+{
+  "HitCount": "190",
+  "Request": {
+    "Query": "ga:\"Wellcome Trust\" pi:smith",
+    "ResultType": "Lite",
+    "Page": "1"
+  },
+  "RecordList": {
+    "Record": [
+      {
+        "Person": {
+          "FamilyName": "Smith",
+          "GivenName": "Chris",
+          "Initials": "C",
+          "Title": "Prof"
+        },
+        "Grant": {
+          "Funder": {
+            "Name": "Wellcome Trust",
+            "pubMedSearchTerm": "Wellcome Trust"
+          },
+          "Id": "352633",
+          "Title": "A Philippines-led multicentre clinical trial platform for leptospirosis"
+        }
+      },
+      {
+        "Person": {
+          "FamilyName": "Smith",
+          "GivenName": "Stephen",
+          "Initials": "SM",
+          "Title": "Prof"
+        },
+        "Grant": {
+          "Funder": {
+            "Name": "Wellcome Trust",
+            "pubMedSearchTerm": "Wellcome Trust"
+          },
+          "Id": "341573",
+          "Title": "Mapping Population Variability in the Human Brain"
+        }
+      },
+      {
+        "Person": {
+          "FamilyName": "Smith",
+          "GivenName": "Holly",
+          "Initials": "HC",
+          "Title": "Dr"
+        },
+        "Grant": {
+          "Funder": {
+            "Name": "Wellcome Trust",
+            "pubMedSearchTerm": "Wellcome Trust"
+          },
+          "Id": "334304",
+          "Doi": "10.35802/334304",
+          "Title": "Real-world evidence on Hormone Replacement Therapy for menopause: long-term benefits and outcomes"
+        }
+      }
+    ]
+  }
+}

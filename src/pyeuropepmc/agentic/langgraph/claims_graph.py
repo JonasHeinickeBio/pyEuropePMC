@@ -174,7 +174,7 @@ def run_supervisor_graph(
     )
 
     if progress_callback is not None:
-        # Use streaming to report progress, then aggregate the final state
+        # Stream to report progress; the generator returns the final state
         gen = graph.stream(
             source_text=source_text,
             llm_enabled=llm_enabled,
@@ -182,15 +182,15 @@ def run_supervisor_graph(
             bibliography_format=bibliography_format,
             max_retries=max_retries,
         )
-        final_state: dict[str, Any] = {}
-        for step in gen:
-            for _node_name, update in step.items():
-                if isinstance(update, dict):
-                    final_state.update(update)
-                    pct = update.get("workflow_progress")
-                    if pct is not None:
-                        progress_callback(pct)
-        return final_state
+        while True:
+            try:
+                step = next(gen)
+            except StopIteration as stop:
+                final_state: dict[str, Any] = stop.value
+                return final_state
+            for update in step.values():
+                if isinstance(update, dict) and update.get("workflow_progress") is not None:
+                    progress_callback(update["workflow_progress"])
 
     return graph.invoke(
         source_text=source_text,
