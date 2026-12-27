@@ -165,7 +165,10 @@ class ICiteClient(BaseEnrichmentClient):
             "expected_citations": _f(
                 "expected_citations_per_year", "expected_citations", "expectedCitations"
             ),
-            "field_citation_ratio": _f("field_citation_ratio", "fieldCitationRatio"),
+            # the API calls it field_citation_rate
+            "field_citation_ratio": _f(
+                "field_citation_rate", "field_citation_ratio", "fieldCitationRatio"
+            ),
             "is_research_article": bool(raw.get("is_research_article", False)),
             "provisional": bool(raw.get("provisional", False)),
             "year": _i("year"),

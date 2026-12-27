@@ -26,6 +26,8 @@ BUILTIN_SOURCES: frozenset[str] = frozenset(
         "crossref",
         "unpaywall",
         "arxiv",
+        "biorxiv",
+        "medrxiv",
         "clinicaltrials",
         "zenodo",
         "doaj",
