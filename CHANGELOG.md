@@ -9,7 +9,6 @@ All notable changes to PyEuropePMC are documented here.
 - **search:** Crossref is a `UnifiedSearch` source (`sources=["crossref"]`, or
   `CrossrefSearchClient` on its own), with paging, `doi`, `title` and `author` filters and the
   polite pool through `credentials={"email": ...}` or `CROSSREF_EMAIL`.
-
 - **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
   or investigator, and `get_publications()` returns the articles linked to an award. See
   [GrantsClient](docs/api/grants-client.md).
@@ -262,6 +261,9 @@ All notable changes to PyEuropePMC are documented here.
   instead of 1.61 s and 113 MB (`benchmarks/benchmark_mcp_startup.py`, one Linux server).
 - **article:** the batch identifier helpers moved from `pyeuropepmc.mcp` to
   `pyeuropepmc.features.literature`, so `ArticleClient` no longer imports the MCP package.
+- **fulltext:** importing `pyeuropepmc.features.fulltext` no longer imports the pydantic models,
+  which the full-text index only needs for type hints. The import takes about 145 ms instead of
+  225 ms (measured on one Linux machine with CPython 3.10).
 
 ### Documentation
 
