@@ -87,7 +87,7 @@ A failing source does not stop the others. `report` is a [`MergeReport`](dedup.m
 - `report.metadata["source_status"]`: one record per source you queried.
 - `report.metadata["successful_sources"]` and `report.metadata["failed_sources"]`: the queried sources by outcome. A source that answered with nothing is successful; `error`, `rate_limited` and `unavailable` are failed. The queried sources themselves are in `sources_used`.
 - `provenance` on every merged record: one `{"source", "source_id"}` for each input record that was merged into it, in the order the sources were asked. `source` is the registry key used in `source_status`, and `source_id` the identifier that source gave the record. `record.source` and `record.source_id` still describe only the record that won the merge.
-- `matched_sources` on every merged record: the sources that returned that paper, in the order the sources were asked, found by the DOI, PMID or title they share. `record.source` is the source whose version of the record won the merge and is always in the list. It is an extra field of the record, so `record.model_dump()` has it too.
+- `matched_sources` on every merged record: the sources that returned that paper, in the order the sources were asked, found by the DOI, PMID or title they share. The names are the registry keys. `record.source` is the source whose version of the record won the merge, and that source is always in the list; for Semantic Scholar `record.source` reads `semanticscholar` and the list has `semantic_scholar`. It is an extra field of the record, so `record.model_dump()` has it too.
 
 ```python
 results, report = searcher.search("chronic fatigue syndrome", limit=10, diagnostics=True)
