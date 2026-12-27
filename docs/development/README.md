@@ -363,6 +363,9 @@ A maintainer makes a release in four steps:
 | `agentic/`, `claims/`, `prompts/`, `ui/` | LLM workflows, claim verification, prompt templates and the Flask web UI, which need the `agentic` and `ui` extras |
 | `utils/` | helpers, search logging (`SearchLog`), dependency checks and text matching |
 
+The layers, components, partial parts and plan are described in
+[Architecture and completion plan](../ARCHITECTURE.md), with one specification per component in [specs](../specs/README.md).
+
 ## Getting help
 
 Report bugs and ask questions in [GitHub Issues](https://github.com/JonasHeinickeBio/pyEuropePMC/issues).
