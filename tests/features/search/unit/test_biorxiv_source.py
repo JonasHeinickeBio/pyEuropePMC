@@ -1,0 +1,260 @@
+"""bioRxiv / medRxiv source, offline, against recorded api.biorxiv.org responses."""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+import requests
+
+from pyeuropepmc.core.exceptions import APIClientError, ParsingError
+from pyeuropepmc.features.search import UnifiedSearch, registry
+from pyeuropepmc.features.search.sources.biorxiv import BioRxivClient, MedRxivClient
+from pyeuropepmc.models.literature import LiteratureResult
+
+FIXTURES = Path(__file__).parents[3] / "fixtures" / "biorxiv"
+WINDOW = {"date_from": "2026-12-01", "date_to": "2026-12-02"}
+
+
+def _fixture(name: str) -> dict[str, Any]:
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def _response(body: Any, status: int = 200) -> requests.Response:
+    response = requests.Response()
+    response.status_code = status
+    response._content = (body if isinstance(body, str) else json.dumps(body)).encode()
+    return response
+
+
+def _listing(records: int):
+    """A fake ``session.get`` over an interval of ``records`` preprints, oldest first."""
+
+    def get(url: str, **kwargs: Any) -> requests.Response:
+        cursor = int(url.split("/")[-2])
+        page = [
+            {"doi": f"10.1101/{i}", "title": f"paper number{i}", "version": "1"}
+            for i in range(cursor, min(cursor + 30, records))
+        ]
+        message = {"status": "ok", "total": str(records)}
+        return _response({"messages": [message], "collection": page})
+
+    return get
+
+
+def _cursors(get: Any) -> list[int]:
+    return [int(c.args[0].split("/")[-2]) for c in get.call_args_list]
+
+
+@pytest.fixture
+def client() -> BioRxivClient:
+    return BioRxivClient(rate_limit_delay=0)
+
+
+class TestNormalisation:
+    def test_recorded_record(self, client: BioRxivClient) -> None:
+        body = _fixture("details_interval.json")
+        with patch.object(client.session, "get", return_value=_response(body)) as get:
+            results = client.search("urothelial immunotherapy", **WINDOW)
+
+        assert get.call_args.args[0] == (
+            "https://api.biorxiv.org/details/biorxiv/2026-12-01/2026-12-02/0/json"
+        )
+        assert get.call_args.kwargs["timeout"] == 60
+        [paper] = results
+        assert paper.doi == "10.64898/2026.11.29.769938"
+        assert paper.source == "biorxiv"
+        assert paper.source_id == paper.doi
+        assert paper.journal == "bioRxiv"
+        assert paper.publication_year == 2026
+        assert paper.authors is not None
+        assert paper.authors[0].name == "Tantour, M."
+        assert paper.abstract is not None
+        assert paper.extra_metadata == {
+            "preprint_server": "bioRxiv",
+            "date": "2026-12-01",
+            "version": "1",
+            "category": body["collection"][0]["category"],
+            "license": "cc_by",
+            "published_doi": None,
+        }
+
+    def test_every_word_must_match_the_start_of_a_word(self, client: BioRxivClient) -> None:
+        with patch.object(
+            client.session, "get", return_value=_response(_fixture("details_interval.json"))
+        ):
+            assert client.search("urothelial martini", **WINDOW) == []
+            assert client.search("rothelial", **WINDOW) == []
+            assert len(client.search("UROTHEL", **WINDOW)) == 1
+
+
+class TestDoiLookup:
+    def test_latest_version_with_published_doi(self) -> None:
+        client = MedRxivClient(rate_limit_delay=0)
+        body = _response(_fixture("details_doi.json"))
+        with patch.object(client.session, "get", return_value=body) as get:
+            paper = client.get_paper("https://doi.org/10.1101/2020.09.09.20191205v2")
+
+        assert get.call_args.args[0] == (
+            "https://api.biorxiv.org/details/medrxiv/10.1101/2020.09.09.20191205/na/json"
+        )
+        assert paper is not None
+        assert paper.source == "medrxiv"
+        assert paper.journal == "medRxiv"
+        assert paper.extra_metadata is not None
+        assert paper.extra_metadata["version"] == "2"
+        assert paper.extra_metadata["date"] == "2020-09-11"
+        assert paper.extra_metadata["published_doi"] == "10.1038/s41467-021-21444-5"
+
+    @pytest.mark.parametrize("query", ["10.1101/339747", "doi:10.1101/339747"])
+    def test_search_for_a_doi_skips_the_window(self, client: BioRxivClient, query: str) -> None:
+        body = _response(_fixture("details_doi.json"))
+        with patch.object(client.session, "get", return_value=body) as get:
+            assert len(client.search(query)) == 1
+        assert get.call_args.args[0].endswith("details/biorxiv/10.1101/339747/na/json")
+
+    def test_unknown_doi(self, client: BioRxivClient) -> None:
+        body = _response(_fixture("no_posts.json"))
+        with patch.object(client.session, "get", return_value=body):
+            assert client.get_paper("10.1101/000000") is None
+            assert client.search("10.1101/000000") == []
+
+    def test_not_a_doi_makes_no_request(self, client: BioRxivClient) -> None:
+        with patch.object(client.session, "get") as get:
+            assert client.get_paper("PMC123") is None
+        get.assert_not_called()
+
+
+class TestPagination:
+    def test_reads_newest_pages_first(self, client: BioRxivClient) -> None:
+        with patch.object(client.session, "get", side_effect=_listing(75)) as get:
+            results = client.search("paper", limit=100, **WINDOW)
+
+        assert _cursors(get) == [0, 45, 30]
+        assert [r.doi for r in results] == [f"10.1101/{i}" for i in reversed(range(75))]
+
+    def test_stops_at_the_limit(self, client: BioRxivClient) -> None:
+        with patch.object(client.session, "get", side_effect=_listing(300)) as get:
+            results = client.search("paper", limit=5, **WINDOW)
+
+        assert _cursors(get) == [0, 270]
+        assert [r.doi for r in results] == [f"10.1101/{i}" for i in (299, 298, 297, 296, 295)]
+
+    def test_page_cap(self, client: BioRxivClient, caplog: pytest.LogCaptureFixture) -> None:
+        with (
+            patch.object(client.session, "get", side_effect=_listing(5000)) as get,
+            caplog.at_level(logging.WARNING),
+        ):
+            results = client.search("paper", limit=10_000, **WINDOW)
+
+        assert get.call_count == BioRxivClient.MAX_PAGES
+        # 19 newest pages plus the first one, which tells the total.
+        assert len(results) == 20 * 30
+        assert results[0].doi == "10.1101/4999"
+        assert "page cap of 20 reached" in caplog.text
+
+    def test_one_result_per_doi_newest_version(self, client: BioRxivClient) -> None:
+        records = [{"doi": "10.1101/1", "title": "cells", "version": v} for v in ("1", "2")]
+        body = _response({"messages": [{"status": "ok", "total": 2}], "collection": records})
+        with patch.object(client.session, "get", return_value=body):
+            [paper] = client.search("cells", **WINDOW)
+        assert paper.extra_metadata is not None
+        assert paper.extra_metadata["version"] == "2"
+
+
+class TestWindow:
+    def test_default_is_the_thirty_days_before_date_to(self, client: BioRxivClient) -> None:
+        body = _response(_fixture("no_posts.json"))
+        with patch.object(client.session, "get", return_value=body) as get:
+            assert client.search("cells", date_to="2026-12-31") == []
+        assert "/2026-12-01/2026-12-31/0/json" in get.call_args.args[0]
+
+    @pytest.mark.parametrize(
+        "window",
+        [{"date_from": "12/01/2026"}, {"date_from": "2026-12-02", "date_to": "2026-12-01"}],
+    )
+    def test_bad_window(self, client: BioRxivClient, window: dict[str, str]) -> None:
+        with patch.object(client.session, "get") as get, pytest.raises(ValueError):
+            client.search("cells", **window)
+        get.assert_not_called()
+
+
+class TestFailures:
+    def test_http_error(self, client: BioRxivClient) -> None:
+        with (
+            patch.object(client.session, "get", return_value=_response("oops", 500)),
+            pytest.raises(APIClientError),
+        ):
+            client.search("cells", **WINDOW)
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {},
+            [],
+            {"messages": [], "collection": []},
+            {"messages": [{"status": "ok"}], "collection": "x"},
+            {"messages": [{"status": "ok"}], "collection": ["x"]},
+            {
+                "messages": [{"status": "Both dates must be in yyyy-mm-dd format"}],
+                "collection": [],
+            },
+        ],
+    )
+    def test_malformed_payload(self, client: BioRxivClient, body: Any) -> None:
+        with (
+            patch.object(client.session, "get", return_value=_response(body)),
+            pytest.raises(ParsingError, match="Unexpected bioRxiv API response"),
+        ):
+            client.search("cells", **WINDOW)
+
+    def test_non_json_is_reported_by_unified_search(self) -> None:
+        with (
+            patch("requests.Session.get", return_value=_response("<html>")),
+            UnifiedSearch(sources=["biorxiv"], rate_limit_delay=0) as searcher,
+        ):
+            results, report = searcher.search("cells")
+        assert results == []
+        assert "biorxiv" in report.metadata["source_errors"]
+
+
+class _OtherSource:
+    def search(self, query: str, limit: int = 25) -> list[LiteratureResult]:
+        return [
+            LiteratureResult(
+                doi="https://doi.org/10.64898/2026.11.29.769938",
+                title="Same preprint",
+                source="europepmc",
+                source_id="PPR1",
+            )
+        ]
+
+
+class TestRegistration:
+    @pytest.mark.parametrize(
+        ("name", "cls"), [("biorxiv", BioRxivClient), ("medrxiv", MedRxivClient)]
+    )
+    def test_registered(self, name: str, cls: type) -> None:
+        assert type(registry.load_source(name, timeout=5)) is cls
+        assert registry.source_capabilities(name) == {"search", "get_paper", "date_filter"}
+
+    def test_dedup_with_another_source(self) -> None:
+        body = _response(_fixture("details_interval.json"))
+        with (
+            UnifiedSearch(sources=["europepmc", "biorxiv"], rate_limit_delay=0) as searcher,
+            patch("requests.Session.get", return_value=body) as get,
+        ):
+            searcher._clients = {"europepmc": _OtherSource()}
+            results, report = searcher.search(
+                '"urothelial" AND immunotherapy', sort="date", diagnostics=True, **WINDOW
+            )
+
+        assert "/2026-12-01/2026-12-02/0/json" in get.call_args.args[0]
+        assert report.duplicates_removed == 1
+        [paper] = results
+        assert paper.matched_sources == ["europepmc", "biorxiv"]  # type: ignore[attr-defined]
+        assert report.metadata["source_status"]["biorxiv"]["sort"] is None
