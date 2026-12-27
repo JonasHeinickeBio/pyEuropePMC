@@ -131,15 +131,23 @@ class TestProfileCommands:
 
 
 class TestIsDownloaded:
-    @pytest.mark.parametrize("name", ["PMC_sample_1943", "eLife_984", "biorxiv-10k-test-2000"])
-    def test_nxml_datasets(self, tmp_path, name):
+    @pytest.mark.parametrize(
+        ("name", "extension"),
+        [
+            ("PMC_sample_1943", "nxml"),
+            ("PLOS_1000", "xml"),
+            ("eLife_984", "xml"),
+            ("biorxiv-10k-test-2000", "xml"),
+        ],
+    )
+    def test_standard_datasets(self, tmp_path, name, extension):
         dataset = BenchmarkDataset(name, data_dir=tmp_path)
-        assert dataset.info.filename_glob == "*.nxml"
+        assert dataset.info.filename_glob == f"*.{extension}"
         assert dataset.is_downloaded is False
 
         target = tmp_path / name
         target.mkdir()
-        (target / "article.nxml").write_text(ARTICLE, encoding="utf-8")
+        (target / f"article.{extension}").write_text(ARTICLE, encoding="utf-8")
         assert dataset.is_downloaded is True
         assert dataset.article_count == 1
 
@@ -154,7 +162,7 @@ class TestIsDownloaded:
 
     @needs_typer
     def test_run_does_not_offer_to_download_an_nxml_dataset(self, tmp_path, monkeypatch):
-        target = tmp_path / "eLife_984"
+        target = tmp_path / "PMC_sample_1943"
         target.mkdir()
         (target / "article.nxml").write_text(ARTICLE, encoding="utf-8")
 
@@ -164,7 +172,7 @@ class TestIsDownloaded:
         monkeypatch.setattr(BenchmarkDataset, "download", no_download)
         runner, app = _cli()
         result = runner.invoke(
-            app, ["benchmark", "run", "eLife_984", "--data-dir", str(tmp_path)], input="n\n"
+            app, ["benchmark", "run", "PMC_sample_1943", "--data-dir", str(tmp_path)], input="n\n"
         )
 
         assert result.exit_code == 0, result.output

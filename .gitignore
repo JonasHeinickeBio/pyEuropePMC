@@ -205,3 +205,6 @@ uv.lock
 
 # showcase test reports
 tests/integration/showcase_reports/
+
+# repo-audit working dir
+.repo-audit/

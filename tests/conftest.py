@@ -258,8 +258,8 @@ def pytest_configure(config):
 
 def _infer_markers(item) -> set[str]:
     """Markers implied by a test's file path / name / fixtures."""
-    path = str(item.fspath).replace("\\", "/")
-    name = item.fspath.basename
+    path = item.path.as_posix()
+    name = item.path.name
     inferred: set[str] = set()
     if "/functional/" in path:
         inferred.add("functional")

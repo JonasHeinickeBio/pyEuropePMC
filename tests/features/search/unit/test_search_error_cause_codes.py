@@ -1,4 +1,4 @@
-"""SearchClient still raises SearchError NET001; only the cause's code is specific."""
+"""A failed request gives a SearchError with the code for its HTTP status."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 import requests
 
-from pyeuropepmc.core.error_codes import ErrorCodes
+from pyeuropepmc.core.error_codes import ErrorCodes, error_code_for_status
 from pyeuropepmc.core.exceptions import APIClientError, SearchError
 from pyeuropepmc.features.literature.search import SearchClient
 
@@ -32,31 +32,30 @@ def client():
         instance.close()
 
 
-@pytest.mark.parametrize(
-    ("status_code", "cause_code"), [(404, ErrorCodes.HTTP404), (503, ErrorCodes.HTTP503)]
-)
-def test_search_get_failure(client, status_code, cause_code):
+@pytest.mark.parametrize("status_code", [404, 403, 429, 500, 503])
+@pytest.mark.parametrize(("search", "method"), [("search", "get"), ("search_post", "post")])
+def test_http_failure_keeps_status_code(client, search, method, status_code):
     with (
-        patch.object(client.session, "get", return_value=_response(status_code)),
+        patch.object(client.session, method, return_value=_response(status_code)),
         pytest.raises(SearchError) as exc_info,
     ):
-        client.search("malaria")
+        getattr(client, search)("malaria")
+
+    error = exc_info.value
+    assert error.error_code == error_code_for_status(status_code)
+    assert error.context["status_code"] == status_code
+    assert error.context["method"] == method.upper()
+    assert error.context["endpoint"] in ("search", "searchPOST")
+    assert isinstance(error.__cause__, APIClientError)
+
+
+@pytest.mark.parametrize(("search", "method"), [("search", "get"), ("search_post", "post")])
+def test_connection_failure_is_net001(client, search, method):
+    with (
+        patch.object(client.session, method, side_effect=requests.ConnectionError("refused")),
+        pytest.raises(SearchError) as exc_info,
+    ):
+        getattr(client, search)("malaria")
 
     assert exc_info.value.error_code == ErrorCodes.NET001
     assert isinstance(exc_info.value.__cause__, APIClientError)
-    assert exc_info.value.__cause__.error_code == cause_code
-
-
-@pytest.mark.parametrize(
-    ("status_code", "cause_code"), [(404, ErrorCodes.HTTP404), (500, ErrorCodes.HTTP500)]
-)
-def test_search_post_failure(client, status_code, cause_code):
-    with (
-        patch.object(client.session, "post", return_value=_response(status_code)),
-        pytest.raises(SearchError) as exc_info,
-    ):
-        client.search_post("malaria")
-
-    assert exc_info.value.error_code == ErrorCodes.NET001
-    assert exc_info.value.__cause__.error_code == cause_code
-    assert exc_info.value.__cause__.context["status_code"] == status_code

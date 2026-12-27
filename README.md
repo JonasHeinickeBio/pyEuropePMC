@@ -22,7 +22,7 @@
 ## ✨ Features
 
 - **Europe PMC search** with plain queries or a fluent [`QueryBuilder`](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/api/query-builder.md), pagination, and results as JSON, XML or Dublin Core. [Search guide](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/search/README.md)
-- **Ten more sources in one search**, with duplicates merged: PubMed, arXiv, ClinicalTrials.gov, OpenAlex, Semantic Scholar, CORE, DBLP, DOAJ, HAL and Zenodo. Semantic Scholar needs the `semanticscholar` extra and CORE an API key. [Multi-source search](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/multi-source-search.md)
+- **Twelve more sources in one search**, with duplicates merged: PubMed, arXiv, bioRxiv, medRxiv, ClinicalTrials.gov, OpenAlex, Semantic Scholar, CORE, DBLP, DOAJ, HAL and Zenodo. Semantic Scholar needs the `semanticscholar` extra and CORE an API key; bioRxiv and medRxiv only filter recent preprints. [Multi-source search](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/multi-source-search.md)
 - **Full text**: XML (Europe PMC first, then other open sources), PDF and HTML, plus bulk PDF downloads from the Europe PMC FTP server at EBI. PDFs also come from NCBI's open-access copy and, by DOI, from arXiv, Unpaywall, OpenAlex and Semantic Scholar, each with its source and licence ([PDF download](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/pdf-download.md)). [Full-text retrieval](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/fulltext/README.md)
 - **JATS XML parsing**: metadata, authors, tables, figures and references; plain text and Markdown; typed sections for retrieval-augmented generation (RAG); JATS normalization and BioC export. [XML parsing](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/parsing/README.md), [JATS normalization](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/parsing/jats-normalization.md)
 - **Text-mining annotations** for genes, diseases, chemicals and their relationships. [Examples](https://github.com/JonasHeinickeBio/pyEuropePMC/tree/main/examples/10-annotations)
@@ -51,7 +51,7 @@ PyEuropePMC supports Python 3.10 to 3.13. The core install covers search, full-t
 | `bibliography` | bibtexparser | BibTeX parsing, validation and RIS/CSL conversion, including the `bib_*` MCP tools |
 | `zotero` | pyzotero | The Zotero client |
 | `agentic` | openai, langchain, langchain-openai, langgraph, jinja2 | LLM analysis, the LLM MCP tools and `pyeuropepmc claim` |
-| `ui` | flask, tornado | The web UI (`pyeuropepmc claim serve`) |
+| `ui` | flask, tornado | The web UI (`pyeuropepmc claim serve`), for local use: it has no authentication |
 | `signing` | cryptography | Signed search logs for systematic reviews |
 | `benchmark` | huggingface-hub | Downloading the published benchmark datasets (`pyeuropepmc benchmark download`) |
 | `rdf` | nothing | Kept so existing installs keep working; the core rdflib writes JSON-LD itself |
@@ -108,6 +108,7 @@ PyEuropePMC parses every XML document it reads with [defusedxml](https://pypi.or
 | `pyeuropepmc normalize` | Turn JATS XML into clean text (`text`), sections (`sections`) or BioC JSON (`bioc`); `classify` a heading; `batch` a directory |
 | `pyeuropepmc benchmark` | Score and profile the XML parser on a local folder or a published dataset |
 | `pyeuropepmc claim` | Check the claims in a text against Europe PMC literature with LLM agents (needs the `agentic` extra and an API key) |
+| `pyeuropepmc agentic` | LLM analysis of a paper (`cite-analyze`, `analyze-preprint`), of search hits (`screen-papers`, `literature-review`) or of a topic (`analyze-question`, `knowledge-graph`, `clinical-trials`); needs the `agentic` extra and an API key |
 
 ```bash
 pyeuropepmc unified_search search "CRISPR base editing" --limit 10 --output results.json
@@ -122,7 +123,7 @@ pyeuropepmc benchmark list-datasets
 
 | Job | What the tools do |
 |---|---|
-| **Search** | Europe PMC and ten more sources with duplicates merged, hit counts, author search, ClinicalTrials.gov |
+| **Search** | Europe PMC and twelve more sources with duplicates merged, hit counts, author search, ClinicalTrials.gov |
 | **Summarise a search** | Papers per year, citation thresholds and open-access share counted by Europe PMC over the whole result set, plus journals, authors, publication types, countries, funders and citation statistics from the first records, each labelled `exact` or `sample`, without returning the records |
 | **Check a query** | A linter for the mistakes Europe PMC silently accepts (it answers a different query instead of an error), a query builder, a PubMed translator, and a recall check against papers you already know |
 | **Plan a search** | A research question split into PICO, PICOS, PICOT or SPIDER elements (verbatim, missing ones reported, never invented) with a checked query, and MeSH headings, tree numbers and entry terms for search terms, offline from a bundled snapshot or from NLM on request |
@@ -186,9 +187,11 @@ Europe PMC needs no API key. Other services read these environment variables. A 
 
 The `pyeuropepmc` command also loads the first `.env` file it finds in the current directory, one of its parents, or `~/.config/pyeuropepmc/`. Variables that are already set keep their values.
 
+A `.env` file from the current directory or a parent sets only these variables: the API keys and contact e-mails in the table, `HF_TOKEN`, `HUGGINGFACE_API_KEY`, `OPENAI_MODEL`, `LLM_ENABLED`, `LLM_CACHE_ENABLED`, `ZOTERO_LIBRARY_ID`, `ZOTERO_LOCAL`, `PYEUROPEPMC_HAPPY_EYEBALLS` and `PYEUROPEPMC_MCP_LOG_LEVEL`. Anything else in it, including `OPENAI_BASE_URL`, proxy and CA-bundle variables and the MCP and web-interface server settings, is ignored with a warning. Put those in your environment or in `~/.config/pyeuropepmc/.env`, which may set any variable. Only the first file found is read, so a project `.env` also hides the file in `~/.config`. The web interface (`pyeuropepmc claim serve`, `python -m pyeuropepmc.ui.app`) follows the same rules and does not read `.flaskenv`.
+
 ## 📚 Documentation
 
-The guides are in [`docs/`](https://github.com/JonasHeinickeBio/pyEuropePMC/tree/main/docs). Start with [installation](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/getting-started/installation.md) and the [quick start](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/getting-started/quickstart.md), or go straight to the [API reference](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/api/README.md), [caching](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/caching/README.md), the [example scripts](https://github.com/JonasHeinickeBio/pyEuropePMC/tree/main/examples) and the [changelog](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/CHANGELOG.md).
+The guides are in [`docs/`](https://github.com/JonasHeinickeBio/pyEuropePMC/tree/main/docs). Start with [installation](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/getting-started/installation.md) and the [quick start](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/getting-started/quickstart.md), or go straight to the [API reference](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/api/README.md), [caching](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/features/caching/README.md), the [example scripts](https://github.com/JonasHeinickeBio/pyEuropePMC/tree/main/examples) and the [changelog](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/CHANGELOG.md). How the package is put together, and what is planned, is in [architecture](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/ARCHITECTURE.md).
 
 **Parser benchmark.** On the 55 JATS articles in `benchmark_xmls/xml`, the parser's mean composite quality score is 0.998 (measured on 2026-09-15). The [benchmarking guide](https://github.com/JonasHeinickeBio/pyEuropePMC/blob/main/docs/guides/benchmarking.md) explains the metrics. To reproduce the score from a source checkout, or to score a published dataset:
 

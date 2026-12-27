@@ -108,6 +108,8 @@ The sample metrics need `pip install "pyeuropepmc[analytics]"` (pandas and numpy
 
 `export_papers` writes BibTeX, RIS, CSL-JSON, CSV, JSON or Markdown for a search `query` or a list of `ids`. Nothing is written to disk; the text comes back in the response.
 
+In CSV, a text value that a spreadsheet would read as a formula starts with an apostrophe. In Markdown tables and in the Markdown full text of `get_paper_fulltext`, text from the record or article is escaped with backslashes and code blocks are fenced; DOIs stay as they are.
+
 ```text
 export_papers  query="malaria AND TITLE:vaccine", format="bibtex", limit=50
 export_papers  ids=["16004729", "PMC5321187", "10.1038/s41579-019-0296-0"], format="ris"
@@ -123,6 +125,8 @@ get_paper_fulltext       pmcid="PMC5321187", format="sections", sections=["Metho
 ```
 
 `format` is `markdown`, `sections` (typed blocks) or `outline`. `max_chars` cuts the text at a block boundary and sets `truncated`, so a long paper fits in one response. `get_papers_fulltext_batch` reads up to 20 papers within a size budget and reports each paper's status (`ok`, `not_open_access`, `not_in_pmc`, `no_matching_section`, `skipped_budget`, ...).
+
+`fulltext_index_query` searches the server's local [full-text index](fulltext-index.md), by default `~/.pyeuropepmc/fts_index.db`. Its `index_path` argument can name another index inside `~/.pyeuropepmc` (or `:memory:`); paths that resolve outside that directory are refused.
 
 Europe PMC serves full-text XML only for papers in its open-access set. For any other paper, `find_open_access` asks Unpaywall where a free copy is (publisher, repository or preprint) and returns the best link, the licence and a few alternatives.
 

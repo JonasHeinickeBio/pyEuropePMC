@@ -81,8 +81,9 @@ runs:
         set -euo pipefail
 
         # Poetry is the source of truth: this reads poetry.lock, it does not
-        # resolve. `poetry lock` is never called in CI.
-        args=(export --without-hashes --format requirements.txt --output /tmp/ci-requirements.txt)
+        # resolve. `poetry lock` is never called in CI. The export carries the
+        # lock's sha256 hashes, which uv checks on install.
+        args=(export --format requirements.txt --output /tmp/ci-requirements.txt)
         for group in $DEP_GROUPS; do
           [ "$group" = "none" ] && continue
           args+=(--with "$group")
