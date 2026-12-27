@@ -3,6 +3,7 @@ pyEuropePMC CLI — command-line interface for core operations.
 
 Provides a ``typer``-based CLI with subcommand groups:
 
+- ``agentic`` — LLM analysis of citations, papers and research questions
 - ``benchmark`` — Run benchmarks, profile articles, manage datasets
 - ``claim`` — Multi-agent claim verification with LangGraph
 - ``normalize`` — Normalize JATS XML for text mining pipelines
@@ -17,8 +18,8 @@ Automatically loads ``.env`` files from (in order):
 2. Parent directories of CWD
 3. ``~/.config/pyeuropepmc/.env``
 
-Key variables: ``OPENAI_API_KEY``, ``OPENAI_MODEL``, ``LLM_ENABLED``,
-``LLM_CACHE_ENABLED``.
+Key variables: ``OPENAI_API_KEY``, ``OPENAI_MODEL``, ``OPENAI_BASE_URL``,
+``LLM_ENABLED``.
 
 A file from the current directory or a parent sets only known API keys, contact
 e-mails and options. ``OPENAI_BASE_URL``, proxy and server settings are read
@@ -42,6 +43,7 @@ except ImportError:
         "typer", "CLI interface", "pip install pyeuropepmc[standard]"
     ) from None
 
+from pyeuropepmc.cli.agentic import agentic_app
 from pyeuropepmc.cli.benchmark import benchmark_app
 from pyeuropepmc.cli.claim import claim_app
 from pyeuropepmc.cli.normalize import normalize_app
@@ -53,6 +55,9 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
+app.add_typer(
+    agentic_app, name="agentic", help="Enhanced agentic workflows for literature research"
+)
 app.add_typer(benchmark_app, name="benchmark", help="Benchmark XML parser quality and performance")
 app.add_typer(claim_app, name="claim", help="Multi-agent claim verification with LangGraph")
 app.add_typer(normalize_app, name="normalize", help="Normalize JATS XML for text mining pipelines")

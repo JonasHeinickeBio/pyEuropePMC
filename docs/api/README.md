@@ -30,10 +30,12 @@ from pyeuropepmc import (
 | `ArticleClient` | Metadata, citations, references and links for one article | `get_article_details()`, `get_citations()`, `get_references()`, `get_citation_count()`, `get_reference_count()`, `get_supplementary_files()` | [ArticleClient](article-client.md) |
 | `FullTextClient` | Full-text XML, PDF and HTML | `get_fulltext_content()`, `check_fulltext_availability()`, `download_xml_by_pmcid()`, `download_pdf_by_pmcid()`, `download_pdf_with_provenance()`, `download_pdf_by_doi()`, `download_html_by_pmcid()`, `download_fulltext_batch()` | [FullTextClient](fulltext-client.md) |
 | `FTPDownloader` | Bulk PDF packages from the Europe PMC FTP site | `query_pmcids_in_ftp()`, `bulk_download_and_extract()` | [FTPDownloader](ftp-downloader.md) |
+| `GrantsClient` | Grant records and the articles linked to an award | `search()`, `search_all()`, `get_grant()`, `get_publications()` | [GrantsClient](grants-client.md) |
 | `QueryBuilder` | Build query strings | `keyword()`, `field()`, `and_()`, `or_()`, `not_()`, `date_range()`, `citation_count()`, `build()`, `save()`, `translate()` | [QueryBuilder](query-builder.md) |
 | `FullTextXMLParser` | Parse JATS XML | `extract_metadata()`, `extract_tables()`, `extract_references()`, `get_full_text_sections_structured()`, `to_plaintext()`, `to_markdown()` | [XML parser](xml-parser.md) |
 | `EuropePMCParser` | Parse search responses | `parse_json()`, `parse_xml()`, `parse_dc()` | [EuropePMCParser](parser.md) |
 | `UnifiedSearch` | Search several services and merge duplicates; `search(..., diagnostics=True)` adds a status record per source and `matched_sources` per record; `rate_limits` and `source_concurrency` set per-source pacing and concurrency | `search()`, `search_all()` | [Multi-source search](../features/multi-source-search.md) |
+| `OrcidClient` | Author profiles and works from the ORCID public API | `get_author()`, `iter_work_pages()`, `get_profile()`, `get_works()`, `validate_orcid()` | [ORCID client](../features/orcid.md) |
 
 Analytics and plotting functions are described in [Analytics and visualization](analytics-visualization.md).
 
@@ -90,8 +92,9 @@ There is no global configuration file: configure each client through its constru
 | `ROR_CLIENT_ID` | Enrichment configuration | ROR client ID |
 | `SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar enrichment source | API key |
 | `CORE_API_KEY` | CORE search source | API key |
+| `ORCID_ACCESS_TOKEN` | `OrcidClient` | Optional `/read-public` token |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | `LLMClient` (`agentic` extra) | Model access |
-| `LLM_ENABLED`, `LLM_CACHE_ENABLED` | Agentic command-line commands | Turn the LLM and its cache on or off |
+| `LLM_ENABLED` | `pyeuropepmc agentic` commands | `false` turns the LLM off |
 | `ZOTERO_LIBRARY_ID`, `ZOTERO_API_KEY`, `ZOTERO_LOCAL` | Zotero integration (`zotero` extra) | Library access |
 | `PYEUROPEPMC_MCP_TRANSPORT`, `PYEUROPEPMC_MCP_HOST`, `PYEUROPEPMC_MCP_PORT`, `PYEUROPEPMC_MCP_LOG_LEVEL` | `pyeuropepmc-mcp` | Server transport, address and log level |
 | `PYEUROPEPMC_UI_SECRET_KEY`, `PYEUROPEPMC_UI_DEBUG` | Claim-review web interface (`ui` extra) | Flask settings |
@@ -106,6 +109,7 @@ Behind a proxy, set `HTTPS_PROXY`, which `requests` reads.
 - [ArticleClient](article-client.md)
 - [FullTextClient](fulltext-client.md)
 - [FTPDownloader](ftp-downloader.md)
+- [GrantsClient](grants-client.md)
 - [QueryBuilder](query-builder.md), including its [field names](query-builder.md#field-names)
 - [EuropePMCParser](parser.md)
 - [XML parser](xml-parser.md) and [XML parser extensions](xml-parser-extensions.md)
