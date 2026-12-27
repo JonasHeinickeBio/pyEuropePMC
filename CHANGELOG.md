@@ -65,6 +65,9 @@ All notable changes to PyEuropePMC are documented here.
   empty Rich tags raised `MarkupError` before the first claim was shown.
 - **search:** `PaperEntity.grants` built from a search result keeps the grant number in `award_id`. It was
   read under the wrong key and was always `None`.
+- **mappers:** institution URIs built from author affiliations use a SHA-256 digest of the name instead of
+  Python's `hash()`, which gave a different URI in every process and only 10000 possible values. The
+  institution URIs of existing graphs change once.
 
 ### Added
 
