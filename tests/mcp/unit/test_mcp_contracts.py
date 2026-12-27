@@ -101,6 +101,9 @@ def _client(monkeypatch) -> MagicMock:
     client.get_hit_count.return_value = 1
     client.get_cache_stats.return_value = {}
     srv._client_cache.set(client)
+    # analyze_search counts through clients of its own, not the cached one. A real one would
+    # reach Europe PMC: allow_hosts guards connect(), and core/network.py uses connect_ex().
+    monkeypatch.setattr(srv, "_new_counting_client", lambda: client)
     return client
 
 
