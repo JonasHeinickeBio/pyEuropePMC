@@ -272,6 +272,9 @@ All notable changes to PyEuropePMC are documented here.
   pass normalises each title once and runs `SequenceMatcher` only on pairs whose upper bounds reach the
   threshold. On synthetic records, 1,000 take 0.14 s instead of 16 s, 10,000 take 5.4 s instead of
   1,671 s, and 1,000 without a publication year take 0.18 s instead of 87 s.
+- **search:** `QueryBuilder(validate=True)` runs the parser once for a valid query string and reuses
+  that result on later `build()` calls (up to 1024 query strings per process), so the parser's warnings
+  for that string are printed only the first time.
 
 ### Documentation
 

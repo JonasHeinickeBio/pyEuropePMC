@@ -11,12 +11,13 @@ Tests cover:
 
 from collections.abc import Callable
 from datetime import datetime
+from unittest.mock import patch
 
 import pytest
 
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import QueryBuilderError
-from pyeuropepmc.features.literature.query_builder import QueryBuilder
+from pyeuropepmc.features.literature.query_builder import QueryBuilder, _check_syntax
 
 
 @pytest.mark.unit
@@ -729,6 +730,27 @@ BUILDER_QUERIES: dict[str, Callable[[QueryBuilder], QueryBuilder]] = {
 }
 
 
+INVALID_QUERIES = [
+    "cancer AND (tumor",
+    "cancer)",
+    "cancer AND",
+    "cancer AND AND NOT review",
+    "cancer OR NOT review",
+    "cancer AND NOT",
+    '"cancer',
+    '"lung"cancer',
+    "PUB_YEAR:[2023 TO 2020]",
+    "FIRST_PDATE:[2023-01-02 TO 2023-01-01]",
+    "FIRST_PDATE:[2023-02-30 TO *]",
+    "PUB_YEAR:[2020 TO 2023-01-01]",
+    "PUB_YEAR:[2020 TO ]",
+    "PUB_YEAR:[2020 2023]",
+    "PUB_YEAR:[2020 TO 2023",
+    "PUB_YEAR:[2020 TO 2023]]",
+    "PUB_YEAR:[abc TO def]",
+]
+
+
 @pytest.mark.unit
 class TestValidationOfEuropePmcSyntax:
     """``validate=True`` accepts Europe PMC syntax and still rejects broken queries."""
@@ -745,33 +767,56 @@ class TestValidationOfEuropePmcSyntax:
 
         assert add(QueryBuilder(validate=True)).build() == expected
 
-    @pytest.mark.parametrize(
-        "query",
-        [
-            "cancer AND (tumor",
-            "cancer)",
-            "cancer AND",
-            "cancer AND AND NOT review",
-            "cancer OR NOT review",
-            "cancer AND NOT",
-            '"cancer',
-            '"lung"cancer',
-            "PUB_YEAR:[2023 TO 2020]",
-            "FIRST_PDATE:[2023-01-02 TO 2023-01-01]",
-            "FIRST_PDATE:[2023-02-30 TO *]",
-            "PUB_YEAR:[2020 TO 2023-01-01]",
-            "PUB_YEAR:[2020 TO ]",
-            "PUB_YEAR:[2020 2023]",
-            "PUB_YEAR:[2020 TO 2023",
-            "PUB_YEAR:[2020 TO 2023]]",
-            "PUB_YEAR:[abc TO def]",
-        ],
-    )
+    @pytest.mark.parametrize("query", INVALID_QUERIES)
     def test_invalid_query_is_still_rejected(self, query: str) -> None:
         with pytest.raises(QueryBuilderError) as exc_info:
             QueryBuilder(validate=True).raw(query).build()
 
         assert exc_info.value.error_code == ErrorCodes.QUERY004
+
+
+@pytest.mark.unit
+class TestValidationCache:
+    """``build()`` parses a valid query once; results and errors do not change."""
+
+    @pytest.fixture(autouse=True)
+    def _clear_cache(self) -> None:
+        pytest.importorskip("search_query")
+        _check_syntax.cache_clear()
+
+    @pytest.mark.parametrize("add", BUILDER_QUERIES.values(), ids=BUILDER_QUERIES.keys())
+    def test_repeated_build_returns_the_same_query(
+        self, add: Callable[[QueryBuilder], QueryBuilder]
+    ) -> None:
+        qb = add(QueryBuilder(validate=True))
+
+        assert qb.build() == qb.build()
+
+    @pytest.mark.parametrize("query", INVALID_QUERIES)
+    def test_repeated_build_raises_the_same_error(self, query: str) -> None:
+        qb = QueryBuilder(validate=True).raw(query)
+        errors = []
+        for _ in range(2):
+            with pytest.raises(QueryBuilderError) as exc_info:
+                qb.build()
+            errors.append(exc_info.value)
+        first, second = errors
+
+        assert first.error_code == second.error_code
+        assert first.context == second.context
+        assert type(first.__cause__) is type(second.__cause__)
+        assert str(first.__cause__) == str(second.__cause__)
+
+    def test_parser_runs_once_per_distinct_query(self) -> None:
+        parser = pytest.importorskip("search_query.parser")
+
+        with patch.object(parser, "parse", wraps=parser.parse) as parse:
+            QueryBuilder(validate=True).keyword("cancer").build()
+            QueryBuilder(validate=True).keyword("cancer").build()
+            assert parse.call_count == 1
+
+            QueryBuilder(validate=True).keyword("tumor").build()
+            assert parse.call_count == 2
 
 
 # Field validation tests
