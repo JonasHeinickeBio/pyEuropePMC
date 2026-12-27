@@ -138,6 +138,9 @@ All notable changes to PyEuropePMC are documented here.
   parameter. Europe PMC asset URLs share one path, so every file of an article was saved as
   `fulltextRepo`, each replacing the one before.
 
+- **search:** `matched_sources` names Semantic Scholar once, as `semantic_scholar`. A record from it
+  also listed `semanticscholar`, the value of its `source` field, which is unchanged.
+
 ### Added
 
 - **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
@@ -246,11 +249,6 @@ All notable changes to PyEuropePMC are documented here.
 - API reference pages for `AnnotationsClient`, `UnifiedSearch`, `PaperEnricher`, the bibliography
   module and the agentic integrations. The annotations skill card shows the current `page_size`
   default (8) and an entity type the API accepts.
-
-### Fixed
-
-- **search:** `matched_sources` names Semantic Scholar once, as `semantic_scholar`. A record from it
-  also listed `semanticscholar`, the value of its `source` field, which is unchanged.
 
 ## [4.8.2] - 2026-12-16
 
