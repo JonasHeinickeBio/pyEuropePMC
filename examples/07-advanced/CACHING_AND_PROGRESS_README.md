@@ -74,7 +74,7 @@ The `04-mecfs-kg-readiness-demo.py` script has been enhanced with comprehensive 
 - Methods:
   - `save(checkpoint)`: Persist checkpoint as JSON
   - `load()`: Load checkpoint if it exists
-  - `clear()`: Delete checkpoint and cache directory
+  - `clear()`: Delete the checkpoint file (the cache directory is kept)
 
 ### 4. **Improved Corpus Collection**
 

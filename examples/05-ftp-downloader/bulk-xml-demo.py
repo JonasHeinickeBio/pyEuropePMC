@@ -16,7 +16,7 @@ def main():
     print("=== Europe PMC Bulk XML Download Demo ===\n")
 
     # Create downloads directory
-    downloads_dir = Path("downloads")
+    downloads_dir = Path(__file__).resolve().parent / "downloads"
     downloads_dir.mkdir(exist_ok=True)
 
     with FullTextClient() as client:
