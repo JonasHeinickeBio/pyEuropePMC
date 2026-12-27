@@ -57,6 +57,8 @@ All notable changes to PyEuropePMC are documented here.
   different instances no longer share an entry, and a new object no longer picks up the entry of a
   freed one. `f(1)`, `f(x=1)` and a call that omits a default now share one entry, as do equal dicts
   and sets built in a different order.
+- **agentic:** `screen_papers()` includes the papers in its cache key. A second call with the same
+  criteria and a different paper list returned the first list's screening.
 
 ### Added
 
