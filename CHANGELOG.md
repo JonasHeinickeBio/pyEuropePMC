@@ -134,6 +134,10 @@ All notable changes to PyEuropePMC are documented here.
 - **benchmark:** the Hugging Face token is loaded with the package's `.env` loader. It searches the
   current directory, its parents and `~/.config/pyeuropepmc/`, and leaves set variables as they are.
 
+- **fulltext:** `ImageFetcher.download_assets()` names each file after the URL's `fileName` query
+  parameter. Europe PMC asset URLs share one path, so every file of an article was saved as
+  `fulltextRepo`, each replacing the one before.
+
 ### Added
 
 - **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder

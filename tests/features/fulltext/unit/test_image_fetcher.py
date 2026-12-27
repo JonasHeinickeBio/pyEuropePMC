@@ -440,6 +440,37 @@ class TestDownloadSingleAsset:
         assert requested == [(f"{EPMC}/y.png", 60)]
         assert list(tmp_path.iterdir()) == []
 
+    def test_two_assets_of_one_article_give_two_files(self, tmp_path):
+        fetcher = _fetcher(
+            article_id="PMC123",
+            policy=AssetFetchPolicy.DOWNLOAD,
+            download_dir=str(tmp_path),
+        )
+        assets = [a for a in fetcher.extract_asset_refs() if a.id in ("s1", "m1")]
+        with _https((200, {}, b"one"), (200, {}, b"two")):
+            fetcher.download_assets(assets)
+        assert sorted(Path(a.local_path).name for a in assets) == ["supp1.zip", "video1.mp4"]
+        assert sorted(p.read_bytes() for p in tmp_path.iterdir()) == [b"one", b"two"]
+
+    @pytest.mark.parametrize(
+        ("query", "name"),
+        [
+            ("fileName=..%2F..%2Fx.png", ".._.._x.png"),
+            ("fileName=%5C..%5Cx.png", "_.._x.png"),
+            ("fileName=..", "fulltextRepo"),
+            ("fileName=", "fulltextRepo"),
+            ("type=FILE", "fulltextRepo"),
+        ],
+    )
+    def test_file_name_parameter_stays_in_the_download_dir(self, tmp_path, query, name):
+        target = tmp_path / "assets"
+        target.mkdir()
+        fetcher = _fetcher(download_dir=str(target))
+        with _https((200, {}, b"data")):
+            path = fetcher._download_single_asset(_asset(f"{EPMC}/fulltextRepo?{query}"))
+        assert Path(path) == target / name
+        assert [p.name for p in tmp_path.iterdir()] == ["assets"]
+
     def test_filename_falls_back_to_asset_id(self, tmp_path):
         fetcher = _fetcher(download_dir=str(tmp_path))
         with _https((200, {}, b"data")):

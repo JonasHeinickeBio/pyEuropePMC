@@ -23,7 +23,7 @@ import re
 import shutil
 from typing import Any
 from urllib.error import HTTPError
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 import urllib.request
 from xml.etree import ElementTree as ET  # nosec B405
 
@@ -484,10 +484,15 @@ class ImageFetcher(BaseParser):
             logger.warning(f"Skipping asset that is not a Europe PMC http(s) URL: {asset.uri}")
             return ""
 
-        # Determine filename from URI
-        filename = os.path.basename(asset.uri.split("?")[0])
-        if filename in ("", ".", ".."):
-            filename = f"{asset.id or 'asset'}.bin"
+        # Europe PMC URLs share one path and name the file in the query.
+        names = (
+            parse_qs(urlparse(asset.uri).query).get("fileName", [""])[0],
+            os.path.basename(asset.uri.split("?")[0]),
+        )
+        filename = next(
+            (name for name in names if name not in ("", ".", "..")),
+            f"{asset.id or 'asset'}.bin",
+        )
         # The URI and the id come from the article: no separators in the name.
         filename = re.sub(r"[\\/:\x00]", "_", filename)
 
