@@ -8,7 +8,13 @@ generations, so tests assert on that.
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+import os
+import sys
 from typing import Any
+
+from mcp import ClientSession
+from mcp.client.stdio import StdioServerParameters, stdio_client
 
 
 def wire(obj: Any) -> dict[str, Any]:
@@ -33,3 +39,22 @@ def structured(result: Any) -> Any:
 def is_error(result: Any) -> bool:
     """``isError`` of a tool result."""
     return bool(wire(result).get("isError"))
+
+
+@asynccontextmanager
+async def _server_session(*, drop_env: tuple[str, ...] = ()):
+    """Spawn the real server subprocess and yield an initialized (session, InitializeResult).
+
+    ``drop_env`` names variables the subprocess must not inherit.
+    """
+    # stdio_client only forwards a short allow-list of variables by default. Hand over the
+    # whole environment so the subprocess imports the same pyeuropepmc as the test
+    # (PYTHONPATH, a worktree checkout) rather than whichever install is first on its path.
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "pyeuropepmc.mcp.server"],
+        env={k: v for k, v in os.environ.items() if k not in drop_env},
+    )
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
+        init_result = await client.initialize()
+        yield client, init_result
