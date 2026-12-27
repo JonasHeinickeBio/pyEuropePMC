@@ -286,7 +286,15 @@ registry.register_source(
 )
 ```
 
-`SourceSpec(name, target, extras=(), pip_extra=None, capabilities=frozenset({"search"}), credential_kwargs=())`. Registering an existing name raises `ValueError` unless you pass `replace=True`. `registry.load_entry_point_sources(group="pyeuropepmc.sources")` calls each zero-argument function published under that entry-point group; call it before creating `UnifiedSearch`.
+`SourceSpec(name, target, extras=(), pip_extra=None, capabilities=frozenset({"search"}), credential_kwargs=())`. Registering an existing name raises `ValueError` unless you pass `replace=True`.
+An installed package can register its sources without the caller doing anything. It publishes a zero-argument function, which calls `register_source`, under the `pyeuropepmc.sources` entry-point group:
+
+```toml
+[project.entry-points."pyeuropepmc.sources"]
+my_repo = "my_package.plugin:register"
+```
+
+The registry runs these functions once per process, on the first listing or lookup (`available_sources`, `get_source_spec`, `source_capabilities` or `load_source`), so `UnifiedSearch` sees the sources too. `import pyeuropepmc` loads no plugin. A function that raises is logged as a warning with its entry-point name, and the other sources stay available. `registry.load_entry_point_sources(group=...)` is only needed for a different group.
 
 The client class must accept `rate_limit_delay`, `timeout` or the credential names as keyword arguments (others are dropped) and return `LiteratureResult` objects from `search(query, limit=...)`. Its records can carry the source's own name, for example `LiteratureResult(source="my_repo", ...)`; the deduplicator ranks a name it does not know below the built-in sources.
 

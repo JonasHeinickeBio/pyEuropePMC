@@ -122,6 +122,10 @@ All notable changes to PyEuropePMC are documented here.
   `HTTP404`, `RATE429`, `HTTP500` and so on, `context["status_code"]` holds the status, and network errors
   and timeouts stay `NET001`. A closed client gives `FULL007`. Code that compares `error_code` with
   `NET001` to catch HTTP errors has to be updated.
+- **search:** sources published under the `pyeuropepmc.sources` entry-point group are registered on
+  the first listing or lookup of sources. Nothing called the loader, so an installed plugin was
+  missing from `available_sources()` and `UnifiedSearch` unless the caller ran
+  `load_entry_point_sources()`. Each group is now loaded once per process.
 
 ### Added
 
