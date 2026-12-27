@@ -98,19 +98,25 @@ def fetch_pdf(url: str, output_path: Path, max_bytes: int | None = None) -> bool
         response.close()
 
 
-def open_public(url: str, timeout: float | tuple[float, float], **kwargs: Any) -> Any:
+def open_public(
+    url: str, timeout: float | tuple[float, float], http: Any = None, **kwargs: Any
+) -> Any:
     """``requests.get`` for a link taken from a third-party record.
 
     Redirects are followed by hand, at most ``MAX_REDIRECTS``, each target checked with
     :func:`is_public_url`. Returns the first response that is not a redirect, which the
     caller closes, or ``None`` if a link is refused or there is nowhere to go.
+
+    ``http`` is a session to send the requests through; without it each request opens
+    its own connection.
     """
+    get = requests.get if http is None else http.get
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         if not is_public_url(current):
             logger.debug(f"Refusing a non-public or malformed link: {current}")
             return None
-        response = requests.get(current, allow_redirects=False, timeout=timeout, **kwargs)
+        response = get(current, allow_redirects=False, timeout=timeout, **kwargs)
         if response.status_code not in _REDIRECT_STATUS:
             return response
         target = response.headers.get("location")

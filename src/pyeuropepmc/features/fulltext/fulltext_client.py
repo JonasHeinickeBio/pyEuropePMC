@@ -23,7 +23,7 @@ import tempfile
 import threading
 from threading import Lock, local
 import time
-from typing import IO, Any, TypedDict
+from typing import IO, Any, TypedDict, cast
 from urllib.parse import urljoin, urlparse
 import zipfile
 import zlib
@@ -206,6 +206,7 @@ class DownloadStats(TypedDict):
     success_rate: float
     worker_stats: dict[int, WorkerStat]
     global_stats: dict[str, int]
+    xml_sources: dict[str, str | None]
 
 
 class ProgressInfo:
@@ -584,7 +585,7 @@ class FullTextClient(BaseAPIClient):
             Configuration for API response caching. If None, response caching is disabled.
             This is separate from file caching which is controlled by enable_cache.
         """
-        # Holds the session of a parallel download worker; read by the ``session`` property
+        # Per-thread state: a parallel download worker's session and ``last_xml_source``
         self._worker_local = local()
         super().__init__(rate_limit_delay=rate_limit_delay)
 
@@ -643,6 +644,30 @@ class FullTextClient(BaseAPIClient):
     def session(self, value: Session | None) -> None:
         # Kept under the same name in __dict__ so that patch.object() can restore it
         self.__dict__["session"] = value
+
+    @property
+    def _pdf_http(self) -> Any:
+        """What the PDF steps send requests through.
+
+        A parallel download worker's own session; outside a worker the ``requests``
+        module, so each request opens its own connection.
+        """
+        own: Session | None = getattr(self._worker_local, "session", None)
+        return own if own is not None else requests
+
+    @property
+    def last_xml_source(self) -> str | None:
+        """Source of the XML from this thread's last :meth:`download_xml_by_pmcid` call.
+
+        ``None`` before the first call and after a failed one. For a parallel batch see
+        ``download_stats["xml_sources"]``.
+        """
+        source: str | None = getattr(self._worker_local, "xml_source", None)
+        return source
+
+    @last_xml_source.setter
+    def last_xml_source(self, value: str | None) -> None:
+        self._worker_local.xml_source = value
 
     @contextmanager
     def _use_session(self, session: Session) -> Iterator[None]:
@@ -1595,7 +1620,7 @@ class FullTextClient(BaseAPIClient):
         6. Unpaywall via DOI (only with a contact ``email``)
 
         The name of the step that produced the file is recorded on
-        ``self.last_xml_source``.
+        ``self.last_xml_source``, which is kept per thread.
 
         Parameters
         ----------
@@ -1619,7 +1644,7 @@ class FullTextClient(BaseAPIClient):
         """
         self.logger.info(f"Starting XML download for PMC ID: {pmcid}")
         normalized_pmcid = self._validate_pmcid(pmcid)
-        self.last_xml_source: str | None = None
+        self.last_xml_source = None
 
         output_path = (
             Path(f"PMC{normalized_pmcid}.xml") if output_path is None else Path(output_path)
@@ -2523,7 +2548,7 @@ class FullTextClient(BaseAPIClient):
             success = atomic_download(
                 url=url,
                 target_path=output_path,
-                session_getter=lambda: requests.Session(),
+                session_getter=lambda: self._pdf_http,
                 validator=self._validate_pdf_content,
                 content_type_check="application/pdf",
                 max_bytes=max_bytes,
@@ -2550,7 +2575,7 @@ class FullTextClient(BaseAPIClient):
         """Version numbers of the article's folders in the PMC open-data bucket, newest first."""
         from pyeuropepmc.core.xml_parsing import parse_xml
 
-        response = requests.get(
+        response = self._pdf_http.get(
             self.PMC_CLOUD_URL,
             params={"list-type": "2", "delimiter": "/", "prefix": f"PMC{normalized_pmcid}."},
             timeout=15,
@@ -2574,7 +2599,7 @@ class FullTextClient(BaseAPIClient):
         """
         key = f"PMC{normalized_pmcid}.{version}/PMC{normalized_pmcid}.{version}.json"
         try:
-            response = requests.get(f"{self.PMC_CLOUD_URL}/{key}", timeout=15)
+            response = self._pdf_http.get(f"{self.PMC_CLOUD_URL}/{key}", timeout=15)
             data = response.json() if response.status_code == 200 else {}
         except (requests.RequestException, ValueError):
             return {}
@@ -2636,7 +2661,7 @@ class FullTextClient(BaseAPIClient):
                 if not atomic_download(
                     url=url,
                     target_path=output_path,
-                    session_getter=lambda: requests.Session(),
+                    session_getter=lambda: self._pdf_http,
                     validator=partial(
                         self._pmc_cloud_accepts, normalized_pmcid, version, key, checked
                     ),
@@ -2714,17 +2739,17 @@ class FullTextClient(BaseAPIClient):
             )
             return False
 
-    @staticmethod
-    def _get_pdf_zip(url: str) -> requests.Response:
+    def _get_pdf_zip(self, url: str) -> requests.Response:
         """GET the ZIP, once more after a dropped or timed-out connection.
 
         ftp.ebi.ac.uk often needs 10 s or more before it sends the first byte, and now and
         then longer than the 60 s read timeout allows.
         """
+        get = cast("Callable[..., requests.Response]", self._pdf_http.get)
         try:
-            return requests.get(url, stream=True, timeout=(15, 60))
+            return get(url, stream=True, timeout=(15, 60))
         except (requests.ConnectionError, requests.Timeout):
-            return requests.get(url, stream=True, timeout=(15, 60))
+            return get(url, stream=True, timeout=(15, 60))
 
     def _extract_pdf_from_zip(
         self, archive: IO[bytes], normalized_pmcid: str, output_path: Path, max_bytes: int | None
@@ -2981,7 +3006,7 @@ class FullTextClient(BaseAPIClient):
                 return False
 
             self.logger.info(f"Downloading from Unpaywall: {download_url}")
-            response = open_public(download_url, timeout=30, stream=True)
+            response = open_public(download_url, timeout=30, http=self._pdf_http, stream=True)
             if response is None:
                 self.logger.warning(f"Refused the Unpaywall link for DOI {doi}: {download_url}")
                 return False
@@ -3135,7 +3160,7 @@ class FullTextClient(BaseAPIClient):
             self.logger.info(f"Downloading PDF from Unpaywall: {download_url}")
 
             # Download the PDF from Unpaywall
-            response = open_public(download_url, timeout=30, stream=True)
+            response = open_public(download_url, timeout=30, http=self._pdf_http, stream=True)
             if response is None:
                 self.logger.warning(f"Refused the Unpaywall link for DOI {doi}: {download_url}")
                 return False
@@ -3765,7 +3790,9 @@ class FullTextClient(BaseAPIClient):
         Uses ThreadPoolExecutor for concurrent downloads with rate limiting and
         progress tracking. Each worker has its own rate limiter and its own HTTP session;
         the client's ``session`` is not reassigned, so the client can still be used from
-        other threads while the batch runs.
+        other threads while the batch runs. For ``format_type="xml"``,
+        ``download_stats["xml_sources"]`` maps each PMC ID to the source of its file
+        (``None`` if it failed).
 
         Parameters
         ----------
@@ -3817,6 +3844,7 @@ class FullTextClient(BaseAPIClient):
                     0: {"requests": 0, "failures": 0, "successes": 0, "time_spent": 0.0}
                 },
                 "global_stats": {"total_requests": 0, "total_failures": 0, "total_successes": 0},
+                "xml_sources": {},
             }
             return {}
 
@@ -3874,6 +3902,7 @@ class FullTextClient(BaseAPIClient):
             "total_time_seconds": 0.0,
             "avg_speed": 0.0,
             "success_rate": 0.0,
+            "xml_sources": {},
         }
 
         if verbose:
@@ -3914,6 +3943,8 @@ class FullTextClient(BaseAPIClient):
                 error_info = None
 
                 try:
+                    if format_type == "xml":
+                        self.download_stats["xml_sources"][pmcid] = None
                     # Validate and download using thread-local session
                     normalized_pmcid = self._validate_pmcid(pmcid)
 
@@ -3931,6 +3962,8 @@ class FullTextClient(BaseAPIClient):
                             result = self._download_xml_with_session(
                                 pmcid, output_path, session, rate_limiter
                             )
+                            # Per thread, so this is the call made just above
+                            self.download_stats["xml_sources"][pmcid] = self.last_xml_source
                         elif format_type == "html":
                             output_path = output_dir / f"PMC{normalized_pmcid}.html"
                             result = self._download_html_with_session(

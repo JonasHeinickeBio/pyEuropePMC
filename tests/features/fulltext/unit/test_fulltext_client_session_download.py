@@ -125,6 +125,102 @@ class TestParallelSessionIsolation:
         assert client.session is shared
 
 
+_MODULE = "pyeuropepmc.features.fulltext.fulltext_client"
+_PDF = b"%PDF-1.4\n" + b"0" * 2000 + b"\n%%EOF\n"
+_LISTING = (
+    b"<ListBucketResult><CommonPrefixes><Prefix>PMC1.1/</Prefix></CommonPrefixes>"
+    b"<CommonPrefixes><Prefix>PMC2.1/</Prefix></CommonPrefixes></ListBucketResult>"
+)
+
+
+class TestParallelWorkerRequests:
+    @pytest.mark.parametrize("bucket_has_pdf", [False, True])
+    def test_every_pdf_request_uses_the_calling_workers_session(
+        self, client, tmp_path, bucket_has_pdf
+    ):
+        client.email = "someone@example.org"
+        both_started = threading.Barrier(2, timeout=5)
+        calls: list[tuple[int, int, str]] = []
+
+        def make_session():
+            session = MagicMock()
+            owner = threading.get_ident()
+
+            def get(url, **_kwargs):
+                calls.append((owner, threading.get_ident(), url))
+                response = MagicMock(status_code=404, headers={}, content=b"")
+                if "list-type" in str(_kwargs.get("params")):
+                    response.status_code, response.content = 200, _LISTING
+                elif bucket_has_pdf and url.endswith(".1.pdf"):
+                    response.status_code = 200
+                    response.iter_content.return_value = [_PDF]
+                elif url == "https://oa.example.org/paper.pdf":
+                    response.status_code = 200
+                return response
+
+            session.get.side_effect = get
+            return session
+
+        unpaywall = "pyeuropepmc.features.enrich.sources.unpaywall_client.UnpaywallClient"
+        with (
+            patch(f"{_MODULE}.Session", side_effect=make_session),
+            patch(f"{_MODULE}.RateLimiter.wait_if_needed", lambda self: both_started.wait()),
+            patch.object(client, "_lookup_doi_for_pmcid", return_value="10.1/x"),
+            patch(unpaywall) as unpaywall_client,
+            patch("requests.get", side_effect=AssertionError("request outside a session")) as bare,
+            patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]),
+        ):
+            unpaywall_client.return_value.get_best_oa_location.return_value = {
+                "url_for_pdf": "https://oa.example.org/paper.pdf"
+            }
+            client.download_fulltext_batch_parallel(
+                ["1", "2"], "pdf", tmp_path, max_workers=2, show_progress=False
+            )
+
+        bare.assert_not_called()
+        assert len({owner for owner, _, _ in calls}) == 2
+        assert all(owner == caller for owner, caller, _ in calls)
+        expected = ["pdf=render", "ptpmcrender", ".1.pdf"]
+        expected += [".1.json"] if bucket_has_pdf else ["pdf/OA", "oa.example.org"]
+        urls = [url for _, _, url in calls]
+        for part in expected:
+            assert sum(part.lower() in url.lower() for url in urls) == 2, (part, urls)
+
+    def test_each_pmcid_keeps_the_source_of_its_own_xml(self, client, tmp_path):
+        both_inside = threading.Barrier(2, timeout=5)
+
+        def rest(pmcid, output_path):
+            both_inside.wait()
+            if pmcid != "1":
+                return False
+            output_path.write_text("<article/>")
+            return True
+
+        def bulk(pmcid, output_path):
+            output_path.write_text("<article/>")
+            return True
+
+        with (
+            patch.object(client, "_try_xml_rest_api", side_effect=rest),
+            patch.object(client, "_try_bulk_xml_download", side_effect=bulk),
+            patch(f"{_MODULE}.RateLimiter.wait_if_needed"),
+        ):
+            client.download_fulltext_batch_parallel(
+                ["1", "2"], "xml", tmp_path, max_workers=2, show_progress=False
+            )
+
+        assert client.download_stats["xml_sources"] == {
+            "1": "europepmc_rest",
+            "2": "europepmc_ftp_bulk",
+        }
+
+    def test_single_thread_download_sets_last_xml_source(self, client, tmp_path):
+        with patch.object(client, "_try_xml_rest_api", return_value=True):
+            client.download_xml_by_pmcid("1", tmp_path / "1.xml")
+
+        assert client.last_xml_source == "europepmc_rest"
+
+
 def _http_error(status_code: int) -> requests.HTTPError:
     resp = MagicMock()
     resp.status_code = status_code

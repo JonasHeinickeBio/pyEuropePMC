@@ -153,6 +153,9 @@ All notable changes to PyEuropePMC are documented here.
 - **zotero:** `ZoteroClient.add_paper()` returns the write response when the item was created but
   could not be added to the collection, and logs a warning with the collection key. It used to
   return `None`, so that a retry created a duplicate.
+- **fulltext:** PDF requests made by `download_fulltext_batch_parallel()` workers go through the
+  worker's session (and so send its User-Agent). `last_xml_source` is now kept per thread, and
+  `download_stats["xml_sources"]` gives the source of each XML file in a parallel batch.
 
 ### Added
 

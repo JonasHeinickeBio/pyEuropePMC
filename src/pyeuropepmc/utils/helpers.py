@@ -385,7 +385,8 @@ def atomic_download(
     target_path : Union[str, Path]
         Target path for the downloaded file
     session_getter : Callable
-        Function that returns a requests session
+        Returns the object whose ``get`` sends the request (a ``requests.Session``);
+        ``None`` means ``requests.get``
     validator : Optional[Callable[[Path], bool]]
         Optional validator function to validate the downloaded file
     content_type_check : Optional[str]
@@ -416,12 +417,12 @@ def atomic_download(
     temp_file = os.fdopen(temp_fd, "wb")
 
     try:
-        # Use requests.get directly for better test compatibility
         import requests
 
         # Extract timeout from kwargs to avoid conflicts
         timeout = request_kwargs.pop("timeout", 30)
-        response = requests.get(url, stream=True, timeout=timeout, **request_kwargs)
+        http = session_getter() or requests
+        response = http.get(url, stream=True, timeout=timeout, **request_kwargs)
         if on_response is not None:
             on_response(response)
 
