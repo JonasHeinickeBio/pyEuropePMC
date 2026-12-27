@@ -6,6 +6,39 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Fixed
 
+- **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
+  because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
+  type or tag is given (100 results were requested), and a list of tags is sent as separate filters
+  instead of one tag joined with spaces.
+- **enrich:** `ICiteClient` reads `field_citation_rate`, the name the iCite API uses;
+  `field_citation_ratio` was always `None` for live responses.
+- **enrich:** `DataCiteClient` keeps the `media` relationship, a single object in the DataCite
+  response; it came out as an empty list.
+- **cli:** `claim verify --output json` writes only the JSON document to stdout. The text preview and
+  the "LLM: enabled" line came before it, so the output could not be parsed. `--output quiet` no
+  longer prints the "LLM: enabled" line either.
+- **mappers:** `RDFMapper.serialize_graph()` returns JSON-LD for a `Dataset` when `format="json-ld"` is
+  requested; it returned TriG. `RMLRDFizer.entities_to_rdf()` passes booleans to the RML mapping as
+  `true`/`false`; `True`/`False` are not valid `xsd:boolean` values.
+- **builders:** `build_paper_entities()` no longer raises `ValueError` or `TypeError` on a year that is
+  not a plain number. A reference year such as `2020a` gives 2020; `in press`, or a missing or empty
+  `pubYear` in the search record, gives no year.
+- **fulltext:** a failure in `get_full_text_sections_structured()` reports its cause. The message was
+  "Content cannot be None or empty".
+- **agentic:** the LangGraph claim workflow no longer repeats a phase whose retry succeeded and then
+  marks the run as failed. `max_retries` applies to each sub-agent separately; `retry_count` is
+  still the total for the run.
+- **claims:** `ClaimWriter` numbers bibliography entries in order, so ids are unique and the
+  `[refN]` markers in the text point at the right paper. Each entry's `claims` list now includes
+  every claim that cites the paper.
+- **claims:** `run_full_workflow(auto_accept=True)` (and a run without Rich) accepts only supported and
+  partially supported claims; it accepted everything that was not refuted. `ClaimWriter` leaves
+  out unchecked claims unless the user accepted them.
+- **agentic:** `run_supervisor_graph(progress_callback=...)` and the return value of
+  `SupervisorClaimWorkflow.stream()` hold the full final state; `errors` and `agent_messages`
+  kept only the last node's entries.
+- **agentic:** the claim workflow finishes with the text unchanged when no claims are found. It
+  looped until LangGraph raised `GraphRecursionError`.
 - **bibliography:** `ReferenceResolver` reads Europe PMC hits from `resultList.result`. It read a
   `results` key that the API does not send, so PMID, PMCID and `source="pmc"` lookups found nothing.
 - **bibliography:** `ReferenceResolver.search_by_title()` works with the default `source="crossref"`.
@@ -14,6 +47,19 @@ All notable changes to PyEuropePMC are documented here.
 - **bibliography:** `ReferenceResolver` maps the fields its clients return. CrossRef results get
   `year`, `pages` and organisation authors, which were empty. Europe PMC lookups request
   `resultType="core"`, so journal, volume, issue, abstract and URL are filled.
+
+### Added
+
+- **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
+  or investigator, and `get_publications()` returns the articles linked to an award. See
+  [GrantsClient](docs/api/grants-client.md).
+- **search:** `biorxiv` and `medrxiv` sources for `UnifiedSearch` (`BioRxivClient`, `MedRxivClient`). The
+  bioRxiv API has no keyword search, so they filter title and abstract of the preprints in a date
+  window (last 30 days by default, `date_from`/`date_to`), newest first and at most 600 records per
+  search; a DOI query is looked up directly.
+- **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
+  (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
+  `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
 
 ## [4.8.2] - 2026-12-16
 
