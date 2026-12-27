@@ -349,7 +349,7 @@ A maintainer makes a release in four steps:
 | `core/` | `BaseAPIClient` (a requests session with retries through backoff), `ErrorCodes`, and the exceptions derived from `PyEuropePMCError` |
 | `features/literature/` | the Europe PMC clients `SearchClient`, `ArticleClient`, `AnnotationsClient` and `FTPDownloader`, plus `QueryBuilder`, `EuropePMCParser`, pagination and result filters |
 | `features/fulltext/` | `FullTextClient`; `FullTextXMLParser` with its `parsers/`, `converters/` and `extensions/`; the JATS normalizer, the SQLite FTS5 index, figure extraction and rhetorical-role tagging |
-| `features/search/` | `UnifiedSearch`, query translation and the source registry, with sources for arXiv, ClinicalTrials.gov, CORE, DBLP, DOAJ, HAL, PubMed and Zenodo; more sources can register through the `pyeuropepmc.sources` entry-point group |
+| `features/search/` | `UnifiedSearch`, query translation and the source registry, with sources for arXiv, bioRxiv, medRxiv, ClinicalTrials.gov, CORE, DBLP, DOAJ, HAL, PubMed and Zenodo; more sources can register through the `pyeuropepmc.sources` entry-point group |
 | `features/enrich/` | `PaperEnricher` and record merging (`LiteratureMerger`), with sources for Crossref, DataCite, Europe PMC, iCite, OpenAlex, ORCID, ROR, Semantic Scholar and Unpaywall |
 | `features/citations/`, `features/review/`, `features/bibliography/`, `features/analytics/` | `CitationWalker`; MeSH and PICO tools; BibTeX and Zotero support; analytics and plots |
 | `features/common/` | `BaseHTTPClient`, a common base class for API clients |

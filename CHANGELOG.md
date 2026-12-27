@@ -4,8 +4,37 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
+  because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
+  type or tag is given (100 results were requested), and a list of tags is sent as separate filters
+  instead of one tag joined with spaces.
+- **enrich:** `ICiteClient` reads `field_citation_rate`, the name the iCite API uses;
+  `field_citation_ratio` was always `None` for live responses.
+- **enrich:** `DataCiteClient` keeps the `media` relationship, a single object in the DataCite
+  response; it came out as an empty list.
+- **cli:** `claim verify --output json` writes only the JSON document to stdout. The text preview and
+  the "LLM: enabled" line came before it, so the output could not be parsed. `--output quiet` no
+  longer prints the "LLM: enabled" line either.
+- **mappers:** `RDFMapper.serialize_graph()` returns JSON-LD for a `Dataset` when `format="json-ld"` is
+  requested; it returned TriG. `RMLRDFizer.entities_to_rdf()` passes booleans to the RML mapping as
+  `true`/`false`; `True`/`False` are not valid `xsd:boolean` values.
+- **builders:** `build_paper_entities()` no longer raises `ValueError` or `TypeError` on a year that is
+  not a plain number. A reference year such as `2020a` gives 2020; `in press`, or a missing or empty
+  `pubYear` in the search record, gives no year.
+- **fulltext:** a failure in `get_full_text_sections_structured()` reports its cause. The message was
+  "Content cannot be None or empty".
+
 ### Added
 
+- **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
+  or investigator, and `get_publications()` returns the articles linked to an award. See
+  [GrantsClient](docs/api/grants-client.md).
+- **search:** `biorxiv` and `medrxiv` sources for `UnifiedSearch` (`BioRxivClient`, `MedRxivClient`). The
+  bioRxiv API has no keyword search, so they filter title and abstract of the preprints in a date
+  window (last 30 days by default, `date_from`/`date_to`), newest first and at most 600 records per
+  search; a DOI query is looked up directly.
 - **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
   (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
   `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
