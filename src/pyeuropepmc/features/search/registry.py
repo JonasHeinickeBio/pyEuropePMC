@@ -240,6 +240,16 @@ _BUILTINS: tuple[SourceSpec, ...] = (
         capabilities=frozenset({CAP_SEARCH, CAP_GET_PAPER}),
     ),
     SourceSpec(
+        "biorxiv",
+        f"{_S}.biorxiv:BioRxivClient",
+        capabilities=frozenset({CAP_SEARCH, CAP_GET_PAPER, CAP_DATE_FILTER}),
+    ),
+    SourceSpec(
+        "medrxiv",
+        f"{_S}.biorxiv:MedRxivClient",
+        capabilities=frozenset({CAP_SEARCH, CAP_GET_PAPER, CAP_DATE_FILTER}),
+    ),
+    SourceSpec(
         "clinicaltrials",
         f"{_S}.clinicaltrials:ClinicalTrialsClient",
         capabilities=frozenset({CAP_SEARCH, CAP_GET_PAPER}),
