@@ -53,12 +53,18 @@
 * [ArticleClient](api/article-client.md)
 * [FullTextClient](api/fulltext-client.md)
 * [FTPDownloader](api/ftp-downloader.md)
+* [ZoteroClient](api/zotero-client.md)
 * [GrantsClient](api/grants-client.md)
 * [QueryBuilder](api/query-builder.md)
 * [EuropePMCParser](api/parser.md)
 * [FullTextXMLParser](api/xml-parser.md)
   * [XML parser extensions](api/xml-parser-extensions.md)
 * [Analytics and visualization](api/analytics-visualization.md)
+* [AnnotationsClient](api/annotations-client.md)
+* [UnifiedSearch](api/unified-search.md)
+* [PaperEnricher](api/paper-enricher.md)
+* [Bibliography](api/bibliography.md)
+* [Agentic and MCP integrations](api/agentic.md)
 
 ## Reference
 

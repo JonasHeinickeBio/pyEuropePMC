@@ -10,6 +10,11 @@ Provides a browser-based UI where users can:
 
 The app uses the ``SupervisorClaimWorkflow`` (LangGraph) for workflow
 execution and stores state in memory for simplicity.
+
+It has no authentication and is meant for local use. Requests addressed to
+a host name other than the local ones are refused, request bodies and input
+text are size limited, only a few workflows run at once and only the newest
+ones are kept.
 """
 
 from __future__ import annotations
@@ -19,11 +24,13 @@ import logging
 import os
 from pathlib import Path
 import secrets
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 from typing import Any
+from urllib.parse import urlsplit
 import uuid
 
 from pyeuropepmc.agentic.langgraph.claims_graph import build_supervisor_graph
+from pyeuropepmc.mcp._export import tex_escape
 
 logger = logging.getLogger(__name__)
 
@@ -50,8 +57,26 @@ except ImportError:
 
 _workflows: dict[str, dict[str, Any]] = {}
 _workflows_lock = Lock()
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+MAX_REQUEST_BYTES = 256 * 1024
+MAX_TEXT_CHARS = 50_000
+MAX_WORKFLOWS = 100
+MAX_CONCURRENT_RUNS = 2
+_run_slots = BoundedSemaphore(MAX_CONCURRENT_RUNS)
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+def _store_workflow(workflow_id: str, workflow: dict[str, Any]) -> None:
+    """Keep a workflow, dropping the oldest ones beyond ``MAX_WORKFLOWS``."""
+    with _workflows_lock:
+        _workflows[workflow_id] = workflow
+        while len(_workflows) > MAX_WORKFLOWS:
+            del _workflows[next(iter(_workflows))]
+
+
+def _error(message: str, status: int) -> tuple[Any, int]:
+    return jsonify({"status": "error", "error": message}), status
 
 
 def _get_template_folder() -> str:
@@ -95,6 +120,20 @@ def create_app(testing: bool = False) -> Flask:
     # persistent sessions across restarts, so a stable key isn't needed.
     app.config["SECRET_KEY"] = os.environ.get("PYEUROPEPMC_UI_SECRET_KEY") or secrets.token_hex(32)
     app.config["TESTING"] = testing
+    # Not Flask's TRUSTED_HOSTS: it cannot match an IPv6 address.
+    app.config["UI_ALLOWED_HOSTS"] = LOCAL_HOSTS
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
+
+    @app.errorhandler(413)
+    def request_too_large(_error_: Exception):
+        return _error("The request is too large.", 413)
+
+    @app.before_request
+    def refuse_other_hosts():
+        allowed = app.config["UI_ALLOWED_HOSTS"]
+        if allowed and urlsplit(f"//{request.host}").hostname not in allowed:
+            return _error("This host name is not served.", 400)
+        return None
 
     # ------------------------------------------------------------------ #
     # Routes — pages
@@ -167,14 +206,21 @@ def create_app(testing: bool = False) -> Flask:
             {"workflow_id": "...", "status": "started"}
         """
         data = request.get_json(silent=True) or {}
+        if not isinstance(data, dict) or not isinstance(data.get("text", ""), str):
+            return _error("Expected a JSON object with a text string.", 400)
         text = data.get("text", "").strip()
         if not text:
             return jsonify({"error": "No text provided"}), 400
+        if len(text) > MAX_TEXT_CHARS:
+            return _error(f"The text is longer than {MAX_TEXT_CHARS} characters.", 413)
 
         auto_accept = data.get("auto_accept", False)
         bib_format = data.get("bib_format", "bibtex")
 
         workflow_id = uuid.uuid4().hex[:12]
+
+        if not _run_slots.acquire(blocking=False):
+            return _error("Too many workflows are running. Try again later.", 429)
 
         try:
             graph = build_supervisor_graph(llm_enabled=True, use_checkpointer=False)
@@ -184,16 +230,12 @@ def create_app(testing: bool = False) -> Flask:
                 bibliography_format=bib_format,
             )
 
-            with _workflows_lock:
-                _workflows[workflow_id] = {
-                    **result,
-                    "workflow_id": workflow_id,
-                    "status": "error"
-                    if result.get("supervisor_phase") == "failed"
-                    else "complete",
-                }
-
-            wf = _workflows[workflow_id]
+            wf = {
+                **result,
+                "workflow_id": workflow_id,
+                "status": "error" if result.get("supervisor_phase") == "failed" else "complete",
+            }
+            _store_workflow(workflow_id, wf)
 
             if wf["status"] == "error":
                 return jsonify(
@@ -225,13 +267,15 @@ def create_app(testing: bool = False) -> Flask:
 
         except Exception as e:
             logger.error("Workflow error: %s", e)
-            with _workflows_lock:
-                _workflows[workflow_id] = {
+            _store_workflow(
+                workflow_id,
+                {
                     "workflow_id": workflow_id,
                     "status": "error",
                     "error": str(e),
                     "source_text": text,
-                }
+                },
+            )
             # Log the real exception server-side only; the client gets a
             # generic message so internal details (paths, internals) never
             # leak through the API response.
@@ -242,6 +286,9 @@ def create_app(testing: bool = False) -> Flask:
                     "error": "An internal error occurred while running the workflow.",
                 }
             ), 500
+
+        finally:
+            _run_slots.release()
 
     @app.route("/api/workflow/<workflow_id>/status", methods=["GET"])
     def api_workflow_status(workflow_id: str):
@@ -424,7 +471,12 @@ def _claims_for_display(verified_claims: list[dict[str, Any]]) -> list[dict[str,
 
 
 def _bib_to_bibtex(bibliography: list[dict[str, Any]]) -> str:
-    """Convert bibliography list to BibTeX format string."""
+    """Convert bibliography list to BibTeX format string.
+
+    Text fields are TeX-escaped. ``doi`` and ``url`` are literal, apart from
+    backslashes, which are percent-encoded. A value whose braces are still
+    unbalanced has them percent-encoded, so it cannot end the entry early.
+    """
     lines = []
     for i, entry in enumerate(bibliography):
         cite_key = entry.get("cite_key", f"ref{i + 1}")
@@ -442,9 +494,21 @@ def _bib_to_bibtex(bibliography: list[dict[str, Any]]) -> str:
         ):
             value = entry.get(key)
             if value:
-                lines.append(f"  {key} = {{{value}}},")
+                lines.append(f"  {key} = {{{_bibtex_value(key, str(value))}}},")
         lines.append("}\n")
     return "\n".join(lines)
+
+
+def _bibtex_value(key: str, value: str) -> str:
+    value = value.replace("\\", "%5C") if key in ("doi", "url") else tex_escape(value)
+    depth = 0
+    for char in value:
+        depth += (char == "{") - (char == "}")
+        if depth < 0:
+            break
+    if depth:
+        value = value.replace("{", "%7B").replace("}", "%7D")
+    return value
 
 
 def _bib_to_ris(bibliography: list[dict[str, Any]]) -> str:

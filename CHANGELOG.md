@@ -102,6 +102,21 @@ All notable changes to PyEuropePMC are documented here.
   current module imports and test directories.
 - `examples/scripts/download_fixtures.py` imports `FullTextClient` from
   `pyeuropepmc`; the module it used no longer exists.
+- **search:** `PubMedClient.pmid_for_citation` sends the citation as ECitMatch expects it: the `bdata`
+  parameter with journal, year, volume, first page and author. It sent a `cit` parameter with the
+  author first. `title` is still accepted but is not sent, as ECitMatch has no title field.
+- **enrich:** `ProfessionalSemanticScholarClient` applies `rate_limit_delay` (default 1.1 s) before
+  each request and retry. The delay was configured but never applied, so consecutive calls now wait.
+- **enrich:** `SemanticScholarClient` uses `cache_config` and honours `use_cache`. It cached nothing,
+  because the `semanticscholar` library makes the requests. With the cache enabled (as
+  `EnrichmentConfig` and `CitationWalker` can do), repeated calls now return the cached result;
+  `use_cache=False` requests again. A search with `limit` above 100 that returns fewer papers than
+  `limit` is not cached.
+- **enrich:** `SemanticScholarClient` no longer puts the API key in an `Authorization: Bearer` header
+  on its unused HTTP session. Requests are unchanged.
+- **enrich:** the enrichment `UnpaywallClient` quotes `#`, `?` and spaces in DOIs, and keeps a record
+  whose `oa_locations` is `null`. `UnpaywallClient.lookup_by_doi` raises `UnpaywallError` for a blank
+  DOI and for a response that is not JSON.
 
 ### Added
 
@@ -115,6 +130,27 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
   (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
   `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
+- **search:** `SearchClient.export_stream()` writes all results of a query to JSONL or CSV one page
+  at a time, with a fixed field list and optional deduplication by source and ID.
+  `SearchClient.iter_pages()` yields the pages, and `pyeuropepmc.utils.export_pages()` writes any
+  iterable of record lists.
+- **annotations:** `AnnotationsClient.get_annotations_batch()` retrieves the text-mining annotations
+  for a list of PMIDs or PMCIDs, 8 per request, grouped by article ID.
+- **article:** `ArticleClient.get_article_details_batch()` takes PMIDs, PMCIDs and DOIs, asks Europe
+  PMC for them in groups of 50 and returns one item per input, in input order, with a status of
+  `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
+  offline example in `examples/03-article-client/02-batch-metadata.py`.
+- **search:** `UnifiedSearch.search(diagnostics=True)` adds `provenance` to every merged record, a
+  `{"source", "source_id"}` for each input record merged into it, and `successful_sources` and
+  `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
+  merged by title similarity alone. Without `diagnostics` the result is unchanged.
+- **citations:** `CitationWalker.walk_graph()` returns a `CitationGraph` with nodes, directed citing
+  to cited edges, depths, merged duplicate IDs and the requests that failed. `to_json()` and
+  `to_graphml()` export it for network tools.
+- **zotero:** `ZoteroClient` can be imported from `pyeuropepmc`. The import works without the
+  `zotero` extra; creating a client then raises `ImportError`. New
+  [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
+  `examples/12-zotero/`.
 
 ### Security
 
@@ -130,6 +166,38 @@ All notable changes to PyEuropePMC are documented here.
   hosts (`europepmc.org`, `www.europepmc.org`, `www.ebi.ac.uk`), checks every redirect the same way
   and skips other URIs. Path separators in the local file name are replaced, so the file stays in
   `download_dir`. Downloads now time out after 60 seconds.
+- **mcp:** `fulltext_index_query` accepts an `index_path` only inside the server's `~/.pyeuropepmc`
+  directory (after resolving `..` and symlinks) or `:memory:`; other paths are refused. Move an
+  index kept elsewhere into that directory to query it through the server. `FullTextIndex` in
+  Python still takes any path.
+- **ui:** the review UI refuses requests addressed to a host name other than `127.0.0.1`,
+  `localhost` or `::1`. `pyeuropepmc claim serve --host <other address>` lifts the check; if you run
+  `create_app()` behind your own server, set `app.config["UI_ALLOWED_HOSTS"]`.
+- **ui:** request bodies are limited to 256 KiB and the input text to 50,000 characters, at most two
+  workflows run at once (HTTP 429 otherwise), only the newest 100 workflows are kept, and a body
+  that is not a JSON object with a text string gets HTTP 400.
+- **ui:** the BibTeX download TeX-escapes text fields and percent-encodes unbalanced braces.
+- **mcp, export:** CSV from `export_papers`, `to_csv()` and `export_results(format="csv")` prefixes
+  an apostrophe to text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, so a
+  spreadsheet shows it instead of evaluating it (plain numbers are unchanged). Excel output stores
+  such text as text, without the apostrophe.
+- **mcp:** record and article text is Markdown-escaped in `export_papers` tables (DOIs stay as they
+  are), in the `markdown` format of `get_paper_fulltext` and its batch form, and in the title of the
+  `epmc://paper/{pmcid}` resource. Code blocks in that full text are now fenced.
+- **fulltext:** the default file cache (`pyeuropepmc_cache` in the system temporary directory) is
+  now created for the current user only (mode 0700), and an existing one of yours is closed to
+  other users. Files and folders in it that belong to another user are not read. If the directory
+  itself belongs to another user, `FullTextClient` warns and runs without a file cache; pass
+  `cache_dir=` to choose another. A `cache_dir` you pass is used as before.
+- **fulltext:** the Unpaywall PDF and XML fallbacks request only http(s) links to public
+  addresses, check every redirect the same way and follow at most five. Unpaywall XML larger than
+  100 MiB is refused. A host that only a proxy can resolve is refused too.
+- **cache:** the disk (L2) layer unpickles what it reads, so it now checks its directory first.
+  It is not opened, and `CacheBackend` warns and uses the memory layer only, if the directory or
+  something directly in it belongs to another user (root excepted), or if everyone can write to a
+  `cache_dir` you pass. The default directory, `pyeuropepmc_cache` in the system temporary
+  directory, is also closed to other users (mode 0700); its entries are kept. A cache that
+  several accounts shared on purpose no longer uses the disk layer. Not checked on Windows.
 - **cli:** a `.env` file found in the current directory or a parent sets only known API keys,
   contact e-mails and a few options. `OPENAI_BASE_URL`, proxy and CA-bundle variables, the
   `PYEUROPEPMC_MCP_*` server settings and any other name are ignored with a warning. Set them in
@@ -142,6 +210,12 @@ All notable changes to PyEuropePMC are documented here.
 - **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at
   startup. Importing `pyeuropepmc.mcp.server` with all extras installed takes 0.89 s and 71 MB
   instead of 1.61 s and 113 MB (`benchmarks/benchmark_mcp_startup.py`, one Linux server).
+
+### Documentation
+
+- API reference pages for `AnnotationsClient`, `UnifiedSearch`, `PaperEnricher`, the bibliography
+  module and the agentic integrations. The annotations skill card shows the current `page_size`
+  default (8) and an entity type the API accepts.
 
 ## [4.8.2] - 2026-12-16
 
