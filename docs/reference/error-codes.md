@@ -56,7 +56,7 @@ All exceptions are defined in `pyeuropepmc.core.exceptions` and derive from `PyE
 
 | Code | Meaning | Raised by | Typical fix |
 |---|---|---|---|
-| `NET001` | A request failed: no connection, a timeout, or an HTTP status without a more specific code | Every client's requests. `ArticleClient` also uses it to wrap a failed request, and `UnpaywallClient` uses it for network errors and HTTP errors other than 404 (a 404 returns `None`) | Read `err.__cause__` for the HTTP status; check the connection and proxy; retry later |
+| `NET001` | A request failed: no connection, a timeout, or an HTTP status without a more specific code | Every client's requests. `ArticleClient` also uses it to wrap a failed request, and `UnpaywallClient` uses it for network errors, HTTP errors other than 404 (a 404 returns `None`) and a response that is not JSON | Read `err.__cause__` for the HTTP status; check the connection and proxy; retry later |
 | `NET002` | A request timed out | Multi-source search clients | Retry, or pass a larger `timeout` to `UnifiedSearch` |
 | `NET003` | DNS lookup failed | Not raised by the current code | Check DNS settings |
 | `NET004` | The server refused the connection | Not raised | Check the service status and firewall |
@@ -110,13 +110,13 @@ The Europe PMC clients raise the code of every status in this table except `HTTP
 |---|---|---|---|
 | `FULL001` | Empty PMCID | `FullTextClient` methods; also wraps unexpected errors in parallel batch downloads | Pass a PMCID |
 | `FULL002` | Invalid PMCID | `FullTextClient` methods | Use `PMC` followed by digits, such as `PMC3258128`, or the digits alone |
-| `FULL003` | Content not found | `download_xml_by_pmcid()` when every download route fails; `download_xml_by_pmcid_bulk()`; `get_fulltext_content()` and PDF downloads that get a 404 | Check `check_fulltext_availability()`; not every article has full text |
+| `FULL003` | Content not found | `download_xml_by_pmcid()` when every download route fails; `download_xml_by_pmcid_bulk()`; `get_fulltext_content()` and PDF downloads that get a 404; supplementary-file downloads with nothing to save | Check `check_fulltext_availability()`; not every article has full text |
 | `FULL004` | Invalid format | `get_fulltext_content()` (allowed: `xml`, `html`); `search_and_download_fulltext()` | Use an allowed format |
-| `FULL005` | Download failed | `get_fulltext_content()` with an HTTP error other than 403 or 404, or a failed request; PDF downloads with an HTTP error other than 403 or 404; `FTPDownloader` directory listing, download and ZIP extraction | Retry; check the connection |
+| `FULL005` | Download failed | `get_fulltext_content()` with an HTTP error other than 403 or 404, or a failed request; PDF downloads with an HTTP error other than 403 or 404; `FTPDownloader` directory listing, download and ZIP extraction; supplementary-file downloads | Retry; check the connection |
 | `FULL006` | PDF validation failed | Not raised | — |
 | `FULL007` | The client is closed | Any request after `close()` or after the client's `with` block has ended | Create a new client, or keep calls inside the `with` block |
-| `FULL008` | Access denied | `get_fulltext_content()` and PDF downloads that get a 403 | The article is not open access; try the XML or another source |
-| `FULL009` | A downloaded file could not be written | Saving XML or HTML downloads | Check the output path, permissions and free space |
+| `FULL008` | Access denied | `get_fulltext_content()` and PDF downloads that get a 403; supplementary-file downloads | The article is not open access; try the XML or another source |
+| `FULL009` | A downloaded file could not be written | Saving XML or HTML downloads; saving supplementary files | Check the output path, permissions and free space |
 | `FULL010` | Unsupported batch format | `download_fulltext_batch()` and `download_fulltext_batch_parallel()` (allowed: `pdf`, `xml`, `html`) | Use an allowed format |
 | `FULL011` | No URL for this format | Building a full-text URL for a format other than `xml` | Use the `download_*` method for that format |
 | `FULL012`–`FULL016` | Unpaywall error; DOI not in Unpaywall; content embargoed; invalid page range; version not available | Not raised | — |

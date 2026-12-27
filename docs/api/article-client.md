@@ -37,6 +37,7 @@ The client can be used as a context manager; otherwise call `close()`.
 | Method | Endpoint | Returns |
 |---|---|---|
 | `get_article_details(source, article_id, result_type="core", format="json", **kwargs)` | `article/{source}/{id}` | `dict` |
+| [`get_article_details_batch(identifiers, result_type="core")`](#get_article_details_batch) | `search` | `BatchArticleResult` |
 | `get_citations(source, article_id, page=1, page_size=25, format="json", callback=None, **kwargs)` | `{source}/{id}/citations` | `dict` |
 | `get_references(source, article_id, page=1, page_size=25, format="json", callback=None, **kwargs)` | `{source}/{id}/references` | `dict` |
 | `get_citation_count(source, article_id, **kwargs)` | `{source}/{id}/citations` | `int` |
@@ -66,6 +67,53 @@ A failed request raises `APIClientError` with the code of the failure: `HTTP404`
 ### get_article_details
 
 Returns `{"version", "hitCount", "request", "result"}`, where `result` is the article record. `result_type` is `"idlist"`, `"lite"` or `"core"` (default); `core` records carry the abstract, author list, MeSH headings and grants, as described under [Result types](../features/search/README.md#result-types).
+
+### get_article_details_batch
+
+Looks up many articles at once, for example the records of a systematic-review screening list. `identifiers` is a list of PMIDs, PMCIDs and DOIs, which may be mixed. Bare digits are read as a PMID (`MED`), and a DOI may carry a `doi:` or `https://doi.org/` prefix. `result_type` is `"core"` (default) or `"lite"`.
+
+```mermaid
+flowchart TD
+    A[identifiers] --> B{PMID, PMCID or DOI?}
+    B -- no --> I[invalid]
+    B -- yes, distinct --> C{record cached?}
+    C -- yes --> F[found]
+    C -- no --> D[search request per 50 identifiers, all result pages]
+    D -- request fails --> E[failed]
+    D -- record returned --> F
+    D -- no record --> N[not_found]
+```
+
+The result has one `BatchArticleItem` per input in `items`, in input order; a repeated identifier gets an item each time but is requested once. `records` lists the records that were found and `failures` the items without one.
+
+| Field | Content |
+|---|---|
+| `identifier` | The input as given |
+| `kind` | `"pmid"`, `"pmcid"`, `"doi"` or `"invalid"` |
+| `status` | `"found"`, `"not_found"` (Europe PMC returned no record), `"invalid"` (nothing was sent) or `"failed"` (the request failed, so the record may exist) |
+| `record` | The Europe PMC record when `status` is `"found"`, else `None` |
+| `error` | The reason when `status` is `"invalid"` or `"failed"`, else `None` |
+
+A request that fails after the usual retries (including `429` with `Retry-After`) does not raise: the identifiers of that group are `"failed"` and the other groups are still requested. `rate_limit_delay` applies after every request. When one DOI names several records, such as a preprint and its published version, the `MED` record is preferred, then `PMC`. With the cache enabled, found records are cached per identifier and `invalidate_article_cache()` removes them (use source `"DOI"` for an identifier given as a DOI); other outcomes are not cached.
+
+The group size of 50 keeps the request URL short. It is the client's choice, not a documented Europe PMC limit.
+
+```python
+from pyeuropepmc import ArticleClient
+
+screening_list = ["23087375", "PMC3258128", "10.1038/nature12373", "not-an-id"]
+
+with ArticleClient() as client:
+    batch = client.get_article_details_batch(screening_list)
+
+for item in batch.items:
+    title = item.record["title"] if item.record else item.error or ""
+    print(item.identifier, item.status, title)
+
+retry = [item.identifier for item in batch.items if item.status == "failed"]
+```
+
+[`examples/03-article-client/02-batch-metadata.py`](../../examples/03-article-client/02-batch-metadata.py) runs the same steps without network access.
 
 ### get_citations and get_references
 
@@ -173,7 +221,7 @@ Path("PMC3258128_supplementary.zip").write_bytes(archive)
 
 ## Caching
 
-With `cache_config=CacheConfig(enabled=True)`, the responses of `get_article_details()`, `get_citations()` and `get_references()` are cached, each under a key made from every parameter of the request, so a call with another `sort`, `cursorMark` or other extra parameter is a separate entry. A request with a JSONP `callback` is never cached. Database, lab and data links and supplementary files are always fetched. `invalidate_article_cache(source=None, article_id=None)` removes cached entries for one article, for one source, or all entries when called without arguments, and returns the number removed. See [Caching](../features/caching/README.md).
+With `cache_config=CacheConfig(enabled=True)`, the responses of `get_article_details()`, `get_citations()` and `get_references()` and the records found by `get_article_details_batch()` are cached, each under a key made from every parameter of the request, so a call with another `sort`, `cursorMark` or other extra parameter is a separate entry. A request with a JSONP `callback` is never cached. Database, lab and data links and supplementary files are always fetched. `invalidate_article_cache(source=None, article_id=None)` removes cached entries for one article, for one source, or all entries when called without arguments, and returns the number removed. See [Caching](../features/caching/README.md).
 
 ```python
 from pyeuropepmc import ArticleClient, CacheConfig

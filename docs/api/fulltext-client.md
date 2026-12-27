@@ -16,7 +16,7 @@ The class is defined in `pyeuropepmc.features.fulltext.fulltext_client`, togethe
 |---|---|---|---|
 | `rate_limit_delay` | `float` | `1.0` | Seconds to wait after each request to the Europe PMC REST API: `get_fulltext_content()` and the REST steps of `download_xml_by_pmcid()`. Other requests are not delayed |
 | `enable_cache` | `bool` | `True` | Keep a copy of each downloaded file and reuse it |
-| `cache_dir` | `str \| Path \| None` | `None` | File cache directory, created on construction; `None` means `pyeuropepmc_cache` in `tempfile.gettempdir()` |
+| `cache_dir` | `str \| Path \| None` | `None` | File cache directory, created on construction; `None` means `pyeuropepmc_cache` in `tempfile.gettempdir()`, kept private to the current user |
 | `cache_max_age_days` | `int` | `30` | Cached files older than this are not used |
 | `verify_cached_files` | `bool` | `True` | Use a cached file only if it starts like its format: `%PDF` for PDF, `<` for XML, an HTML tag for HTML |
 | `cache_config` | `CacheConfig \| None` | `None` | API response cache for availability checks; `None` disables it |
@@ -120,6 +120,59 @@ Tries the file cache, then downloads the article's web page, `https://europepmc.
 
 A failed request counts as `False`. With `cache_config` enabled, results are cached under the key `fulltext_availability:{id}`.
 
+## Supplementary files
+
+### download_supplementary_files
+
+`download_supplementary_files(pmcid, output_dir=None, max_bytes=524288000) -> list[SupplementaryFile]`
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `pmcid` | `str` | required | PMC ID |
+| `output_dir` | `str \| Path \| None` | `None` | Folder for the files, created if needed; `None` means `PMC{id}_supplementary` in the current directory. Files of the same name are replaced |
+| `max_bytes` | `int` | 500 MiB | Largest ZIP to accept, and largest total of the unpacked files |
+
+### download_supplementary_file
+
+`download_supplementary_file(pmcid, filename, output_dir=None, max_bytes=524288000) -> SupplementaryFile`
+
+The same, for the one file called `filename`.
+
+```python
+from pyeuropepmc import FullTextClient
+from pyeuropepmc.core.exceptions import FullTextError
+
+with FullTextClient() as client:
+    try:
+        for item in client.download_supplementary_files("PMC3258128", "supplements"):
+            print(item.filename, item.content_type, item.path)
+    except FullTextError as error:
+        print(error)
+```
+
+Europe PMC serves all supplementary files of an article as one ZIP (`PMC{id}/supplementaryFiles`, requested with inline images included), so asking for a single file transfers the whole archive. The ZIP is kept in the file cache; with `enable_cache=False` every call downloads it again. The request uses the client's retries and `rate_limit_delay` and a 60 s timeout, and a redirect to a host other than `www.ebi.ac.uk`, `ftp.ebi.ac.uk` or `europepmc.org` is refused.
+
+```mermaid
+flowchart TD
+    A[PMC ID] --> C{ZIP in file cache?}
+    C -- no --> D[GET supplementaryFiles]
+    D -- "404, 403, too large, not a ZIP" --> E[FullTextError]
+    D -- ok --> S[save to cache]
+    C -- yes --> U[check member names and sizes]
+    S --> U
+    U -- "link, over max_bytes, file not there" --> E
+    U -- ok --> W[write into output_dir]
+```
+
+`SupplementaryFile`, from `pyeuropepmc.features.fulltext.supplementary`, has `path`, `filename` and `content_type`. The content type is guessed from the file name, because the archive records none. Files are written under the base name of their archive path: folders are dropped, leading dots and the characters `<>:"\|?*` and control characters are removed or replaced, and a second file of the same name gets `_2` before the suffix. Archives inside the ZIP are saved as they are.
+
+| Case | `FullTextError` code |
+|---|---|
+| The article has no supplementary files or is not open access (HTTP 404), the archive is empty, or `filename` is not in it | `FULL003` |
+| Access denied (HTTP 403) | `FULL008` |
+| Request failed, answer is not a ZIP, damaged or encrypted archive, symbolic link in it, or over `max_bytes` | `FULL005` |
+| A file could not be written | `FULL009` |
+
 ## Batch downloads
 
 ### download_fulltext_batch
@@ -151,7 +204,7 @@ Downloads one article after another with the `download_*_by_pmcid` method for th
 | `show_progress` | `bool` | `True` | Show a tqdm progress bar |
 | `verbose` | `bool` | `False` | Extra debug logging |
 
-Each worker thread uses its own HTTP session and a `RateLimiter` of one request per second, applied after the cache lookup. Failed downloads are not retried. The result has the same form as `download_fulltext_batch()`. Afterwards, `client.download_stats` is a dict with `total_items`, `format_type`, `max_workers`, `start_time`, `end_time`, `total_time_seconds`, `avg_speed`, `success_rate`, `worker_stats` (per worker: `requests`, `failures`, `successes`, `time_spent`) and `global_stats` (`total_requests`, `total_failures`, `total_successes`).
+Each worker thread uses its own HTTP session and a `RateLimiter` of one request per second, applied after the cache lookup. The client's own `session` is not reassigned while the batch runs, so other threads using the client keep it. Failed downloads are not retried. The result has the same form as `download_fulltext_batch()`. Afterwards, `client.download_stats` is a dict with `total_items`, `format_type`, `max_workers`, `start_time`, `end_time`, `total_time_seconds`, `avg_speed`, `success_rate`, `worker_stats` (per worker: `requests`, `failures`, `successes`, `time_spent`) and `global_stats` (`total_requests`, `total_failures`, `total_successes`).
 
 ### search_and_download_fulltext
 
@@ -220,7 +273,11 @@ Passed to the `download_fulltext_batch()` callback.
 
 ## Caching
 
-The file cache, on by default, stores downloads as `cache_dir/{pdf,xml,html}/PMC{id}.{format}`. For PDFs, `cache_dir/pdf-provenance/PMC{id}.json` records where the cached file came from, with its SHA-256. The API response cache is opt-in: `cache_config=CacheConfig(enabled=True)` caches availability results, in memory unless `enable_l2=True` adds a disk layer. See the [caching guide](../features/caching/README.md) and the [caching reference](../advanced/caching.md) for `CacheConfig`.
+The file cache, on by default, stores downloads as `cache_dir/{pdf,xml,html}/PMC{id}.{format}`, and supplementary archives as `cache_dir/zip/PMC{id}.zip`. For PDFs, `cache_dir/pdf-provenance/PMC{id}.json` records where the cached file came from, with its SHA-256. The API response cache is opt-in: `cache_config=CacheConfig(enabled=True)` caches availability results, in memory unless `enable_l2=True` adds a disk layer. See the [caching guide](../features/caching/README.md) and the [caching reference](../advanced/caching.md) for `CacheConfig`.
+
+The default directory is in the shared temporary directory, so on POSIX systems it and its subdirectories are created with mode 0700, and an existing one you own is changed to that mode. Cached files and folders in it that belong to another user are not used. If the directory itself belongs to another user, the client logs a warning and runs with the file cache off (`enable_cache` is `False`). A `cache_dir` that you pass is not checked or changed: use a directory that only people you trust can write to.
+
+The Unpaywall steps fetch a link that comes from a third-party record. They request only http(s) URLs whose host resolves to public addresses, check each redirect before following it (at most five), and refuse XML over 100 MiB. A PDF over `max_bytes` is refused as in the other steps.
 
 | Method | Returns | Description |
 |---|---|---|
