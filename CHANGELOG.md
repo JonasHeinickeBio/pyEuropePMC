@@ -136,6 +136,10 @@ All notable changes to PyEuropePMC are documented here.
   iterable of record lists.
 - **annotations:** `AnnotationsClient.get_annotations_batch()` retrieves the text-mining annotations
   for a list of PMIDs or PMCIDs, 8 per request, grouped by article ID.
+- **article:** `ArticleClient.get_article_details_batch()` takes PMIDs, PMCIDs and DOIs, asks Europe
+  PMC for them in groups of 50 and returns one item per input, in input order, with a status of
+  `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
+  offline example in `examples/03-article-client/02-batch-metadata.py`.
 
 ### Security
 
