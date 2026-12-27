@@ -271,6 +271,11 @@ All notable changes to PyEuropePMC are documented here.
   module and the agentic integrations. The annotations skill card shows the current `page_size`
   default (8) and an entity type the API accepts.
 
+### Removed
+
+- **dependencies:** `tenacity` is no longer a dependency of the base install; nothing in the package
+  imports it. Install it yourself if your own code relied on pyeuropepmc bringing it in.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
