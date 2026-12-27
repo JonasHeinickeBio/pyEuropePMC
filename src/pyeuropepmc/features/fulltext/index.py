@@ -18,9 +18,10 @@ import os
 from pathlib import Path
 import sqlite3
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from pyeuropepmc.models.literature import LiteratureResult
+if TYPE_CHECKING:
+    from pyeuropepmc.models.literature import LiteratureResult
 
 logger = logging.getLogger(__name__)
 

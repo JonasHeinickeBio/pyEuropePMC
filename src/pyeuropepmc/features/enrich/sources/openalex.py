@@ -92,7 +92,7 @@ class OpenAlexClient(BaseEnrichmentClient):
         # Add email to user agent for polite pool if provided
         if email:
             self.session.headers.update({"User-Agent": get_user_agent(email)})
-            logger.info(f"OpenAlex polite pool enabled with email: {email}")
+            logger.info("OpenAlex polite pool enabled")
 
         if enable_ror_enrichment:
             logger.info("ROR enrichment enabled for institutional data")
