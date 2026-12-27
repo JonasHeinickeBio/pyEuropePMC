@@ -54,11 +54,17 @@
 * [FullTextClient](api/fulltext-client.md)
 * [FTPDownloader](api/ftp-downloader.md)
 * [ZoteroClient](api/zotero-client.md)
+* [GrantsClient](api/grants-client.md)
 * [QueryBuilder](api/query-builder.md)
 * [EuropePMCParser](api/parser.md)
 * [FullTextXMLParser](api/xml-parser.md)
   * [XML parser extensions](api/xml-parser-extensions.md)
 * [Analytics and visualization](api/analytics-visualization.md)
+* [AnnotationsClient](api/annotations-client.md)
+* [UnifiedSearch](api/unified-search.md)
+* [PaperEnricher](api/paper-enricher.md)
+* [Bibliography](api/bibliography.md)
+* [Agentic and MCP integrations](api/agentic.md)
 
 ## Reference
 
@@ -79,6 +85,7 @@
 ## Development
 
 * [Development guide](development/README.md)
+* [Architecture and completion plan](ARCHITECTURE.md)
 * [CI, branch protection and releases](development/ci-and-release-workflow.md)
 * [Documentation](development/documentation.md)
 * [Python version support](development/python-version-strategy.md)
@@ -86,3 +93,4 @@
 * [Benchmarking and profiling](guides/benchmarking.md)
 * [XML parser internals](development/xml-parser-internals.md)
 * [Feature Suggester workflow](development/feature-suggester.md)
+* [Audit remediation, December 2026](development/audit-remediation-2026-12.md)

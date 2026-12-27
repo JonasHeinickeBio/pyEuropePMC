@@ -122,13 +122,15 @@ class ZoteroClient:
         list[dict]
             Zotero API item dicts.
         """
-        self._client.add_parameters(limit=min(limit, 100))
+        # One call: a later add_parameters() without limit resets it to 100.
+        params: dict[str, Any] = {"limit": min(limit, 100)}
         if query:
-            self._client.add_parameters(q=query, qmode=qmode)
+            params.update(q=query, qmode=qmode)
         if item_type:
-            self._client.add_parameters(itemType=item_type)
+            params["itemType"] = item_type
         if tag:
-            self._client.add_parameters(tag=tag if isinstance(tag, str) else " ".join(tag))
+            params["tag"] = tag
+        self._client.add_parameters(**params)
 
         if collection_key:
             return self._client.collection_items(collection_key)  # type: ignore[no-any-return]
@@ -174,8 +176,9 @@ class ZoteroClient:
             BibTeX-formatted string.
         """
         keys = item_key if isinstance(item_key, list) else [item_key]
-        self._client.add_parameters(format="bibtex", **kwargs)
-        results = self._client.items(itemKey=",".join(keys))  # type: ignore[arg-type]
+        # format must go with the items() call: pyzotero resets it to JSON when
+        # items() receives other parameters.
+        results = self._client.items(itemKey=",".join(keys), format="bibtex", **kwargs)  # type: ignore[arg-type]
         if isinstance(results, list):
             return "\n\n".join(str(r) for r in results)
         return str(results)
