@@ -52,6 +52,11 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich:** the non-paper filter removes "index", "toc" and "contents" titles only when the title is
   index or contents wording (`Subject Index`, `Table of Contents`), so papers such as
   "Body mass index and mortality" are kept.
+- **cache:** the default key of the `cached()` decorator is built from the bound arguments. Strings
+  that differ only in whitespace, functions that share a name and prefix, and method calls on
+  different instances no longer share an entry, and a new object no longer picks up the entry of a
+  freed one. `f(1)`, `f(x=1)` and a call that omits a default now share one entry, as do equal dicts
+  and sets built in a different order.
 
 ### Added
 
