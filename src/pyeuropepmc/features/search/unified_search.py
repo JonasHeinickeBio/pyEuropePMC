@@ -35,6 +35,11 @@ from pyeuropepmc.features.enrich.merger import (
     LiteratureMerger,
     MergeReport,
 )
+from pyeuropepmc.features.literature.identifiers import (
+    IdentifierResolution,
+    IdentifierResolver,
+    classify_identifier,
+)
 from pyeuropepmc.features.search.query_translation import translate_query
 import pyeuropepmc.features.search.registry as registry
 from pyeuropepmc.models.literature import LiteratureResult
@@ -76,6 +81,8 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "openalex": "relevance",
         "semantic_scholar": None,
         "clinicaltrials": "relevance",
+        "biorxiv": None,
+        "medrxiv": None,
     },
     "date": {
         "europepmc": "P_PDATE_D desc",
@@ -89,6 +96,8 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "hal": "date",
         "zenodo": "date",
         "dblp": None,
+        "biorxiv": None,  # always newest first
+        "medrxiv": None,
     },
     "citations": {
         "europepmc": "CITED desc",
@@ -102,6 +111,8 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "hal": None,
         "zenodo": None,
         "dblp": None,
+        "biorxiv": None,
+        "medrxiv": None,
     },
 }
 
@@ -770,6 +781,42 @@ class UnifiedSearch:
             logger.warning("Failed to init source '%s': %s", source_name, exc)
             self._init_errors[source_name] = f"{type(exc).__name__}: {exc}"
             return None
+
+    def resolve_identifier(self, identifier: str) -> IdentifierResolution:
+        """
+        Find the record behind a DOI, PMID, PMCID or arXiv id with the configured sources.
+
+        DOIs, PMIDs and PMCIDs are asked of ``europepmc``, arXiv ids of ``arxiv``, with the
+        same clients, rate limits and concurrency limits as :meth:`search`.
+
+        Parameters
+        ----------
+        identifier : str
+            DOI, PMID, PMCID or arXiv id.
+
+        Returns
+        -------
+        IdentifierResolution
+            As from :meth:`IdentifierResolver.resolve`. It is ``"failed"`` when the source
+            the identifier needs is not configured or could not be created.
+        """
+        kind = classify_identifier(identifier)[0]
+        if kind == "unknown":
+            return IdentifierResolver().resolve(identifier)
+        source = "arxiv" if kind == "arxiv" else "europepmc"
+        if source not in self.sources:
+            error = f"source {source!r} is not configured"
+            return IdentifierResolution(identifier, kind, "failed", error=error)
+        client = self._get_or_init_clients([source])[source]
+        if client is None:
+            error = self._init_errors.get(source, f"source {source!r} could not be created")
+            return IdentifierResolution(identifier, kind, "failed", error=error)
+        if source == "arxiv":
+            resolver = IdentifierResolver(arxiv_client=client)
+        else:
+            resolver = IdentifierResolver(search_client=client.search_client)
+        with self._gate(source):
+            return resolver.resolve(identifier)
 
     def close(self) -> None:
         """Close all initialised clients."""

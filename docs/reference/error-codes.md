@@ -35,7 +35,7 @@ All exceptions are defined in `pyeuropepmc.core.exceptions` and derive from `PyE
 
 | Exception | Raised by | Codes |
 |---|---|---|
-| `SearchError` | `SearchClient` | `SEARCH001`–`SEARCH005`, `NET001` |
+| `SearchError` | `SearchClient` | `SEARCH001`–`SEARCH005`, `NET001`, `HTTP…`, `AUTH401`, `RATE429`, `FULL007` |
 | `APIClientError` | Requests made by `ArticleClient`, `AnnotationsClient`, `FullTextClient`, the multi-source search clients and the enrichment clients | `NET001`, `NET002`, `HTTP…`, `AUTH401`, `RATE429`, `RETRY001`, `API001`, `FULL007`, `GENERIC002` |
 | `FullTextError` | `FullTextClient`, `FTPDownloader` | `FULL001`–`FULL011` |
 | `ParsingError` | `FullTextXMLParser`, `EuropePMCParser`, `SearchClient.search_and_parse()` | `PARSE001`–`PARSE004` |
@@ -49,14 +49,14 @@ All exceptions are defined in `pyeuropepmc.core.exceptions` and derive from `PyE
 ## How SearchClient reports failed requests
 
 - `search()` checks the query, the page size and the format before sending anything, and raises `SEARCH001`, `SEARCH002` or `SEARCH004`.
-- A failed request, whether a network error, a timeout or an HTTP error status, is raised as `SearchError` with code `NET001`. The `APIClientError` it wraps is in `err.__cause__`. Its code names the HTTP status: `AUTH401` for 401, `RATE429` for 429, and the `HTTP…` code for the other statuses in the [HTTP table](#http-status-http), such as `HTTP404` or `HTTP503`. It is `FULL007` for a closed client, and `NET001` for a network error, a timeout or a status without a code of its own.
+- A failed request is raised as `SearchError` with the code of the `APIClientError` it wraps (in `err.__cause__`). For an HTTP error status that is `AUTH401` for 401, `RATE429` for 429, and the `HTTP…` code for the other statuses in the [HTTP table](#http-status-http), such as `HTTP404` or `HTTP503`; the status is in `err.context["status_code"]`. It is `FULL007` for a closed client, and `NET001` for a network error, a timeout or a status without a code of its own.
 - `search_all()`, `fetch_all_pages()` and `search_ids_only()` raise these errors too; they do not return partial or empty results for a failed request.
 
 ## Network: NET
 
 | Code | Meaning | Raised by | Typical fix |
 |---|---|---|---|
-| `NET001` | A request failed: no connection, a timeout, or an HTTP status without a more specific code | Every client's requests. `SearchClient` and `ArticleClient` also use it to wrap a failed request, and `UnpaywallClient` uses it for network errors and HTTP errors other than 404 (a 404 returns `None`) | Read `err.__cause__` for the HTTP status; check the connection and proxy; retry later |
+| `NET001` | A request failed: no connection, a timeout, or an HTTP status without a more specific code | Every client's requests. `ArticleClient` also uses it to wrap a failed request, and `UnpaywallClient` uses it for network errors, HTTP errors other than 404 (a 404 returns `None`) and a response that is not JSON | Read `err.__cause__` for the HTTP status; check the connection and proxy; retry later |
 | `NET002` | A request timed out | Multi-source search clients | Retry, or pass a larger `timeout` to `UnifiedSearch` |
 | `NET003` | DNS lookup failed | Not raised by the current code | Check DNS settings |
 | `NET004` | The server refused the connection | Not raised | Check the service status and firewall |
@@ -66,7 +66,7 @@ All exceptions are defined in `pyeuropepmc.core.exceptions` and derive from `PyE
 
 ## HTTP status: HTTP
 
-The Europe PMC clients raise the code of every status in this table except `HTTP401` and `HTTP429`: `ArticleClient`, `AnnotationsClient` and `FullTextClient` directly, `SearchClient` in `err.__cause__` of its `NET001` error. A status that is not in the table raises `NET001`, with the status in `err.context["status_code"]`. The Raised by column lists where else a code comes from.
+The Europe PMC clients raise the code of every status in this table except `HTTP401` and `HTTP429`: `ArticleClient`, `AnnotationsClient` and `FullTextClient` in an `APIClientError`, `SearchClient` in a `SearchError`. A status that is not in the table raises `NET001`, with the status in `err.context["status_code"]`. The Raised by column lists where else a code comes from.
 
 | Code | Meaning | Raised by | Typical fix |
 |---|---|---|---|
@@ -101,7 +101,7 @@ The Europe PMC clients raise the code of every status in this table except `HTTP
 | `SEARCH003` | Unexpected response or error | A JSON response that cannot be decoded; `get_hit_count()` with a non-JSON `format`; unexpected errors in `search()`, `search_post()` and `get_hit_count()` | Do not pass `format` to `get_hit_count()`; retry |
 | `SEARCH004` | Invalid format | `search()` (allowed: `json`, `xml`, `dc`, `lite`, `idlist`) and `search_and_parse()` (allowed: `json`, `xml`, `dc`) | Use an allowed value |
 | `SEARCH005` | Results could not be parsed | `search_and_parse()` | Retry, or use `format="json"` |
-| `SEARCH006` | Search endpoint not found | Defined for a 404 from the search endpoint, but failed requests currently arrive as `NET001` | See `NET001` |
+| `SEARCH006` | Search endpoint not found | Defined for a 404 from the search endpoint, but a 404 arrives as `HTTP404` | See `HTTP404` |
 | `SEARCH007`, `SEARCH008`, `SEARCH009`, `SEARCH010` | No results; invalid parameter; query too long; search rate limited | Not raised | — |
 
 ## Full text: FULL
@@ -110,13 +110,13 @@ The Europe PMC clients raise the code of every status in this table except `HTTP
 |---|---|---|---|
 | `FULL001` | Empty PMCID | `FullTextClient` methods; also wraps unexpected errors in parallel batch downloads | Pass a PMCID |
 | `FULL002` | Invalid PMCID | `FullTextClient` methods | Use `PMC` followed by digits, such as `PMC3258128`, or the digits alone |
-| `FULL003` | Content not found | `download_xml_by_pmcid()` when every download route fails; `download_xml_by_pmcid_bulk()`; `get_fulltext_content()` and PDF downloads that get a 404 | Check `check_fulltext_availability()`; not every article has full text |
+| `FULL003` | Content not found | `download_xml_by_pmcid()` when every download route fails; `download_xml_by_pmcid_bulk()`; `get_fulltext_content()` and PDF downloads that get a 404; supplementary-file downloads with nothing to save | Check `check_fulltext_availability()`; not every article has full text |
 | `FULL004` | Invalid format | `get_fulltext_content()` (allowed: `xml`, `html`); `search_and_download_fulltext()` | Use an allowed format |
-| `FULL005` | Download failed | `get_fulltext_content()` with an HTTP error other than 403 or 404, or a failed request; PDF downloads with an HTTP error other than 403 or 404; `FTPDownloader` directory listing, download and ZIP extraction | Retry; check the connection |
+| `FULL005` | Download failed | `get_fulltext_content()` with an HTTP error other than 403 or 404, or a failed request; PDF downloads with an HTTP error other than 403 or 404; `FTPDownloader` directory listing, download and ZIP extraction; supplementary-file downloads | Retry; check the connection |
 | `FULL006` | PDF validation failed | Not raised | — |
 | `FULL007` | The client is closed | Any request after `close()` or after the client's `with` block has ended | Create a new client, or keep calls inside the `with` block |
-| `FULL008` | Access denied | `get_fulltext_content()` and PDF downloads that get a 403 | The article is not open access; try the XML or another source |
-| `FULL009` | A downloaded file could not be written | Saving XML or HTML downloads | Check the output path, permissions and free space |
+| `FULL008` | Access denied | `get_fulltext_content()` and PDF downloads that get a 403; supplementary-file downloads | The article is not open access; try the XML or another source |
+| `FULL009` | A downloaded file could not be written | Saving XML or HTML downloads; saving supplementary files | Check the output path, permissions and free space |
 | `FULL010` | Unsupported batch format | `download_fulltext_batch()` and `download_fulltext_batch_parallel()` (allowed: `pdf`, `xml`, `html`) | Use an allowed format |
 | `FULL011` | No URL for this format | Building a full-text URL for a format other than `xml` | Use the `download_*` method for that format |
 | `FULL012`–`FULL016` | Unpaywall error; DOI not in Unpaywall; content embargoed; invalid page range; version not available | Not raised | — |
@@ -135,7 +135,7 @@ The Europe PMC clients raise the code of every status in this table except `HTTP
 
 | Code | Meaning | Raised by | Typical fix |
 |---|---|---|---|
-| `VALID001` | Invalid argument; the message text about dictionaries is generic | `ArticleClient` checks of the source, ID, `result_type`, `format`, `page`, `page_size` and `callback`; `AnnotationsClient` argument checks; `deep_merge_dicts()` | For `ArticleClient`, `err.context["field_name"]` names the argument |
+| `VALID001` | Invalid argument: wrong type, empty or not an allowed value. `deep_merge_dicts()` has its own message text | `ArticleClient` checks of the source, ID, `result_type`, `format`, `page`, `page_size` and `callback`; `AnnotationsClient` argument checks; `deep_merge_dicts()` | For `ArticleClient`, `err.context["field_name"]` names the argument |
 | `VALID002` | Invalid value | `save_to_json()` and `load_json()` permission errors; `UnpaywallClient` without a valid email | Check the file path; pass `email=` to `UnpaywallClient` |
 | `VALID003` | Required value missing | `UnpaywallClient.lookup_by_doi()` with an empty DOI | Pass a DOI |
 | `VALID004` | JSON file not found or unreadable | `load_json()` | Check the path and the file encoding |

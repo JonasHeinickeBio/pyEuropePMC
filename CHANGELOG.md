@@ -4,12 +4,248 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
+  because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
+  type or tag is given (100 results were requested), and a list of tags is sent as separate filters
+  instead of one tag joined with spaces.
+- **enrich:** `ICiteClient` reads `field_citation_rate`, the name the iCite API uses;
+  `field_citation_ratio` was always `None` for live responses.
+- **enrich:** `DataCiteClient` keeps the `media` relationship, a single object in the DataCite
+  response; it came out as an empty list.
+- **cli:** `claim verify --output json` writes only the JSON document to stdout. The text preview and
+  the "LLM: enabled" line came before it, so the output could not be parsed. `--output quiet` no
+  longer prints the "LLM: enabled" line either.
+- **mappers:** `RDFMapper.serialize_graph()` returns JSON-LD for a `Dataset` when `format="json-ld"` is
+  requested; it returned TriG. `RMLRDFizer.entities_to_rdf()` passes booleans to the RML mapping as
+  `true`/`false`; `True`/`False` are not valid `xsd:boolean` values.
+- **builders:** `build_paper_entities()` no longer raises `ValueError` or `TypeError` on a year that is
+  not a plain number. A reference year such as `2020a` gives 2020; `in press`, or a missing or empty
+  `pubYear` in the search record, gives no year.
+- **fulltext:** a failure in `get_full_text_sections_structured()` reports its cause. The message was
+  "Content cannot be None or empty".
+- **agentic:** the LangGraph claim workflow no longer repeats a phase whose retry succeeded and then
+  marks the run as failed. `max_retries` applies to each sub-agent separately; `retry_count` is
+  still the total for the run.
+- **claims:** `ClaimWriter` numbers bibliography entries in order, so ids are unique and the
+  `[refN]` markers in the text point at the right paper. Each entry's `claims` list now includes
+  every claim that cites the paper.
+- **claims:** `run_full_workflow(auto_accept=True)` (and a run without Rich) accepts only supported and
+  partially supported claims; it accepted everything that was not refuted. `ClaimWriter` leaves
+  out unchecked claims unless the user accepted them.
+- **agentic:** `run_supervisor_graph(progress_callback=...)` and the return value of
+  `SupervisorClaimWorkflow.stream()` hold the full final state; `errors` and `agent_messages`
+  kept only the last node's entries.
+- **agentic:** the claim workflow finishes with the text unchanged when no claims are found. It
+  looped until LangGraph raised `GraphRecursionError`.
+- **bibliography:** `ReferenceResolver` reads Europe PMC hits from `resultList.result`. It read a
+  `results` key that the API does not send, so PMID, PMCID and `source="pmc"` lookups found nothing.
+- **bibliography:** `ReferenceResolver.search_by_title()` works with the default `source="crossref"`.
+  It called a `CrossRefClient.search()` method that did not exist and raised `AttributeError`;
+  `CrossRefClient.search()` now queries CrossRef by title or citation.
+- **bibliography:** `ReferenceResolver` maps the fields its clients return. CrossRef results get
+  `year`, `pages` and organisation authors, which were empty. Europe PMC lookups request
+  `resultType="core"`, so journal, volume, issue, abstract and URL are filled.
+- **enrich:** `LiteratureMerger` keeps papers without a title. The fuzzy title pass dropped them from
+  the result when other papers had one.
+- **enrich:** the non-paper filter removes "index", "toc" and "contents" titles only when the title is
+  index or contents wording (`Subject Index`, `Table of Contents`), so papers such as
+  "Body mass index and mortality" are kept.
+- **cache:** the default key of the `cached()` decorator is built from the bound arguments. Strings
+  that differ only in whitespace, functions that share a name and prefix, and method calls on
+  different instances no longer share an entry, and a new object no longer picks up the entry of a
+  freed one. `f(1)`, `f(x=1)` and a call that omits a default now share one entry, as do equal dicts
+  and sets built in a different order.
+- **agentic:** `screen_papers()` includes the papers in its cache key. A second call with the same
+  criteria and a different paper list returned the first list's screening.
+- **benchmark:** the Hugging Face download fetches the files that match the dataset's `filename_glob`.
+  It always asked for `*.nxml`, so `PLOS_1000`, whose articles are `.xml`, downloaded no articles.
+- **claims:** the interactive review prints its summary table. The `total` row has no style, and the
+  empty Rich tags raised `MarkupError` before the first claim was shown.
+- **search:** `PaperEntity.grants` built from a search result keeps the grant number in `award_id`. It was
+  read under the wrong key and was always `None`.
+- **mappers:** institution URIs built from author affiliations use a SHA-256 digest of the name instead of
+  Python's `hash()`, which gave a different URI in every process and only 10000 possible values. The
+  institution URIs of existing graphs change once.
+- **fulltext:** `download_fulltext_batch_parallel()` no longer reassigns the client's `session` from its
+  worker threads. Workers could send requests through each other's sessions, and the client could be
+  left holding a closed worker session after the batch.
+- **mappers:** `to_rdf()` maps each relationship once, so related entities get the caller's
+  `extraction_info` in their provenance. They used to get the default method and the current time.
+  `RDFMapper.map_fields()` no longer adds relationship triples; call `map_relationships()` for those.
+- **cli:** the `agentic` commands are registered as `pyeuropepmc agentic ...` and call
+  `SmartCitationAnalysis` with its real arguments; each of them raised `TypeError` before. Commands
+  that analyze papers fetch them from Europe PMC first, `--format json` prints JSON, and a missing
+  result exits with status 1. Options without a counterpart in the agent changed: `literature-review`
+  no longer takes `--prisma-output`/`-o`; `knowledge-graph` takes `--domain`/`-d` instead of
+  `--papers`/`-p`; `clinical-trials` takes `--condition`/`-c` and `--intervention`/`-i` instead of
+  `--query`/`-q` and `--paper-id`/`-p`. `LLM_CACHE_ENABLED` is no longer read.
+- **pipeline:** `process_paper()` returns `enrichment_error` with the message when enrichment fails,
+  and the extraction timestamp in the RDF output is UTC. It used to be local time marked as UTC.
+- **benchmark:** `BenchmarkDataset.download()` raises `ConnectionError` when a download leaves no
+  article files or returns something that is not an archive. It used to report success.
+- **pipeline:** backslashes in an identifier are replaced by `_` in the RDF output filename.
+- **agentic:** `ResearchPipeline` marks a step `failed` or `skipped` when its agent or tool did not
+  run successfully, does not copy such a result to the global state, sets `completed_at` only for
+  completed steps and reports `steps_skipped`. An agent result with an `error` and no `status` now
+  stops the run.
+- The ME/CFS readiness demo (`examples/07-advanced/`) now deletes only its
+  `checkpoint.json` when clearing the checkpoint cache, not the whole cache
+  directory, and `--cache-dir ""` disables caching as its help text says.
+- Scripts under `examples/` find `src/`, the test fixtures and the download
+  directory from their own location, so they no longer depend on the current
+  working directory; `codescene_analysis.sh` changes to the repository root first.
+- `examples/scripts/enhanced_rdf_example.py` imported a function that does not
+  exist. It now converts its sample search results with `convert_search_to_rdf`.
+- `examples/scripts/local_test.py` runs from the repository root and uses the
+  current module imports and test directories.
+- `examples/scripts/download_fixtures.py` imports `FullTextClient` from
+  `pyeuropepmc`; the module it used no longer exists.
+- **search:** `PubMedClient.pmid_for_citation` sends the citation as ECitMatch expects it: the `bdata`
+  parameter with journal, year, volume, first page and author. It sent a `cit` parameter with the
+  author first. `title` is still accepted but is not sent, as ECitMatch has no title field.
+- **enrich:** `ProfessionalSemanticScholarClient` applies `rate_limit_delay` (default 1.1 s) before
+  each request and retry. The delay was configured but never applied, so consecutive calls now wait.
+- **enrich:** `SemanticScholarClient` uses `cache_config` and honours `use_cache`. It cached nothing,
+  because the `semanticscholar` library makes the requests. With the cache enabled (as
+  `EnrichmentConfig` and `CitationWalker` can do), repeated calls now return the cached result;
+  `use_cache=False` requests again. A search with `limit` above 100 that returns fewer papers than
+  `limit` is not cached.
+- **enrich:** `SemanticScholarClient` no longer puts the API key in an `Authorization: Bearer` header
+  on its unused HTTP session. Requests are unchanged.
+- **enrich:** the enrichment `UnpaywallClient` quotes `#`, `?` and spaces in DOIs, and keeps a record
+  whose `oa_locations` is `null`. `UnpaywallClient.lookup_by_doi` raises `UnpaywallError` for a blank
+  DOI and for a response that is not JSON.
+- **search:** a failed request keeps the code for its HTTP status. `SearchClient` raised `SearchError` with
+  `NET001` for every HTTP error, so a 404, a 429 and a server error looked the same. The error code is now
+  `HTTP404`, `RATE429`, `HTTP500` and so on, `context["status_code"]` holds the status, and network errors
+  and timeouts stay `NET001`. A closed client gives `FULL007`. Code that compares `error_code` with
+  `NET001` to catch HTTP errors has to be updated.
+- **search:** sources published under the `pyeuropepmc.sources` entry-point group are registered on
+  the first listing or lookup of sources. Nothing called the loader, so an installed plugin was
+  missing from `available_sources()` and `UnifiedSearch` unless the caller ran
+  `load_entry_point_sources()`. Each group is now loaded once per process.
+- **core:** the `VALID001` message says that an argument is invalid. It told `ArticleClient` and
+  `AnnotationsClient` callers that both arguments must be dictionaries; `deep_merge_dicts()` keeps
+  that wording for its own check.
+- **benchmark:** `eLife_984` and `biorxiv-10k-test-2000` match `*.xml`. Their pattern was `*.nxml`,
+  so their downloads matched no articles.
+- **benchmark:** the Hugging Face token is loaded with the package's `.env` loader. It searches the
+  current directory, its parents and `~/.config/pyeuropepmc/`, and leaves set variables as they are.
+
+- **fulltext:** `ImageFetcher.download_assets()` names each file after the URL's `fileName` query
+  parameter. Europe PMC asset URLs share one path, so every file of an article was saved as
+  `fulltextRepo`, each replacing the one before.
+
 ### Added
 
+- **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
+  or investigator, and `get_publications()` returns the articles linked to an award. See
+  [GrantsClient](docs/api/grants-client.md).
+- **search:** `biorxiv` and `medrxiv` sources for `UnifiedSearch` (`BioRxivClient`, `MedRxivClient`). The
+  bioRxiv API has no keyword search, so they filter title and abstract of the preprints in a date
+  window (last 30 days by default, `date_from`/`date_to`), newest first and at most 600 records per
+  search; a DOI query is looked up directly.
+- **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
+  (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
+  `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
+- **search:** `SearchClient.export_stream()` writes all results of a query to JSONL or CSV one page
+  at a time, with a fixed field list and optional deduplication by source and ID.
+  `SearchClient.iter_pages()` yields the pages, and `pyeuropepmc.utils.export_pages()` writes any
+  iterable of record lists.
+- **annotations:** `AnnotationsClient.get_annotations_batch()` retrieves the text-mining annotations
+  for a list of PMIDs or PMCIDs, 8 per request, grouped by article ID.
+- **article:** `ArticleClient.get_article_details_batch()` takes PMIDs, PMCIDs and DOIs, asks Europe
+  PMC for them in groups of 50 and returns one item per input, in input order, with a status of
+  `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
+  offline example in `examples/03-article-client/02-batch-metadata.py`.
 - **search:** `UnifiedSearch.search(diagnostics=True)` adds `provenance` to every merged record, a
   `{"source", "source_id"}` for each input record merged into it, and `successful_sources` and
   `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
   merged by title similarity alone. Without `diagnostics` the result is unchanged.
+- **citations:** `CitationWalker.walk_graph()` returns a `CitationGraph` with nodes, directed citing
+  to cited edges, depths, merged duplicate IDs and the requests that failed. `to_json()` and
+  `to_graphml()` export it for network tools.
+- **zotero:** `ZoteroClient` can be imported from `pyeuropepmc`. The import works without the
+  `zotero` extra; creating a client then raises `ImportError`. New
+  [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
+  `examples/12-zotero/`.
+- **fulltext:** `FullTextClient.download_supplementary_files()` and `download_supplementary_file()`
+  save the supplementary files of an open-access article. The ZIP that Europe PMC serves is cached
+  and unpacked with a size cap, and member paths are reduced to file names. `clear_cache()` and the
+  cache statistics now include the `zip` folder.
+- **search:** `IdentifierResolver` looks up a DOI, PMID, PMCID or arXiv id in Europe PMC or arXiv and returns the
+  record's identifiers and the source that answered, with separate `resolved`, `ambiguous`, `unresolved` and
+  `failed` outcomes. `ArticleClient`, `FullTextClient` and `UnifiedSearch` offer it as `resolve_identifier()`.
+
+### Security
+
+- **benchmark:** a downloaded tar archive is refused with `ValidationError`, before anything is
+  extracted, if a member or link target would leave the dataset directory or is a special file.
+  Extraction uses the `tarfile` `data` filter where Python provides it.
+- **fulltext:** `MathMLConverter.to_html()` HTML-escapes the LaTeX it puts into the fragment.
+  `to_svg()` compiles LaTeX built from the presentation MathML only: TeX annotations are ignored,
+  document text is escaped and `latex` runs with `-no-shell-escape`.
+- **fulltext:** `to_markdown()` puts a code listing's `language` after the fence only when it is a
+  plain name. Any other value is left out.
+- **fulltext:** `ImageFetcher.download_assets()` downloads only `http`/`https` URLs on Europe PMC
+  hosts (`europepmc.org`, `www.europepmc.org`, `www.ebi.ac.uk`), checks every redirect the same way
+  and skips other URIs. Path separators in the local file name are replaced, so the file stays in
+  `download_dir`. Downloads now time out after 60 seconds.
+- **mcp:** `fulltext_index_query` accepts an `index_path` only inside the server's `~/.pyeuropepmc`
+  directory (after resolving `..` and symlinks) or `:memory:`; other paths are refused. Move an
+  index kept elsewhere into that directory to query it through the server. `FullTextIndex` in
+  Python still takes any path.
+- **ui:** the review UI refuses requests addressed to a host name other than `127.0.0.1`,
+  `localhost` or `::1`. `pyeuropepmc claim serve --host <other address>` lifts the check; if you run
+  `create_app()` behind your own server, set `app.config["UI_ALLOWED_HOSTS"]`.
+- **ui:** request bodies are limited to 256 KiB and the input text to 50,000 characters, at most two
+  workflows run at once (HTTP 429 otherwise), only the newest 100 workflows are kept, and a body
+  that is not a JSON object with a text string gets HTTP 400.
+- **ui:** the BibTeX download TeX-escapes text fields and percent-encodes unbalanced braces.
+- **mcp, export:** CSV from `export_papers`, `to_csv()` and `export_results(format="csv")` prefixes
+  an apostrophe to text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, so a
+  spreadsheet shows it instead of evaluating it (plain numbers are unchanged). Excel output stores
+  such text as text, without the apostrophe.
+- **mcp:** record and article text is Markdown-escaped in `export_papers` tables (DOIs stay as they
+  are), in the `markdown` format of `get_paper_fulltext` and its batch form, and in the title of the
+  `epmc://paper/{pmcid}` resource. Code blocks in that full text are now fenced.
+- **fulltext:** the default file cache (`pyeuropepmc_cache` in the system temporary directory) is
+  now created for the current user only (mode 0700), and an existing one of yours is closed to
+  other users. Files and folders in it that belong to another user are not read. If the directory
+  itself belongs to another user, `FullTextClient` warns and runs without a file cache; pass
+  `cache_dir=` to choose another. A `cache_dir` you pass is used as before.
+- **fulltext:** the Unpaywall PDF and XML fallbacks request only http(s) links to public
+  addresses, check every redirect the same way and follow at most five. Unpaywall XML larger than
+  100 MiB is refused. A host that only a proxy can resolve is refused too.
+- **cache:** the disk (L2) layer unpickles what it reads, so it now checks its directory first.
+  It is not opened, and `CacheBackend` warns and uses the memory layer only, if the directory or
+  something directly in it belongs to another user (root excepted), or if everyone can write to a
+  `cache_dir` you pass. The default directory, `pyeuropepmc_cache` in the system temporary
+  directory, is also closed to other users (mode 0700); its entries are kept. A cache that
+  several accounts shared on purpose no longer uses the disk layer. Not checked on Windows.
+- **cli:** a `.env` file found in the current directory or a parent sets only known API keys,
+  contact e-mails and a few options. `OPENAI_BASE_URL`, proxy and CA-bundle variables, the
+  `PYEUROPEPMC_MCP_*` server settings and any other name are ignored with a warning. Set them in
+  the environment or in `~/.config/pyeuropepmc/.env`, which may set any variable as before.
+- **ui:** `pyeuropepmc claim serve` and `python -m pyeuropepmc.ui.app` no longer let Flask load
+  `.env` or `.flaskenv` files. Both read `.env` with the rules above.
+
+### Changed
+
+- **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at
+  startup. Importing `pyeuropepmc.mcp.server` with all extras installed takes 0.89 s and 71 MB
+  instead of 1.61 s and 113 MB (`benchmarks/benchmark_mcp_startup.py`, one Linux server).
+
+- **article:** the batch identifier helpers moved from `pyeuropepmc.mcp` to
+  `pyeuropepmc.features.literature`, so `ArticleClient` no longer imports the MCP package.
+
+### Documentation
+
+- API reference pages for `AnnotationsClient`, `UnifiedSearch`, `PaperEnricher`, the bibliography
+  module and the agentic integrations. The annotations skill card shows the current `page_size`
+  default (8) and an entity type the API accepts.
 
 ### Fixed
 
