@@ -2,7 +2,7 @@
 
 The round trip compares graphs: tests/fixtures/rdf_mapping holds the record,
 the mapping and the expected triples. ``prov:generatedAtTime`` is left out
-because it is the wall clock for some linked entities (see the xfail below).
+because it is the wall clock.
 """
 
 from __future__ import annotations
@@ -239,9 +239,6 @@ class TestKnownMetadataLoss:
         reference = ReferenceEntity(doi="10.1/x", journal="Journal of Tests")
         assert "Journal of Tests" in self._literals(reference)
 
-    @pytest.mark.xfail(
-        strict=True, reason="attribute relationships are mapped twice and row URIs are random"
-    )
     def test_each_table_row_is_written_once(self):
         g = Graph()
         table = TableEntity(table_label="Table 1", rows=[TableRowEntity(cells=["a"])])
@@ -254,9 +251,6 @@ class TestKnownMetadataLoss:
         mapper = RDFMapper()
         assert mapper._generate_entity_uri(row) == mapper._generate_entity_uri(row)
 
-    @pytest.mark.xfail(
-        strict=True, reason="extraction_info is not passed to entities linked by attribute"
-    )
     def test_extraction_timestamp_applies_to_linked_entities(self, mapper):
         g = _record_graph(mapper)
         assert len({str(o) for o in g.objects(predicate=PROV.generatedAtTime)}) == 1

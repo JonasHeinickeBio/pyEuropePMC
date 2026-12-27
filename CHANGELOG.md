@@ -71,6 +71,9 @@ All notable changes to PyEuropePMC are documented here.
 - **fulltext:** `download_fulltext_batch_parallel()` no longer reassigns the client's `session` from its
   worker threads. Workers could send requests through each other's sessions, and the client could be
   left holding a closed worker session after the batch.
+- **mappers:** `to_rdf()` maps each relationship once, so related entities get the caller's
+  `extraction_info` in their provenance. They used to get the default method and the current time.
+  `RDFMapper.map_fields()` no longer adds relationship triples; call `map_relationships()` for those.
 
 ### Added
 
