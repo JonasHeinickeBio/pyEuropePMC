@@ -46,7 +46,7 @@ These classes also accept `cache_config` and then cache their HTTP responses, bu
 | `ttl` | `int` | `86400` | Seconds an entry stays valid after it is stored. See [Expiry](#expiry). |
 | `size_limit_mb` | `int` | `500` | Capacity of the in-memory layer, as an entry count of `min(size_limit_mb * 1024, 10000)`. Must be 1 or more. |
 | `enable_l2` | `bool` | `False` | Adds a disk layer (diskcache) in `cache_dir`. See [Memory and disk layers](#memory-and-disk-layers). |
-| `cache_dir` | `Path`, `str` or `None` | `None` | Directory of the disk layer. `None` means `<system temp dir>/pyeuropepmc_cache`. Only used with `enable_l2=True`. |
+| `cache_dir` | `Path`, `str` or `None` | `None` | Directory of the disk layer. `None` means `<system temp dir>/pyeuropepmc_cache`, kept private to the current user. Only used with `enable_l2=True`. Values are unpickled, so the layer is not opened for a directory with another user's files or one everyone can write to: see the [caching reference](../../advanced/caching.md#disk-layer-l2). |
 | `l2_size_limit_mb` | `int` | `5000` | Size limit of the disk layer in megabytes. |
 
 `ttl_by_type` does not change how the clients cache, because no client passes a `data_type`; `eviction_policy` sets how the disk layer evicts entries once it is full; `namespace_version` only changes the key strings. All three are described in the [CacheConfig reference](../../advanced/caching.md#cacheconfig-reference).

@@ -218,6 +218,25 @@ class TestPmidForCitation:
         pmid = client.pmid_for_citation(author="Smith", year=2022, journal="J Gene Edit")
         assert pmid == "12345678"
 
+    def test_request_follows_ecitmatch_format(self):
+        client = PubMedClient()
+        client.session.post = MagicMock(
+            return_value=self._mock_response("science|1987|235|182|palmenberg ac||3026048")
+        )
+        pmid = client.pmid_for_citation(
+            author="palmenberg ac",
+            year=1987,
+            journal="science",
+            volume="235",
+            first_page="182",
+            title="Sequence",
+        )
+        assert pmid == "3026048"
+        args, kwargs = client.session.post.call_args
+        assert args[0].endswith("/ecitmatch.cgi")
+        assert kwargs["params"] == {"db": "pubmed", "retmode": "xml"}
+        assert kwargs["data"] == {"bdata": "science|1987|235|182|palmenberg ac||"}
+
     def test_not_found(self):
         client = PubMedClient()
         client.session.post = MagicMock(return_value=self._mock_response("NOT_FOUND"))
@@ -261,4 +280,4 @@ class TestPmidForCitation:
         client.session.post = MagicMock(return_value=self._mock_response("NOT_FOUND"))
         assert client.pmid_for_citation() is None
         _, kwargs = client.session.post.call_args
-        assert kwargs["data"]["cit"] == "|||||"
+        assert kwargs["data"] == {"bdata": "||||||"}
