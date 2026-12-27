@@ -130,6 +130,10 @@ All notable changes to PyEuropePMC are documented here.
 - **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
   (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
   `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
+- **search:** `SearchClient.export_stream()` writes all results of a query to JSONL or CSV one page
+  at a time, with a fixed field list and optional deduplication by source and ID.
+  `SearchClient.iter_pages()` yields the pages, and `pyeuropepmc.utils.export_pages()` writes any
+  iterable of record lists.
 
 ### Security
 
