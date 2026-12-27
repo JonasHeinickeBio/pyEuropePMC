@@ -121,6 +121,9 @@ All notable changes to PyEuropePMC are documented here.
 - **benchmark:** a downloaded tar archive is refused with `ValidationError`, before anything is
   extracted, if a member or link target would leave the dataset directory or is a special file.
   Extraction uses the `tarfile` `data` filter where Python provides it.
+- **fulltext:** `MathMLConverter.to_html()` HTML-escapes the LaTeX it puts into the fragment.
+  `to_svg()` compiles LaTeX built from the presentation MathML only: TeX annotations are ignored,
+  document text is escaped and `latex` runs with `-no-shell-escape`.
 
 ### Changed
 
