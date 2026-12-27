@@ -20,6 +20,11 @@ All notable changes to PyEuropePMC are documented here.
 - **mappers:** `RDFMapper.serialize_graph()` returns JSON-LD for a `Dataset` when `format="json-ld"` is
   requested; it returned TriG. `RMLRDFizer.entities_to_rdf()` passes booleans to the RML mapping as
   `true`/`false`; `True`/`False` are not valid `xsd:boolean` values.
+- **builders:** `build_paper_entities()` no longer raises `ValueError` or `TypeError` on a year that is
+  not a plain number. A reference year such as `2020a` gives 2020; `in press`, or a missing or empty
+  `pubYear` in the search record, gives no year.
+- **fulltext:** a failure in `get_full_text_sections_structured()` reports its cause. The message was
+  "Content cannot be None or empty".
 
 ## [4.8.2] - 2026-12-16
 
