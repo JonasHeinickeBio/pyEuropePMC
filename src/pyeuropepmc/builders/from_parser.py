@@ -2,6 +2,7 @@
 Builder functions to convert FullTextXMLParser outputs to entity models.
 """
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from pyeuropepmc.models import (
@@ -20,6 +21,12 @@ if TYPE_CHECKING:
     from pyeuropepmc.features.fulltext.fulltext_parser import FullTextXMLParser
 
 __all__ = ["build_paper_entities"]
+
+
+def _to_year(value: Any) -> int | None:
+    """The leading digits of a year such as ``2020a``; ``None`` for ``in press``."""
+    match = re.match(r"\s*(\d+)", str(value))
+    return int(match.group(1)) if match else None
 
 
 def _create_grant_entities(funding_data: list[dict[str, Any]] | None) -> list[GrantEntity] | None:
@@ -235,7 +242,7 @@ def build_paper_entities(
             "has_tm_accession_numbers": search_data.get("hasTMAccessionNumbers") == "Y",
             "first_index_date": search_data.get("firstIndexDate"),
             "first_publication_date": search_data.get("firstPublicationDate"),
-            "publication_year": int(search_data["pubYear"]) if "pubYear" in search_data else None,
+            "publication_year": _to_year(search_data.get("pubYear")),
         }
         paper.merge_from_source(search_paper_data, "europe_pmc_search")
 
@@ -292,11 +299,10 @@ def build_paper_entities(
     # Build ReferenceEntity list
     references = []
     for ref_data in parser.extract_references():
-        year = ref_data.get("year")
         reference = ReferenceEntity(
             title=ref_data.get("title"),
             journal=ref_data.get("source"),
-            publication_year=int(year) if year is not None else None,
+            publication_year=_to_year(ref_data.get("year")),
             volume=ref_data.get("volume"),
             pages=ref_data.get("pages"),
             doi=ref_data.get("doi"),

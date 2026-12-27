@@ -19,7 +19,6 @@ failure entirely.
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 import csv
 import io
 import json
@@ -28,31 +27,10 @@ import re
 import sys
 from urllib.parse import urlparse
 
-from mcp import ClientSession
-from mcp.client.stdio import StdioServerParameters, stdio_client
-from mcp_wire import hint, is_error, schema_of, structured, wire
+from mcp_wire import _server_session, hint, is_error, schema_of, structured, wire
 import pytest
 
 pytestmark = [pytest.mark.slow, pytest.mark.integration, pytest.mark.e2e]
-
-
-@asynccontextmanager
-async def _server_session(*, drop_env: tuple[str, ...] = ()):
-    """Spawn the real server subprocess and yield an initialized (session, InitializeResult).
-
-    ``drop_env`` names variables the subprocess must not inherit.
-    """
-    # stdio_client only forwards a short allow-list of variables by default. Hand over the
-    # whole environment so the subprocess imports the same pyeuropepmc as the test
-    # (PYTHONPATH, a worktree checkout) rather than whichever install is first on its path.
-    params = StdioServerParameters(
-        command=sys.executable,
-        args=["-m", "pyeuropepmc.mcp.server"],
-        env={k: v for k, v in os.environ.items() if k not in drop_env},
-    )
-    async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
-        init_result = await client.initialize()
-        yield client, init_result
 
 
 class TestMCPProtocol:

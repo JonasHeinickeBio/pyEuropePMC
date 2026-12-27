@@ -12,7 +12,8 @@ from pyeuropepmc import FullTextXMLParser
 def main():
     """Run schema coverage analysis on a sample XML file."""
     # Load sample XML file
-    xml_path = Path(__file__).parent.parent / "downloads" / "PMC3258128.xml"
+    repo_root = Path(__file__).resolve().parents[2]
+    xml_path = repo_root / "tests" / "fixtures" / "fulltext_downloads" / "PMC3258128.xml"
 
     if not xml_path.exists():
         print(f"❌ Sample XML file not found: {xml_path}")
@@ -25,7 +26,7 @@ def main():
 
     # Parse XML
     print(f"\n📄 Loading XML: {xml_path.name}")
-    with open(xml_path) as f:
+    with open(xml_path, encoding="utf-8") as f:
         xml_content = f.read()
 
     parser = FullTextXMLParser(xml_content)

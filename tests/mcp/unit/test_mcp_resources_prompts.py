@@ -109,6 +109,14 @@ class TestPaperResource:
         assert "Method text." in text and "| ALDH1 | 9q21 |" in text
         assert "Shown" not in text  # nothing was cut
 
+    def test_the_title_heading_is_escaped(self, paper, monkeypatch):
+        async def xml(pmcid):
+            return JATS.replace("A test article", "A &lt;b&gt; article")
+
+        monkeypatch.setattr(srv, "_fulltext_xml", xml)
+
+        assert _read("epmc://paper/PMC42")[0].startswith("# A \\<b\\> article\n\n")
+
     def test_a_bare_number_resolves_like_the_tool(self, paper):
         _read("epmc://paper/42")
         assert paper[-1]["pmcid"] == "PMC42"
