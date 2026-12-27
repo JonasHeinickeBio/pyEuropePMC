@@ -25,6 +25,10 @@ def root(tmp_path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(root / "home"))
     monkeypatch.chdir(root / "project")
     monkeypatch.setattr(env_loader, "_ENV_LOADED", False)
+    # A project .env sets allow-listed names only; test_env_loader_allowlist.py covers that.
+    monkeypatch.setattr(
+        env_loader, "_DIRECTORY_ENV_KEYS", env_loader._DIRECTORY_ENV_KEYS | {KEY, OTHER}
+    )
 
     # The parent walk goes up to "/", so hide any real .env above tmp_path.
     real_is_file = Path.is_file
@@ -186,7 +190,8 @@ def test_malformed_lines_are_skipped_and_valid_lines_still_load(root):
 
 
 def test_export_prefix_becomes_part_of_the_name(root):
-    write_env(root / "project", f"export {KEY}=value\n")
+    # Read from the user file: a project file ignores the name "export KEY".
+    write_env(config_dir(root), f"export {KEY}=value\n")
 
     env_loader.load_env()
 

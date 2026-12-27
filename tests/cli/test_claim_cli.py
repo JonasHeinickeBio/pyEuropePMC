@@ -315,7 +315,7 @@ def test_serve_runs_the_app(monkeypatch, args, host, port, debug):
     result = _invoke("serve", *args)
 
     assert result.exit_code == 0, result.output
-    web_app.run.assert_called_once_with(host=host, port=port, debug=debug)
+    web_app.run.assert_called_once_with(host=host, port=port, debug=debug, load_dotenv=False)
     assert f"http://{host}:{port}" in result.stdout
 
 
