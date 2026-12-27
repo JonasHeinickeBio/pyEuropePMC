@@ -31,6 +31,10 @@ All notable changes to PyEuropePMC are documented here.
 - **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
   or investigator, and `get_publications()` returns the articles linked to an award. See
   [GrantsClient](docs/api/grants-client.md).
+- **search:** `biorxiv` and `medrxiv` sources for `UnifiedSearch` (`BioRxivClient`, `MedRxivClient`). The
+  bioRxiv API has no keyword search, so they filter title and abstract of the preprints in a date
+  window (last 30 days by default, `date_from`/`date_to`), newest first and at most 600 records per
+  search; a DOI query is looked up directly.
 
 ## [4.8.2] - 2026-12-16
 
