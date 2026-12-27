@@ -147,6 +147,11 @@ All notable changes to PyEuropePMC are documented here.
   logged request parameters and request error messages. The `backoff` logger no longer repeats the
   client's own retry messages.
 
+- **ui:** the RIS download of the review UI holds one record with its title for each entry. Writing
+  a review with `bibliography_format="ris"` used to fail with `AttributeError`.
+- **bibliography:** `CitationConverter.to_ris()` replaces line breaks inside values with spaces and
+  keeps the `url` of a `BibEntry`.
+
 ### Added
 
 - **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
