@@ -7,8 +7,8 @@ from Europe PMC, including PDF, XML, and HTML formats.
 
 import bisect
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import contextmanager, suppress
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from contextlib import contextmanager, nullcontext, suppress
 from functools import partial
 import gzip
 import hashlib
@@ -20,7 +20,6 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
-import threading
 from threading import Lock, local
 import time
 from typing import IO, Any, TypedDict
@@ -3749,7 +3748,7 @@ class FullTextClient(BaseAPIClient):
         report.overall_status = "failed"
         return report
 
-    def download_fulltext_batch_parallel(  # noqa: C901
+    def download_fulltext_batch_parallel(
         self,
         pmcids: list[str],
         format_type: str = "pdf",
@@ -3841,24 +3840,6 @@ class FullTextClient(BaseAPIClient):
             i: RateLimiter(worker_id=i, max_requests_per_second=1.0) for i in range(max_workers)
         }
 
-        # Initialize locks for thread-safe updates
-        stats_lock = Lock()
-        progress_lock = Lock()
-        session_registry_lock = Lock()
-        session_registry: dict[tuple[int, int], Session] = {}
-
-        # Track errors for early termination
-        error_occurred = False
-
-        # Thread-local storage for worker sessions
-        thread_local = local()
-
-        def get_thread_key() -> tuple[int, int]:
-            """Get a unique key combining worker_id and thread_id."""
-            return (thread_id_counter[0], threading.get_ident())
-
-        thread_id_counter: list[int] = [0]
-
         # Initialize statistics tracking
         self.download_stats = {
             "total_items": len(pmcids),
@@ -3883,206 +3864,212 @@ class FullTextClient(BaseAPIClient):
         progress_info = ProgressInfo(total_items=len(pmcids), format_type=format_type)
         progress_info.start_time = time.time()
 
-        def get_worker_session(worker_id: int) -> Session:
-            """Get or create a thread-local session for the current worker."""
-            thread_key = get_thread_key()
-            if not hasattr(thread_local, "session") or thread_local.session is None:
+        stats_lock = Lock()
+
+        with self._worker_sessions() as get_session:
+
+            def worker_download(args: tuple[int, str]) -> tuple[str, Path | None, dict[str, Any]]:
+                worker_id, pmcid = args
+                return self._download_batch_item(
+                    pmcid,
+                    worker_id,
+                    format_type,
+                    output_dir,
+                    skip_errors,
+                    rate_limiters[worker_id],
+                    get_session,
+                    stats_lock,
+                )
+
+            # Use ThreadPoolExecutor for parallel downloads
+            with (
+                ThreadPoolExecutor(max_workers=max_workers) as executor,
+                tqdm(
+                    total=len(pmcids),
+                    desc=f"Parallel Download ( Workers: {max_workers} )",
+                    unit="item",
+                    dynamic_ncols=True,
+                )
+                if show_progress
+                else nullcontext() as pbar,
+            ):
+                futures = {
+                    executor.submit(worker_download, (i % max_workers, pmcid)): (i, pmcid)
+                    for i, pmcid in enumerate(pmcids)
+                }
+                self._collect_batch_results(futures, results, progress_info, skip_errors, pbar)
+
+        self._finalize_batch_stats(len(pmcids), max_workers, progress_info.start_time)
+
+        self.logger.info(
+            f"Parallel batch download completed: "
+            f"{progress_info.successful_downloads} successful, "
+            f"{progress_info.failed_downloads} failed, "
+            f"avg speed: {self.download_stats['avg_speed']:.2f} items/s"
+        )
+
+        return results
+
+    @contextmanager
+    def _worker_sessions(self) -> Iterator[Callable[[], Session]]:
+        """Yield a getter for the calling thread's session; close all of them on exit."""
+        thread_local = local()
+        registry_lock = Lock()
+        sessions: list[Session] = []
+
+        def get_session() -> Session:
+            if not hasattr(thread_local, "session"):
                 new_session = Session()
                 new_session.headers.update({"User-Agent": get_user_agent()})
                 thread_local.session = new_session
-                with session_registry_lock:
-                    session_registry[thread_key] = new_session
+                with registry_lock:
+                    sessions.append(new_session)
             thread_session: Session = thread_local.session
             return thread_session
 
-        def cleanup_sessions() -> None:
-            """Close all sessions in the registry."""
-            with session_registry_lock:
-                for session in session_registry.values():
+        try:
+            yield get_session
+        finally:
+            with registry_lock:
+                for session in sessions:
                     with suppress(Exception):
                         session.close()
-                session_registry.clear()
+
+    def _download_batch_item(
+        self,
+        pmcid: str,
+        worker_id: int,
+        format_type: str,
+        output_dir: Path,
+        skip_errors: bool,
+        rate_limiter: RateLimiter,
+        get_session: Callable[[], Session],
+        stats_lock: Lock,
+    ) -> tuple[str, Path | None, dict[str, Any]]:
+        """Download one item of a parallel batch in a worker thread and count it."""
+        worker_start = time.time()
 
         try:
+            # Validate and download using thread-local session
+            normalized_pmcid = self._validate_pmcid(pmcid)
 
-            def worker_download(args: tuple[int, str]) -> tuple[str, Path | None, dict[str, Any]]:
-                """Worker function to download a single item."""
-                worker_id, pmcid = args
-                rate_limiter = rate_limiters[worker_id]
-                worker_start = time.time()
-                result = None
-                error_info = None
+            # Each worker thread has its own session
+            session = get_session()
 
-                try:
-                    # Validate and download using thread-local session
-                    normalized_pmcid = self._validate_pmcid(pmcid)
+            try:
+                result = self._download_format_with_session(
+                    pmcid, normalized_pmcid, format_type, output_dir, session, rate_limiter
+                )
+            except FullTextError:
+                raise
+            except Exception as e:
+                raise FullTextError(ErrorCodes.FULL001, context={"error": str(e)}) from e
 
-                    # Each worker thread has its own session
-                    session = get_worker_session(worker_id)
+        except FullTextError as e:
+            worker_time = time.time() - worker_start
+            self._update_worker_stats(stats_lock, worker_id, worker_time, None, False)
 
-                    try:
-                        if format_type == "pdf":
-                            output_path = output_dir / f"PMC{normalized_pmcid}.pdf"
-                            result = self._download_pdf_with_session(
-                                pmcid, output_path, session, rate_limiter
-                            )
-                        elif format_type == "xml":
-                            output_path = output_dir / f"PMC{normalized_pmcid}.xml"
-                            result = self._download_xml_with_session(
-                                pmcid, output_path, session, rate_limiter
-                            )
-                        elif format_type == "html":
-                            output_path = output_dir / f"PMC{normalized_pmcid}.html"
-                            result = self._download_html_with_session(
-                                pmcid, output_path, session, rate_limiter
-                            )
-                        else:
-                            raise FullTextError(ErrorCodes.FULL010, format_type=format_type)
-                    except FullTextError:
-                        raise
-                    except Exception as e:
-                        raise FullTextError(ErrorCodes.FULL001, context={"error": str(e)}) from e
+            error_info = {"worker_id": worker_id, "elapsed": worker_time, "error": str(e)}
+            if not skip_errors:
+                raise
+            return pmcid, None, error_info
 
-                except FullTextError as e:
-                    worker_time = time.time() - worker_start
-                    with stats_lock:
-                        self.download_stats["worker_stats"][worker_id]["requests"] += 1
-                        self.download_stats["worker_stats"][worker_id]["time_spent"] += worker_time
-                        self.download_stats["worker_stats"][worker_id]["failures"] += 1
+        worker_time = time.time() - worker_start
+        self._update_worker_stats(stats_lock, worker_id, worker_time, result, True)
 
-                    error_info = {"worker_id": worker_id, "elapsed": worker_time, "error": str(e)}
-                    if not skip_errors:
-                        raise
-                    return pmcid, None, error_info
+        file_size = result.stat().st_size if result else 0
+        result_dict = {
+            "worker_id": worker_id,
+            "elapsed": worker_time,
+            "file_size": file_size,
+        }
+        return pmcid, result, result_dict
 
-                worker_time = time.time() - worker_start
-                with stats_lock:
-                    self.download_stats["worker_stats"][worker_id]["requests"] += 1
-                    self.download_stats["worker_stats"][worker_id]["time_spent"] += worker_time
-                    if result:
-                        self.download_stats["worker_stats"][worker_id]["successes"] += 1
-                    else:
-                        self.download_stats["worker_stats"][worker_id]["failures"] += 1
+    def _download_format_with_session(
+        self,
+        pmcid: str,
+        normalized_pmcid: str,
+        format_type: str,
+        output_dir: Path,
+        session: Session,
+        rate_limiter: RateLimiter,
+    ) -> Path | None:
+        """Call the session download method that matches ``format_type``."""
+        if format_type == "pdf":
+            download = self._download_pdf_with_session
+        elif format_type == "xml":
+            download = self._download_xml_with_session
+        elif format_type == "html":
+            download = self._download_html_with_session
+        else:
+            raise FullTextError(ErrorCodes.FULL010, format_type=format_type)
+        output_path = output_dir / f"PMC{normalized_pmcid}.{format_type}"
+        return download(pmcid, output_path, session, rate_limiter)
 
-                file_size = result.stat().st_size if result else 0
-                result_dict = {
-                    "worker_id": worker_id,
-                    "elapsed": worker_time,
-                    "file_size": file_size,
-                }
-                return pmcid, result, result_dict
+    def _collect_batch_results(
+        self,
+        futures: dict[Future[tuple[str, Path | None, dict[str, Any]]], tuple[int, str]],
+        results: dict[str, Path | None],
+        progress_info: ProgressInfo,
+        skip_errors: bool,
+        pbar: "tqdm[Any] | None",
+    ) -> None:
+        """Fill ``results`` and ``progress_info`` as the futures of a parallel batch complete.
 
-            # Use ThreadPoolExecutor for parallel downloads
-            with ThreadPoolExecutor(max_workers=max_workers) as executor:
-                if show_progress:
-                    with tqdm(
-                        total=len(pmcids),
-                        desc=f"Parallel Download ( Workers: {max_workers} )",
-                        unit="item",
-                        dynamic_ncols=True,
-                    ) as pbar:
-                        futures = {
-                            executor.submit(worker_download, (i % max_workers, pmcid)): (i, pmcid)
-                            for i, pmcid in enumerate(pmcids)
-                        }
+        After the first future that raises, the remaining ones are left out if
+        ``skip_errors`` is True; otherwise the exception is re-raised.
+        """
+        error_occurred = False
 
-                        for future in as_completed(futures):
-                            if skip_errors and error_occurred:
-                                continue
+        for future in as_completed(futures):
+            if skip_errors and error_occurred:
+                continue
 
-                            i, pmcid = futures[future]
-                            try:
-                                worker_pmcid, result, stats = future.result()
-                                with progress_lock:
-                                    if result:
-                                        progress_info.successful_downloads += 1
-                                        if result.exists():
-                                            size = result.stat().st_size
-                                            progress_info.total_downloaded_bytes += size
-                                    else:
-                                        progress_info.failed_downloads += 1
-
-                                progress_info.current_item = i + 1
-                                progress_info.current_pmcid = worker_pmcid
-                                results[worker_pmcid] = result
-
-                                pbar.update(1)
-                                pbar.set_postfix(
-                                    {
-                                        "worker": stats["worker_id"],
-                                        "success": progress_info.successful_downloads,
-                                        "failed": progress_info.failed_downloads,
-                                        "speed": f"{progress_info.completion_rate:.2f} items/s",
-                                    }
-                                )
-
-                            except Exception as e:
-                                _, pmcid_from_future = futures[future]
-                                worker_id = futures[future][0]
-                                self.logger.error(
-                                    f"Worker {worker_id} error for {pmcid_from_future}: {e}"
-                                )
-                                error_occurred = True
-                                with progress_lock:
-                                    progress_info.failed_downloads += 1
-                                    ws = self.download_stats["worker_stats"]
-                                    if isinstance(ws, dict) and worker_id in ws:
-                                        ws[worker_id]["failures"] += 1
-                                results[pmcid_from_future] = None
-                                if not skip_errors:
-                                    raise
-
+            i, pmcid = futures[future]
+            try:
+                worker_pmcid, result, stats = future.result()
+                if result:
+                    progress_info.successful_downloads += 1
+                    if result.exists():
+                        progress_info.total_downloaded_bytes += result.stat().st_size
                 else:
-                    futures = {
-                        executor.submit(worker_download, (i % max_workers, pmcid)): (i, pmcid)
-                        for i, pmcid in enumerate(pmcids)
-                    }
+                    progress_info.failed_downloads += 1
 
-                    for future in as_completed(futures):
-                        if skip_errors and error_occurred:
-                            continue
+                progress_info.current_item = i + 1
+                progress_info.current_pmcid = worker_pmcid
+                results[worker_pmcid] = result
 
-                        i, pmcid = futures[future]
-                        try:
-                            worker_pmcid, result, stats = future.result()
-                            with progress_lock:
-                                if result:
-                                    progress_info.successful_downloads += 1
-                                    if result.exists():
-                                        progress_info.total_downloaded_bytes += (
-                                            result.stat().st_size
-                                        )
-                                else:
-                                    progress_info.failed_downloads += 1
+                if pbar is not None:
+                    pbar.update(1)
+                    pbar.set_postfix(
+                        {
+                            "worker": stats["worker_id"],
+                            "success": progress_info.successful_downloads,
+                            "failed": progress_info.failed_downloads,
+                            "speed": f"{progress_info.completion_rate:.2f} items/s",
+                        }
+                    )
 
-                            progress_info.current_item = i + 1
-                            progress_info.current_pmcid = worker_pmcid
-                            results[worker_pmcid] = result
+            except Exception as e:
+                # ``i`` is the item's index, so this reaches worker_stats only for the
+                # first ``max_workers`` items
+                worker_id = i
+                self.logger.error(f"Worker {worker_id} error for {pmcid}: {e}")
+                error_occurred = True
+                progress_info.failed_downloads += 1
+                ws = self.download_stats["worker_stats"]
+                if isinstance(ws, dict) and worker_id in ws:
+                    ws[worker_id]["failures"] += 1
+                results[pmcid] = None
+                if not skip_errors:
+                    raise
 
-                        except Exception as e:
-                            _, pmcid_from_future = futures[future]
-                            worker_id = futures[future][0]
-                            self.logger.error(
-                                f"Worker {worker_id} error for {pmcid_from_future}: {e}"
-                            )
-                            error_occurred = True
-                            with progress_lock:
-                                progress_info.failed_downloads += 1
-                                ws = self.download_stats["worker_stats"]
-                                if isinstance(ws, dict) and worker_id in ws:
-                                    ws[worker_id]["failures"] += 1
-                            results[pmcid_from_future] = None
-                            if not skip_errors:
-                                raise
-
-        finally:
-            cleanup_sessions()
-
-        # Update global statistics
+    def _finalize_batch_stats(self, total_items: int, max_workers: int, start_time: float) -> None:
+        """Fill in the totals of ``download_stats`` once a parallel batch has finished."""
         self.download_stats["end_time"] = time.strftime("%Y-%m-%d %H:%M:%S")
-        self.download_stats["total_time_seconds"] = time.time() - progress_info.start_time
+        self.download_stats["total_time_seconds"] = time.time() - start_time
         total_time: float = self.download_stats["total_time_seconds"]
-        avg_speed: float = len(pmcids) / total_time if total_time > 0 else 0
+        avg_speed: float = total_items / total_time if total_time > 0 else 0
         self.download_stats["avg_speed"] = avg_speed
 
         global_stats: dict[str, int] = self.download_stats["global_stats"]
@@ -4094,22 +4081,8 @@ class FullTextClient(BaseAPIClient):
             global_stats["total_successes"] += worker_stat["successes"]
 
         total_successes = global_stats["total_successes"]
-        success_rate: float = total_successes / len(pmcids) if len(pmcids) > 0 else 0.0
+        success_rate: float = total_successes / total_items
         self.download_stats["success_rate"] = success_rate
-
-        self.logger.info(
-            f"Parallel batch download completed: "
-            f"{progress_info.successful_downloads} successful, "
-            f"{progress_info.failed_downloads} failed, "
-            f"avg speed: {self.download_stats['avg_speed']:.2f} items/s"
-        )
-
-        # Clean up thread-local sessions
-        if hasattr(thread_local, "session") and thread_local.session is not None:
-            with suppress(Exception):
-                thread_local.session.close()
-
-        return results
 
     def _update_worker_stats(
         self, lock: Lock, worker_id: int, worker_time: float, result: Path | None, is_success: bool

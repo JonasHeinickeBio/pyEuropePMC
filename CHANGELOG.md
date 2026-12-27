@@ -260,6 +260,8 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Changed
 
+- **fulltext:** `FullTextClient.download_fulltext_batch_parallel()` is split into private helper
+  methods. Its signature, results, statistics and log messages are unchanged.
 - **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at
   startup. Importing `pyeuropepmc.mcp.server` with all extras installed takes 0.89 s and 71 MB
   instead of 1.61 s and 113 MB (`benchmarks/benchmark_mcp_startup.py`, one Linux server).
