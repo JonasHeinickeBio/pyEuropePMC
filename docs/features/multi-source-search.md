@@ -17,7 +17,7 @@ for paper in results[:5]:
     print(paper.source, paper.publication_year, paper.title)
 ```
 
-`UnifiedSearch` is also exported as `pyeuropepmc.UnifiedSearch`.
+`UnifiedSearch` is also exported as `pyeuropepmc.UnifiedSearch`. The [API reference page](../api/unified-search.md) lists its members and errors.
 
 ## UnifiedSearch
 
