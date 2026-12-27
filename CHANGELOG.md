@@ -130,6 +130,10 @@ All notable changes to PyEuropePMC are documented here.
   hosts (`europepmc.org`, `www.europepmc.org`, `www.ebi.ac.uk`), checks every redirect the same way
   and skips other URIs. Path separators in the local file name are replaced, so the file stays in
   `download_dir`. Downloads now time out after 60 seconds.
+- **mcp:** `fulltext_index_query` accepts an `index_path` only inside the server's `~/.pyeuropepmc`
+  directory (after resolving `..` and symlinks) or `:memory:`; other paths are refused. Move an
+  index kept elsewhere into that directory to query it through the server. `FullTextIndex` in
+  Python still takes any path.
 
 ### Changed
 
