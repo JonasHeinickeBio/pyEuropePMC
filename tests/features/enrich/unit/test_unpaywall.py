@@ -150,3 +150,23 @@ class TestUnpaywallClient:
         # Check that email was passed as parameter
         call_args = mock_request.call_args
         assert call_args[1]["params"]["email"] == "test@example.com"
+
+    @patch.object(UnpaywallClient, "_make_request")
+    def test_null_location_lists_keep_the_record(self, mock_request):
+        mock_request.return_value = {
+            "is_oa": False,
+            "oa_locations": None,
+            "oa_locations_embargoed": None,
+        }
+        client = UnpaywallClient(email="test@example.com")
+        result = client.enrich("10.1234/a")
+        assert result is not None
+        assert result["oa_locations"] is None
+        assert result["oa_locations_embargoed"] is None
+
+    @patch.object(UnpaywallClient, "_make_request")
+    def test_doi_is_quoted_in_the_path(self, mock_request):
+        mock_request.return_value = None
+        client = UnpaywallClient(email="test@example.com")
+        client.enrich("10.1234/a#b?c")
+        assert mock_request.call_args.kwargs["endpoint"] == "10.1234/a%23b%3Fc"

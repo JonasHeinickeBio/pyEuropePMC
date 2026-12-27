@@ -16,6 +16,8 @@ import json
 import threading
 from typing import Any
 
+from pyeuropepmc.features.fulltext.utils.flat_blocks import code_fence, escape_markdown
+
 # Keys that repeat on every block and carry no content an agent can use.
 _DROP_KEYS = frozenset({"schema_version", "inlines", "target_id"})
 # The title is returned as metadata; as a section it would only repeat it.
@@ -134,11 +136,17 @@ def section_titles(sections: list[dict[str, Any]]) -> list[str]:
 
 
 def _cell(value: Any) -> str:
-    return str(value if value is not None else "").replace("|", "\\|").replace("\n", " ").strip()
+    """Article text on one line, escaped for Markdown."""
+    return escape_markdown(" ".join(str(value if value is not None else "").split()))
+
+
+def _lines(value: Any) -> str:
+    """Article text with its line breaks, each line escaped for Markdown."""
+    return "\n".join(escape_markdown(line) for line in str(value or "").splitlines())
 
 
 def _table_md(block: dict[str, Any]) -> str:
-    head = " ".join(p for p in (block.get("label"), block.get("caption")) if p)
+    head = _cell(" ".join(p for p in (block.get("label"), block.get("caption")) if p))
     lines = [f"**{head}**"] if head else []
     rows = [r for r in block.get("rows") or [] if isinstance(r, list)]
     if rows:
@@ -153,16 +161,21 @@ def _table_md(block: dict[str, Any]) -> str:
 def block_to_markdown(block: dict[str, Any]) -> str:
     kind = block.get("type")
     if kind == "heading":
-        return f"### {block.get('text', '')}"
+        return f"### {_cell(block.get('text'))}"
     if kind == "table":
         return _table_md(block)
     if kind == "figure":
-        head = ": ".join(p for p in (block.get("label"), block.get("caption")) if p)
+        head = _cell(": ".join(p for p in (block.get("label"), block.get("caption")) if p))
         return f"*{head}*" if head else ""
     if kind == "list":
         items = block.get("items") or []
-        return "\n".join(f"- {i.get('text', '') if isinstance(i, dict) else i}" for i in items)
-    return str(block.get("text") or "")
+        return "\n".join(
+            f"- {_cell(i.get('text', '') if isinstance(i, dict) else i)}" for i in items
+        )
+    if kind == "code" and block.get("text"):
+        fence = code_fence(str(block["text"]))
+        return f"{fence}\n{block['text']}\n{fence}"
+    return _lines(block.get("text"))
 
 
 def render_units(sections: list[dict[str, Any]], fmt: str) -> list[tuple[int, int | None, str]]:
@@ -176,7 +189,7 @@ def render_units(sections: list[dict[str, Any]], fmt: str) -> list[tuple[int, in
     for si, section in enumerate(sections):
         if fmt == "markdown":
             hashes = "#" * min(2 + _depth(section), 6)
-            units.append((si, None, f"{hashes} {section.get('title', '')}"))
+            units.append((si, None, f"{hashes} {_cell(section.get('title'))}"))
         for bi, block in enumerate(section.get("content") or []):
             if fmt == "markdown":
                 text = block_to_markdown(block)
