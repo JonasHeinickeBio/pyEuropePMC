@@ -468,19 +468,59 @@ def _title_similarity(t1: str, t2: str) -> float:
     lacks, the similarity is penalised to avoid merging salami-sliced
     publications.
     """
-    n1 = _normalize_title_for_compare(t1)
-    n2 = _normalize_title_for_compare(t2)
+    return _penalised_ratio(
+        _normalize_title_for_compare(t1),
+        _normalize_title_for_compare(t2),
+        _has_part_marker(t1) != _has_part_marker(t2),
+    )
 
+
+def _penalised_ratio(n1: str, n2: str, part_marker_differs: bool) -> float:
+    """``_title_similarity`` for titles that are already normalised."""
     base_sim = SequenceMatcher(None, n1, n2).ratio()
 
-    # Penalise if one has a part marker and the other doesn't
-    p1 = _has_part_marker(t1)
-    p2 = _has_part_marker(t2)
-    if p1 != p2 and base_sim >= 0.80:
-        # Only one has a part marker — likely different parts
+    # Only one has a part marker — likely different parts
+    if part_marker_differs and base_sim >= 0.80:
         base_sim *= 0.85
 
     return base_sim
+
+
+def _char_bits(text: str, positions: dict[tuple[str, int], int]) -> int:
+    """Encode the characters of *text*, with repeats, as one bit each.
+
+    ``(a & b).bit_count()`` is then the number of characters two strings share,
+    the match count behind ``SequenceMatcher.quick_ratio()``.
+    """
+    seen: dict[str, int] = {}
+    bits = 0
+    for char in text:
+        nth = seen.get(char, 0)
+        seen[char] = nth + 1
+        bits |= 1 << positions.setdefault((char, nth), len(positions))
+    return bits
+
+
+def _char_masks(text: str) -> dict[str, int]:
+    """Map each character of *text* to the bit mask of its positions."""
+    masks: dict[str, int] = {}
+    for i, char in enumerate(text):
+        masks[char] = masks.get(char, 0) | (1 << i)
+    return masks
+
+
+def _lcs_length(masks: dict[str, int], length: int, other: str) -> int:
+    """Longest common subsequence of a string (as *masks*) and *other*.
+
+    Bit-parallel algorithm (Hyyrö 2004). The blocks ``SequenceMatcher`` matches
+    form a common subsequence, so their total length cannot exceed this.
+    """
+    full = (1 << length) - 1
+    row = full
+    for char in other:
+        hit = row & masks.get(char, 0)
+        row = ((row + hit) | (row - hit)) & full
+    return length - row.bit_count()
 
 
 # ===========================================================================
@@ -1567,10 +1607,12 @@ class LiteratureMerger:
         if not papers:
             return papers, report
 
-        # Build title index with pre-computed metadata for gate checks
+        # Build title index with everything the comparisons need, computed once per paper:
+        # (index, year, authors, journal, normalised title, part marker, character bits)
         titles_with_idx: list[
-            tuple[int, str, int | None, dict[str, Any], set[str] | None, str | None]
+            tuple[int, int | None, set[str] | None, str | None, str, bool, int]
         ] = []
+        positions: dict[tuple[str, int], int] = {}
         for idx, paper in enumerate(papers):
             title = paper.get("title")
             if title and isinstance(title, str):
@@ -1583,30 +1625,49 @@ class LiteratureMerger:
                     if cfg.require_journal_overlap
                     else None
                 )
-                titles_with_idx.append((idx, title, yr, paper, a_set, j_norm))
+                norm = _normalize_title_for_compare(title)
+                titles_with_idx.append(
+                    (
+                        idx,
+                        yr,
+                        a_set,
+                        j_norm,
+                        norm,
+                        _has_part_marker(title),
+                        _char_bits(norm, positions),
+                    )
+                )
 
         if not titles_with_idx:
             return papers, report
 
         # Greedy fuzzy matching against the "kept" set with gates
         kept_indices: list[int] = []
-        kept_entries: list[tuple[str, int | None, set[str] | None, str | None]] = []
+        kept_entries: list[tuple[int | None, set[str] | None, str | None, str, bool, int]] = []
         removed_map: dict[int, int] = {}  # removed_idx -> kept_idx
         removed_scores: dict[int, float] = {}  # removed_idx -> similarity
 
-        for idx, title, yr, _, a_set, j_norm in titles_with_idx:
+        # The similarity is at most 2 * m / (len_a + len_b) for any m that is at least
+        # the number of characters SequenceMatcher matches, so a pair whose bound is
+        # below the threshold is skipped without running it.
+        for idx, yr, a_set, j_norm, norm, marker, bits in titles_with_idx:
             is_dup = False
-            best_sim = 0.0
-            for kept_idx, (kept_title, kept_yr, kept_a_set, kept_j_norm) in zip(
-                kept_indices, kept_entries, strict=False
-            ):
+            length = len(norm)
+            masks = _char_masks(norm)
+            for kept_idx, (
+                kept_yr,
+                kept_a_set,
+                kept_j_norm,
+                kept_norm,
+                kept_marker,
+                kept_bits,
+            ) in zip(kept_indices, kept_entries, strict=False):
                 if yr is not None and kept_yr is not None and abs(yr - kept_yr) > year_window:
                     continue
 
-                sim = _title_similarity(title, kept_title)
-                if sim >= best_sim:
-                    best_sim = sim
-                if sim < similarity_threshold:
+                # Bound from shared characters (equals quick_ratio)
+                total = length + len(kept_norm)
+                if total and 2.0 * (bits & kept_bits).bit_count() / total < similarity_threshold:
                     continue
 
                 # Author overlap gate (pre-computed sets)
@@ -1627,6 +1688,16 @@ class LiteratureMerger:
                 ):
                     continue
 
+                # Tighter bound from the longest common subsequence
+                if total and (
+                    2.0 * _lcs_length(masks, length, kept_norm) / total < similarity_threshold
+                ):
+                    continue
+
+                sim = _penalised_ratio(norm, kept_norm, marker != kept_marker)
+                if sim < similarity_threshold:
+                    continue
+
                 removed_map[idx] = kept_idx
                 removed_scores[idx] = sim
                 is_dup = True
@@ -1634,7 +1705,7 @@ class LiteratureMerger:
 
             if not is_dup:
                 kept_indices.append(idx)
-                kept_entries.append((title, yr, a_set, j_norm))
+                kept_entries.append((yr, a_set, j_norm, norm, marker, bits))
 
         # Build audit records
         for removed_idx, kept_idx in removed_map.items():

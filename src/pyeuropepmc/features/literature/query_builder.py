@@ -114,9 +114,11 @@ Example usage:
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
+from functools import lru_cache
 from json import JSONDecodeError
 import logging
+import re
 from typing import Any, Literal
 
 from pyeuropepmc.core.error_codes import ErrorCodes
@@ -137,6 +139,55 @@ __all__ = [
 # Constants
 MIN_VALID_YEAR = 1000  # Minimum valid publication year
 SPECIAL_QUERY_CHARS = [" ", ":", "(", ")", "[", "]", "{", "}", "AND", "OR", "NOT"]
+
+# Europe PMC syntax that the PubMed parser of search-query cannot read.
+_QUOTED_PHRASE = re.compile(r"""(?<![^\s(:])"(?:\\.|[^"\\])+"(?![^\s)\[])""")
+_FIELD_RANGE = re.compile(r"(?<![^\s(])(\w+):\[(\S+) TO (\S+)\](?![^\s)])")
+
+
+def _range_bound(value: str) -> int | date | None:
+    """Parse one bound of a range: a number, a YYYY-MM-DD date or ``*``."""
+    if value == "*":
+        return None
+    if value.isdecimal():
+        return int(value)
+    return date.fromisoformat(value)
+
+
+def _replace_range(match: re.Match[str]) -> str:
+    """Check a ``FIELD:[low TO high]`` range and reduce it to a plain term."""
+    field, low, high = match.groups()
+    start, end = _range_bound(low), _range_bound(high)
+    reversed_or_mixed = (
+        start is not None and end is not None and (type(start) is not type(end) or start > end)  # type: ignore[operator]
+    )
+    if reversed_or_mixed:
+        raise ValueError(f"Invalid range: {match.group()}")
+    return f"{field}:range"
+
+
+def _to_parser_syntax(query: str) -> str:
+    """Rewrite a Europe PMC query so that search-query can check its structure."""
+    query = _QUOTED_PHRASE.sub("phrase", query)
+    query = _FIELD_RANGE.sub(_replace_range, query)
+    return re.sub(r"\bAND\s+NOT\b", "NOT", query)
+
+
+@lru_cache(maxsize=1024)
+def _check_syntax(query: str) -> None:
+    """
+    Check the query structure with the search-query package.
+
+    ``lru_cache`` stores only calls that return, so a valid query is parsed once
+    and an invalid one is parsed and raises again on every call.
+    """
+    from search_query.parser import parse
+
+    try:
+        parse(_to_parser_syntax(query), platform="pubmed")
+    except Exception as e:
+        context = {"query": query, "error": str(e)}
+        raise QueryBuilderError(ErrorCodes.QUERY004, context) from e
 
 
 # Europe PMC searchable fields (from official API documentation)
@@ -377,7 +428,8 @@ class QueryBuilder:
         Parameters
         ----------
         validate : bool, optional
-            Whether to validate queries using search-query package (default: False).
+            Whether ``build()`` checks the query syntax with the search-query
+            package (default: False).
             If search-query is not installed, validation is automatically disabled.
         """
         self._parts: list[str] = []
@@ -912,7 +964,7 @@ class QueryBuilder:
         query = " ".join(self._parts)
 
         if validate and self._validate:
-            query = self._validate_and_clean_query(query)
+            self._validate_syntax(query)
 
         return query
 
@@ -926,26 +978,9 @@ class QueryBuilder:
             context = {"operator": self._last_operator}
             raise QueryBuilderError(ErrorCodes.QUERY003, context)
 
-    def _validate_and_clean_query(self, query: str) -> str:
-        """Validate query syntax using search-query package and return cleaned version."""
-        from search_query.parser import parse
-
-        try:
-            # Try to parse with search-query to validate syntax
-            # Note: Europe PMC syntax may differ from PubMed, so we're lenient here
-            parsed = parse(query, platform="pubmed")
-            # If parse succeeds, the query is at least syntactically valid
-            if parsed:
-                # Get cleaned version if available
-                cleaned: str = str(parsed.to_string())
-                if cleaned:
-                    return cleaned
-        except Exception as e:
-            # If validation fails, provide helpful error message
-            context = {"query": query, "error": str(e)}
-            raise QueryBuilderError(ErrorCodes.QUERY004, context) from e
-
-        return query
+    def _validate_syntax(self, query: str) -> None:
+        """Check the query structure with the search-query package."""
+        _check_syntax(query)
 
     def _escape_term(self, term: str) -> str:
         """

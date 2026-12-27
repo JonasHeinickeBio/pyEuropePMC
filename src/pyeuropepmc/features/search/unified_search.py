@@ -76,6 +76,7 @@ _UNSET = _Unset()
 #: ``sort="P_PDATE_D desc"`` still work when you search a single source.
 _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
     "relevance": {
+        "crossref": "relevance",
         "europepmc": None,  # Europe PMC's default order is relevance
         "pubmed": "relevance",
         "openalex": "relevance",
@@ -85,6 +86,7 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "medrxiv": None,
     },
     "date": {
+        "crossref": "date",
         "europepmc": "P_PDATE_D desc",
         "pubmed": "pub_date",
         "arxiv": "date",
@@ -100,6 +102,7 @@ _SORT_BY_SOURCE: dict[str, dict[str, str | None]] = {
         "medrxiv": None,
     },
     "citations": {
+        "crossref": "citations",
         "europepmc": "CITED desc",
         "pubmed": None,
         "arxiv": None,
@@ -570,8 +573,9 @@ class UnifiedSearch:
         order: list[str],
     ) -> None:
         """Set ``matched_sources`` on each merged record: every source that returned it, taken
-        from its ``provenance`` and from the DOI, PMID or title the records share, in the order
-        the sources were asked."""
+        from its ``provenance`` and from the DOI, PMID or title the records share, under the
+        registry names, in the order the sources were asked. ``rec.source`` is not used: a
+        client may spell it differently (``semanticscholar``)."""
         index: dict[str, set[str]] = {}
         for name, records in per_source.items():
             for rec in records:
@@ -579,7 +583,7 @@ class UnifiedSearch:
                     index.setdefault(key, set()).add(name)
         rank = {name: i for i, name in enumerate(order)}
         for rec in merged:
-            found = {rec.source, *(entry["source"] for entry in getattr(rec, "provenance", []))}
+            found = {entry["source"] for entry in getattr(rec, "provenance", [])}
             for key in _record_keys(rec):
                 found |= index.get(key, set())
             rec.matched_sources = sorted(found, key=lambda n: (rank.get(n, len(rank)), n))  # type: ignore[attr-defined]

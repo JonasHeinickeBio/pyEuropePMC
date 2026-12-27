@@ -14,6 +14,7 @@ from typing import Any, Literal, cast
 
 import requests
 
+from pyeuropepmc._useragent import mask_contact_address
 from pyeuropepmc.cache.cache import CacheBackend, CacheConfig
 from pyeuropepmc.core.base import BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
@@ -463,7 +464,7 @@ class ArticleClient(BaseAPIClient):
         full_url = f"{self.BASE_URL}{endpoint}"
         self.logger.info(f"Retrieving citations for {source}:{article_id}")
         self.logger.info(f"Request URL: {full_url}")
-        self.logger.info(f"Request params: {params}")
+        self.logger.info(mask_contact_address(f"Request params: {params}"))
 
         try:
             response = self._get(endpoint, params=params)

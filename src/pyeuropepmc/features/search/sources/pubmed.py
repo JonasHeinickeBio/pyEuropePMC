@@ -121,7 +121,7 @@ class PubMedClient(BaseLiteratureClient):
         self.session.headers.update({"User-Agent": user_agent})
 
         if email:
-            logger.info("PubMed email registered: %s", email)
+            logger.info("PubMed email registered")
 
     # ------------------------------------------------------------------
     # Search

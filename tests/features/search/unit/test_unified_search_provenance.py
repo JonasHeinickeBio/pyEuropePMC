@@ -81,6 +81,23 @@ def test_provenance_uses_the_registry_key_of_the_source():
     assert result.provenance == [{"source": "semantic_scholar", "source_id": "abc"}]
 
 
+@pytest.mark.parametrize(
+    ("others", "expected"),
+    [
+        ([], ["semantic_scholar"]),
+        (["europepmc"], ["semantic_scholar", "europepmc"]),
+    ],
+)
+def test_matched_sources_names_semantic_scholar_once(others, expected):
+    clients = {"semantic_scholar": Fake([_rec("semanticscholar", "abc", "A title", doi="10.1/a")])}
+    for name in others:
+        clients[name] = Fake([_rec(name, "E1", "A title", doi="10.1/a")])
+
+    (result,), _ = _searcher(clients).search("x", diagnostics=True)
+
+    assert result.matched_sources == expected
+
+
 def test_the_report_separates_failed_from_successful_sources(searcher):
     _, report = searcher.search("fatigue", diagnostics=True)
 

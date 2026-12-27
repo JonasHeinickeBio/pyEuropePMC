@@ -198,6 +198,19 @@ citation_trace     pmid="22745249", direction="backward"
 
 `literature_review` sizes the topic with `count_papers`, searches, screens by title and abstract with the dropped papers listed, reads the selected papers with `get_paper_fulltext`, and writes a review that cites every claim and ends with the counts. `critical_appraisal` reads the outline, methods and results of one open-access paper, collects the limitations its authors state with `tag_paper_sentences`, checks funders and retractions with `enrich_paper`, and ends with a verdict. `citation_trace` follows the references and citations of a PMID and inspects the most cited neighbours.
 
+## Idle timeout
+
+A server whose client keeps it running without using it holds its memory. With an idle timeout the stdio server exits with status 0 once no request has arrived for that long:
+
+```bash
+pyeuropepmc-mcp --idle-timeout 1800                    # half an hour
+PYEUROPEPMC_MCP_IDLE_TIMEOUT=1800 pyeuropepmc-mcp
+```
+
+The default is `0`: the server runs until the client closes it. The timer restarts when a request ends and does not run while one is in progress, so a tool call longer than the timeout finishes first. A negative or non-numeric value stops the server at startup.
+
+The option applies to stdio only; the `streamable-http` and `sse` transports log a warning and ignore it. In-memory caches are lost with the process. Whether a client starts the server again after it has exited depends on the client, so check yours before you set a short timeout.
+
 ## Running it as a network service
 
 stdio, the default, needs no protection: the client starts the process and owns its pipes. The `streamable-http` and `sse` transports open a port, and then anyone who can reach it can call every tool, which means spending your Europe PMC, Crossref and OpenAlex quota, filling the server's caches, and (with `OPENAI_API_KEY` set) running the LLM tools on your key. The tools are read-only and write nothing on the server's disk except the caches, with one exception: `download_papers_pdf` saves PDFs in `PYEUROPEPMC_MCP_DOWNLOAD_DIR` (default `~/Downloads/pyeuropepmc`). It builds the file name from the PMCID (from the DOI for a paper outside PubMed Central), so a caller cannot choose a path, and adds a line to `manifest.jsonl` in the same folder; it takes at most 20 papers per call, discards anything that is not a PDF or is over 100 MB, and follows links from Unpaywall, OpenAlex and Semantic Scholar only if they lead to public `http` or `https` addresses. On an open HTTP port, anyone with the token can still fill that folder, so point it at a disk you can spare, or leave the tool to stdio use.

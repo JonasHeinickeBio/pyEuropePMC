@@ -462,6 +462,19 @@ class ProfessionalSemanticScholarClient:
 
         return self._process_search_results(results, limit, match_title)
 
+    @staticmethod
+    def _next_page_due(results: Any, read: int) -> bool:
+        """
+        Whether reading the next item of ``results`` will request another page.
+
+        True when all loaded items have been read and the response announced
+        more: ``next`` for relevance search, ``total`` for bulk search, which
+        pages by token.
+        """
+        if read != len(getattr(results, "items", ())):
+            return False
+        return bool(getattr(results, "next", 0)) or read < getattr(results, "total", 0)
+
     def get_paper_authors(
         self,
         paper_id: str,
@@ -737,10 +750,12 @@ class ProfessionalSemanticScholarClient:
         paper_list = []
         try:
             if hasattr(results, "__iter__") and not isinstance(results, dict):
-                for i, p in enumerate(results):
-                    if i >= limit:
-                        break
+                for p in results:
                     paper_list.append(p)
+                    if len(paper_list) >= limit:
+                        break
+                    if self._next_page_due(results, len(paper_list)):
+                        self._enforce_rate_limit()
             elif results:
                 paper_list = results[:limit] if isinstance(results, list) else [results]
         except Exception as exc:

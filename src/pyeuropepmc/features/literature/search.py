@@ -4,6 +4,7 @@ from typing import Any, NoReturn, cast
 
 import requests
 
+from pyeuropepmc._useragent import mask_contact_address
 from pyeuropepmc.cache.cache import CacheBackend, CacheConfig
 from pyeuropepmc.core.base import BaseAPIClient
 from pyeuropepmc.core.error_codes import ErrorCodes
@@ -314,7 +315,9 @@ class SearchClient(BaseAPIClient):
                 logger.warning(f"Cache lookup error (continuing): {cache_error}")
 
             # Cache miss - make API request
-            logger.info(f"Cache miss - performing search with params: {params}")
+            logger.info(
+                mask_contact_address(f"Cache miss - performing search with params: {params}")
+            )
             result = self._make_request("search", params, method="GET")
 
             # Cache the result (with error handling)

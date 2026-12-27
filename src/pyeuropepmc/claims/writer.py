@@ -307,6 +307,19 @@ Improved text:
         if output_format == "bibtex":
             return bibliography  # already bibtex-style dicts
 
+        if output_format == "ris":
+            ris_text = "\n\n".join(
+                self._converter.to_ris(
+                    BibEntry(
+                        citation_key=entry["id"],
+                        entry_type=entry.get("type", "article"),
+                        fields={k: str(v) for k, v in entry.items() if v},
+                    )
+                )
+                for entry in bibliography
+            )
+            return [{"format": "ris", "content": ris_text}]
+
         # Build BibLibrary for conversion
         lib = BibLibrary()
         for entry in bibliography:
@@ -322,10 +335,7 @@ Improved text:
             )
             lib.add_entry(bib_entry)
 
-        if output_format == "ris":
-            ris_text = self._converter.to_ris(lib)
-            return [{"format": "ris", "content": ris_text}]
-        elif output_format == "csl":
+        if output_format == "csl":
             csl_data = self._converter.to_csl_json(lib)
             return csl_data if isinstance(csl_data, list) else [csl_data]
 

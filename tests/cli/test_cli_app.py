@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
@@ -102,3 +103,26 @@ class TestMCPCommand:
         assert result.exit_code == 0
         assert "--transport" in result.output
         assert "--log-level" in result.output
+
+
+def test_importing_the_cli_does_not_import_langgraph() -> None:
+    code = "import sys, pyeuropepmc.cli; print('langgraph' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"
+
+
+@pytest.mark.parametrize(
+    ("args", "function"),
+    [
+        (["claim", "verify", "A claim.", "--output", "quiet"], "run_supervisor_graph"),
+        (["claim", "stream", "A claim."], "stream_supervisor_graph"),
+    ],
+)
+def test_claim_commands_call_the_workflow(args: list[str], function: str) -> None:
+    with (
+        patch("pyeuropepmc.agentic.langgraph.LANGGRAPH_AVAILABLE", True),
+        patch(f"pyeuropepmc.agentic.langgraph.{function}", return_value={}) as workflow,
+    ):
+        result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    workflow.assert_called_once()

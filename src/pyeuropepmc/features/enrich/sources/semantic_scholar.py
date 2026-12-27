@@ -406,15 +406,20 @@ class SemanticScholarClient(BaseEnrichmentClient):
 
         Returns
         -------
-        dict[str, dict | None]
-            Dictionary mapping identifiers to enrichment results
+        dict[str, dict]
+            Records keyed by the identifiers as passed in. An identifier is left
+            out when its batch request fails or no returned record carries it:
+            records are matched on the Semantic Scholar paper ID, a bare DOI, or
+            a ``DOI:``, ``ARXIV:``, ``MAG:``, ``ACL:``, ``PMID:``, ``PMCID:`` or
+            ``CorpusId:`` prefixed ID (case-insensitive), so ``URL:`` IDs are not
+            matched.
         """
         if not identifiers:
             return {}
 
         # Limit batch size to API constraints (500 papers max)
         batch_size = 500
-        results = {}
+        results: dict[str, dict[str, Any]] = {}
 
         for i in range(0, len(identifiers), batch_size):
             batch = identifiers[i : i + batch_size]
@@ -456,16 +461,44 @@ class SemanticScholarClient(BaseEnrichmentClient):
                 else:
                     papers_list = papers_result
 
-                for paper in papers_list:
-                    if paper:
-                        paper_id = paper.get("s2_paper_id")
-                        doi = paper.get("external_ids", {}).get("DOI")
-                        results[paper_id or doi] = paper
+                # Records carry no request ID and missing papers are dropped from
+                # the list, so match on the record's own IDs, not on position.
+                records_by_normalised_id = {
+                    key: paper for paper in papers_list for key in self._paper_ids(paper)
+                }
+                # Only the lookup is lower-cased; the result key is the caller's own string.
+                for original_identifier in batch:
+                    record = records_by_normalised_id.get(original_identifier.lower())
+                    if record is not None:
+                        results[original_identifier] = record
 
             except Exception as e:
                 logger.warning(f"Batch request failed for batch starting at index {i}: {e}")
 
         return results
+
+    @staticmethod
+    def _paper_ids(paper: dict[str, Any]) -> set[str]:
+        """Return the lower-cased identifiers under which a caller may have asked for a paper."""
+        prefixes = {
+            "DOI": "doi",
+            "ArXiv": "arxiv",
+            "MAG": "mag",
+            "ACL": "acl",
+            "PubMed": "pmid",
+            "PubMedCentral": "pmcid",
+        }
+        external_ids = paper.get("external_ids") or {}
+        ids = {
+            f"{prefix}:{external_ids[k]}" for k, prefix in prefixes.items() if k in external_ids
+        }
+        if "DOI" in external_ids:
+            ids.add(external_ids["DOI"])
+        if corpus_id := paper.get("corpus_id") or external_ids.get("CorpusId"):
+            ids.add(f"corpusid:{corpus_id}")
+        if paper_id := paper.get("s2_paper_id"):
+            ids.add(paper_id)
+        return {i.lower() for i in ids}
 
     def enrich_author(
         self, author_id: str, use_cache: bool = True, **kwargs: Any

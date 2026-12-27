@@ -201,7 +201,7 @@ with SemanticScholarClient(api_key=None) as s2:
 | Method | Returns | Notes |
 |---|---|---|
 | `enrich(identifier=None, use_cache=True, semantic_scholar_id=None)` | `dict \| None` | Keys include `title`, `abstract`, `year`, `venue`, `journal`, `citation_count`, `influential_citation_count`, `reference_count`, `authors`, `fields_of_study`, `external_ids`, `open_access_pdf_url`, `publication_types`, `tldr`. Keys without a value are left out. |
-| `enrich_batch(identifiers, use_cache=True)` | `dict[str, dict]` | Keyed by Semantic Scholar paper ID (or DOI); requests at most 500 papers at a time |
+| `enrich_batch(identifiers, use_cache=True)` | `dict[str, dict]` | Keyed by the identifiers you pass; those without a matching record are left out (`URL:` IDs are never matched). Requests at most 500 papers at a time |
 | `enrich_author(author_id, use_cache=True)` | `dict \| None` | `author_id`, `name`, `affiliations`, `homepage`, `paper_count`, `citation_count`, `h_index`, `url` |
 | `search_papers(query, limit=100, use_cache=True, bulk=False, **filters)` | `list[dict]` | Filters: `year`, `venue`, `fieldsOfStudy`, `minCitationCount`, `publicationDateOrYear`. `bulk=True` uses the bulk search endpoint, which does not rank by relevance. Errors return `[]`. |
 | `get_recommendations_for_paper(paper_id, limit=None, fields=None, use_cache=True)` | `list[dict]` | `limit` is capped at 500. An invalid paper ID raises `ValueError`; API errors return `[]`. |
