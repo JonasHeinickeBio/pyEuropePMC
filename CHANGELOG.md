@@ -47,6 +47,11 @@ All notable changes to PyEuropePMC are documented here.
 - **bibliography:** `ReferenceResolver` maps the fields its clients return. CrossRef results get
   `year`, `pages` and organisation authors, which were empty. Europe PMC lookups request
   `resultType="core"`, so journal, volume, issue, abstract and URL are filled.
+- **enrich:** `LiteratureMerger` keeps papers without a title. The fuzzy title pass dropped them from
+  the result when other papers had one.
+- **enrich:** the non-paper filter removes "index", "toc" and "contents" titles only when the title is
+  index or contents wording (`Subject Index`, `Table of Contents`), so papers such as
+  "Body mass index and mortality" are kept.
 
 ### Added
 
