@@ -149,8 +149,8 @@ $$\mathcal{L}_{P - T} = - \frac{1}{2N}\s
 | `convert_to_latex(mathml_element)` | `str` | LaTeX without delimiters |
 | `convert_mathml(mathml_element)` | `str` | Class method: `convert()` with inline delimiters |
 | `convert_display_mathml(mathml_element)` | `str` | Class method: `convert()` with display delimiters |
-| `to_html(mathml_element)` | `str` | A `<span>` holding MathJax-style LaTeX, for example `<span class="math-inline">\({x}_{1}\)</span>` |
-| `to_svg(mathml_element)` | `str` | SVG rendered with a system LaTeX installation and `dvisvgm` |
+| `to_html(mathml_element)` | `str` | A `<span>` holding MathJax-style LaTeX (HTML-escaped), for example `<span class="math-inline">\({x}_{1}\)</span>` |
+| `to_svg(mathml_element)` | `str` | SVG rendered with a system LaTeX installation and `dvisvgm`, from the presentation MathML only: TeX annotations are ignored and document text is escaped |
 
 Every method takes an `Element`; a string raises `AttributeError`. Parse strings with `defusedxml.ElementTree.fromstring` first.
 
@@ -269,7 +269,7 @@ https://europepmc.org/api/fulltextRepo?pmcId=PMC3258128&type=FILE&fileName=gkr71
 | Method | Returns | Description |
 |---|---|---|
 | `extract_asset_refs()` | `list[AssetRef]` | One reference per file, in document order: every `<graphic>`, `<inline-graphic>` and `<media>`, typed and labelled by the block that owns it. A `<supplementary-material>` without such a child is read from its own `xlink:href`, or else from an `<object-id>` that holds a file name (never one typed as a DOI). A file declared twice is returned once. With a PMCID as `article_id`, `uri` is the Europe PMC download URL; otherwise it stays the file name from the XML |
-| `download_assets(asset_refs)` | `list[AssetRef]` | Only with policy `DOWNLOAD` or `DOWNLOAD_MISSING` and a `download_dir`: downloads each `http` or `https` URI into `download_dir` under its file name and sets `local_path`. `DOWNLOAD_MISSING` skips assets whose `local_path` exists. Failures are logged. Returns the same list |
+| `download_assets(asset_refs)` | `list[AssetRef]` | Only with policy `DOWNLOAD` or `DOWNLOAD_MISSING` and a `download_dir`: downloads each `http` or `https` URI on `europepmc.org`, `www.europepmc.org` or `www.ebi.ac.uk` into `download_dir` and sets `local_path`; redirects must stay on those hosts, and other URIs are logged and skipped. The file name is the last part of the URI path, or `<id>.bin` when there is none, with path separators replaced by `_`. `DOWNLOAD_MISSING` skips assets whose `local_path` exists. Failures are logged. Returns the same list |
 | `resolve_figure_uris(figures, article_id)` | `list[dict]` | Class method: rewrites relative `graphic_uri` values of `extract_figures()` results in place, to Europe PMC download URLs. Needs a PMCID; anything else leaves the file names alone |
 
 | Class | Values or fields |

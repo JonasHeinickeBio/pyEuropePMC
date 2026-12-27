@@ -94,6 +94,19 @@ print(f"Found {len(parsed['relationships'])} relationships")
 client.close()
 ```
 
+### Annotations for a List of Articles
+
+`get_annotations_batch()` takes PMIDs or PMCIDs, requests them 8 at a time and returns the annotations grouped by ID. An ID without an annotation record has no key.
+
+```python
+included = ["16004729", "PMC3359311", "PMC3258128"]
+found = client.get_annotations_batch(included)
+for article_id in included:
+    print(article_id, len(found.get(article_id, [])))
+```
+
+See the [annotations guide](../../docs/guides/skills/annotations.md) for filtering the results.
+
 ### Retrieve Annotations by Entity
 
 ```python
