@@ -199,6 +199,13 @@ A disabled backend returns only `{"namespace_version": ..., "layers": {}, "overa
 
 ## Disk layer (L2)
 
+`diskcache` stores many values as pickles, and reading a pickle can run code. Whoever can write to `cache_dir` is therefore trusted like your own program.
+
+On POSIX systems the backend therefore checks the directory before it opens the disk cache. It logs a warning and runs with L1 only (`config.enable_l2` becomes `False`) if the directory, or a file or folder directly in it, belongs to a user other than you or root, or if everyone can write to a `cache_dir` that you pass. Accounts cannot share one disk cache.
+
+- The default directory is in the shared temporary directory. It is created with mode 0700, and an existing one you own is changed to that mode.
+- The mode of a `cache_dir` that you pass is not changed. The check does not look at group write access or into subfolders, so use a directory that only people you trust can write to.
+
 When `enable_l2=True`, the backend creates `cache_dir`, checks any database already there, opens `diskcache.Cache(str(cache_dir), size_limit=l2_size_limit_mb * 1024 * 1024, eviction_policy=config.eviction_policy)` and writes and deletes a test key. If any step fails, it logs a warning and continues with L1 only.
 
 An existing database is reused, so entries outlive the backend that wrote them: a later process reads what an earlier one stored, and two backends open on one directory at the same time share their entries. `_prepare_l2_database()` only discards a database that cannot be opened or migrated; it then removes `cache.db`, its `-wal`, `-shm` and `-journal` files, and the `.val` files the deleted database was the only index of, and logs a warning naming the reason.
@@ -247,7 +254,7 @@ def square(x):
 print(square(4), square(4), len(calls))  # 16 16 1
 ```
 
-`cached(cache_backend, key_prefix, ttl=None, tag=None, key_func=None)` builds the key from `key_prefix`, the function name and the arguments (`general:v1:square:{hash}`), unless you pass `key_func(*args, **kwargs) -> str`. A result of `None` is never cached, and `ttl` sets the expiry in both layers, like `set(expire=...)`.
+`cached(cache_backend, key_prefix, ttl=None, tag=None, key_func=None)` builds the key from `key_prefix`, the function name and the arguments (`general:v1:square:{hash}`), unless you pass `key_func(*args, **kwargs) -> str`. Method results are kept per instance, so they are not found again in L2 by a new process. A result of `None` is never cached, and `ttl` sets the expiry in both layers, like `set(expire=...)`.
 
 ## ArtifactStore
 

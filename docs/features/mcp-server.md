@@ -108,6 +108,8 @@ The sample metrics need `pip install "pyeuropepmc[analytics]"` (pandas and numpy
 
 `export_papers` writes BibTeX, RIS, CSL-JSON, CSV, JSON or Markdown for a search `query` or a list of `ids`. Nothing is written to disk; the text comes back in the response.
 
+In CSV, a text value that a spreadsheet would read as a formula starts with an apostrophe. In Markdown tables and in the Markdown full text of `get_paper_fulltext`, text from the record or article is escaped with backslashes and code blocks are fenced; DOIs stay as they are.
+
 ```text
 export_papers  query="malaria AND TITLE:vaccine", format="bibtex", limit=50
 export_papers  ids=["16004729", "PMC5321187", "10.1038/s41579-019-0296-0"], format="ris"
@@ -123,6 +125,8 @@ get_paper_fulltext       pmcid="PMC5321187", format="sections", sections=["Metho
 ```
 
 `format` is `markdown`, `sections` (typed blocks) or `outline`. `max_chars` cuts the text at a block boundary and sets `truncated`, so a long paper fits in one response. `get_papers_fulltext_batch` reads up to 20 papers within a size budget and reports each paper's status (`ok`, `not_open_access`, `not_in_pmc`, `no_matching_section`, `skipped_budget`, ...).
+
+`fulltext_index_query` searches the server's local [full-text index](fulltext-index.md), by default `~/.pyeuropepmc/fts_index.db`. Its `index_path` argument can name another index inside `~/.pyeuropepmc` (or `:memory:`); paths that resolve outside that directory are refused.
 
 Europe PMC serves full-text XML only for papers in its open-access set. For any other paper, `find_open_access` asks Unpaywall where a free copy is (publisher, repository or preprint) and returns the best link, the licence and a few alternatives.
 
@@ -194,6 +198,19 @@ citation_trace     pmid="22745249", direction="backward"
 
 `literature_review` sizes the topic with `count_papers`, searches, screens by title and abstract with the dropped papers listed, reads the selected papers with `get_paper_fulltext`, and writes a review that cites every claim and ends with the counts. `critical_appraisal` reads the outline, methods and results of one open-access paper, collects the limitations its authors state with `tag_paper_sentences`, checks funders and retractions with `enrich_paper`, and ends with a verdict. `citation_trace` follows the references and citations of a PMID and inspects the most cited neighbours.
 
+## Idle timeout
+
+A server whose client keeps it running without using it holds its memory. With an idle timeout the stdio server exits with status 0 once no request has arrived for that long:
+
+```bash
+pyeuropepmc-mcp --idle-timeout 1800                    # half an hour
+PYEUROPEPMC_MCP_IDLE_TIMEOUT=1800 pyeuropepmc-mcp
+```
+
+The default is `0`: the server runs until the client closes it. The timer restarts when a request ends and does not run while one is in progress, so a tool call longer than the timeout finishes first. A negative or non-numeric value stops the server at startup.
+
+The option applies to stdio only; the `streamable-http` and `sse` transports log a warning and ignore it. In-memory caches are lost with the process. Whether a client starts the server again after it has exited depends on the client, so check yours before you set a short timeout.
+
 ## Running it as a network service
 
 stdio, the default, needs no protection: the client starts the process and owns its pipes. The `streamable-http` and `sse` transports open a port, and then anyone who can reach it can call every tool, which means spending your Europe PMC, Crossref and OpenAlex quota, filling the server's caches, and (with `OPENAI_API_KEY` set) running the LLM tools on your key. The tools are read-only and write nothing on the server's disk except the caches, with one exception: `download_papers_pdf` saves PDFs in `PYEUROPEPMC_MCP_DOWNLOAD_DIR` (default `~/Downloads/pyeuropepmc`). It builds the file name from the PMCID (from the DOI for a paper outside PubMed Central), so a caller cannot choose a path, and adds a line to `manifest.jsonl` in the same folder; it takes at most 20 papers per call, discards anything that is not a PDF or is over 100 MB, and follows links from Unpaywall, OpenAlex and Semantic Scholar only if they lead to public `http` or `https` addresses. On an open HTTP port, anyone with the token can still fill that folder, so point it at a disk you can spare, or leave the tool to stdio use.
@@ -264,6 +281,28 @@ The sources run at the same time, so asking for all of them costs about as much 
 **Failures.** Semantic Scholar did not know the DOI-only paper and answered "not found" in all 9 calls for it, which shows up as `error` in `sources` and does not affect the rest. No rate limit (HTTP 429) occurred in these calls without an API key; if one does, the source shows `error` with the reason and the record is partial.
 
 **Cost control.** Pass `sources` to leave out sources you do not need, keep `ror_details` off unless you want an institution's place or website, and lower `time_budget` for an interactive answer. A slow request that misses the budget keeps its worker thread until it ends; each enricher allows at most four requests per source in flight, so repeated calls against a stalled service queue up, and are reported as `timeout`, instead of starting more threads.
+
+## Startup cost
+
+Importing the server does not load LangChain or the OpenAI SDK. The first call of a tool that needs an LLM loads them, so that call is slower and the process grows by about what is shown below. An install without the `agentic` extra never loads them.
+
+Measured on 25 December 2026 with `benchmarks/benchmark_mcp_startup.py` on one Linux server, Python 3.10, all extras installed; medians of 11 fresh processes, before and after the LLM libraries were made to load on first use:
+
+| `import pyeuropepmc.mcp.server` | before | after |
+|---|---|---|
+| import time | 1.61 s | 0.89 s |
+| loaded modules | 2014 | 972 |
+| peak resident memory | 112.5 MB | 71.1 MB |
+
+```mermaid
+xychart-beta
+    title "Peak resident memory after import (MB)"
+    x-axis ["python", "pyeuropepmc", "mcp.server", "MCP server before", "MCP server after"]
+    y-axis "MB" 0 --> 120
+    bar [7.1, 25.8, 53.8, 112.5, 71.1]
+```
+
+To measure your own install, run `python benchmarks/benchmark_mcp_startup.py` from a checkout.
 
 ## When something fails
 

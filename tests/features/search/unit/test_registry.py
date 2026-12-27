@@ -106,9 +106,74 @@ def test_openalex_adapter_accepts_the_email_credential():
     assert client._mailto == "polite@example.org"
 
 
+@pytest.fixture
+def unloaded_registry(monkeypatch):
+    """A copy of the registry in which no entry-point group has been loaded yet."""
+    monkeypatch.setattr(registry, "_REGISTRY", dict(registry._REGISTRY))
+    monkeypatch.setattr(registry, "_LOADED_GROUPS", set())
+
+
+def _entry_point(monkeypatch, name, **load):
+    ep = MagicMock()
+    ep.name = name
+    ep.load.configure_mock(**load)
+    monkeypatch.setattr("importlib.metadata.entry_points", lambda group: [ep])
+    return ep
+
+
+def _register_plugin_source():
+    registry.register_source(registry.SourceSpec("plugin-src", "pkg.mod:Cls"))
+
+
+@pytest.mark.usefixtures("unloaded_registry")
+class TestAutomaticEntryPointLoading:
+    def test_source_is_listed_without_an_explicit_load(self, monkeypatch):
+        _entry_point(monkeypatch, "plugin", return_value=_register_plugin_source)
+
+        assert "plugin-src" in registry.available_sources()
+
+    def test_source_is_found_by_lookup_without_an_explicit_load(self, monkeypatch):
+        _entry_point(monkeypatch, "plugin", return_value=_register_plugin_source)
+
+        assert registry.get_source_spec("plugin-src").target == "pkg.mod:Cls"
+
+    def test_entry_point_is_loaded_once(self, monkeypatch, caplog):
+        ep = _entry_point(monkeypatch, "plugin", return_value=_register_plugin_source)
+
+        registry.available_sources()
+        registry.available_sources()
+        registry.get_source_spec("plugin-src")
+        registry.load_entry_point_sources()
+
+        ep.load.assert_called_once_with()
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+    def test_plugin_may_list_sources_while_loading(self, monkeypatch):
+        def _plugin():
+            assert "pubmed" in registry.available_sources()
+            _register_plugin_source()
+
+        ep = _entry_point(monkeypatch, "plugin", return_value=_plugin)
+
+        assert "plugin-src" in registry.available_sources()
+        ep.load.assert_called_once_with()
+
+    def test_failing_plugin_leaves_builtin_sources_usable(self, monkeypatch, caplog):
+        ep = _entry_point(monkeypatch, "broken-source", side_effect=RuntimeError("boom"))
+
+        with caplog.at_level(logging.WARNING, logger=registry.logger.name):
+            assert "pubmed" in registry.available_sources()
+            assert registry.load_source("arxiv", timeout=9).timeout == 9
+
+        ep.load.assert_called_once_with()
+        assert [r.getMessage() for r in caplog.records] == [
+            "Failed to load source entry point 'broken-source': boom"
+        ]
+
+
+@pytest.mark.usefixtures("unloaded_registry")
 class TestLoadEntryPointSources:
-    """`load_entry_point_sources` is used by third-party plugins, not by this
-    package itself, so nothing else in the suite exercises it."""
+    """Explicit calls, with the lazy loading reset for each test."""
 
     def test_no_entry_points_is_a_noop(self, monkeypatch):
         monkeypatch.setattr("importlib.metadata.entry_points", lambda group: [])

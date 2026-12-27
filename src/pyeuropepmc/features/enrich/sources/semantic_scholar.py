@@ -5,10 +5,12 @@ Semantic Scholar provides citation counts, influential citations,
 abstracts, and venue information.
 """
 
+from collections.abc import Callable
+import copy
 import logging
 import os
 import re
-from typing import Any
+from typing import Any, TypeVar
 
 from pyeuropepmc.cache.cache import CacheConfig
 from pyeuropepmc.features.enrich.base import BaseEnrichmentClient
@@ -19,6 +21,11 @@ from pyeuropepmc.features.enrich.sources.semanticscholar_pro import (
 logger = logging.getLogger(__name__)
 
 __all__ = ["SemanticScholarClient"]
+
+_T = TypeVar("_T")
+
+# Papers in the first page of a search; later pages are fetched while reading.
+_SEARCH_PAGE_SIZE = 100
 
 
 class SemanticScholarClient(BaseEnrichmentClient):
@@ -100,9 +107,7 @@ class SemanticScholarClient(BaseEnrichmentClient):
             use_cache=True,
         )
 
-        # Add API key to headers if available (Semantic Scholar uses Bearer auth)
         if self.api_key:
-            self.session.headers.update({"Authorization": f"Bearer {self.api_key}"})
             logger.info("Semantic Scholar API key configured")
         else:
             logger.warning(
@@ -114,6 +119,31 @@ class SemanticScholarClient(BaseEnrichmentClient):
             "SemanticScholarClient initialized with rate_limit_delay=%.2fs (max 1 req/s)",
             self.rate_limit_delay,
         )
+
+    def _cached(
+        self,
+        use_cache: bool,
+        key: tuple[Any, ...],
+        request: Callable[[], _T],
+        complete: Callable[[_T], bool] = bool,
+    ) -> _T:
+        """
+        Return the cached result for ``key``, or run ``request`` and cache it.
+
+        The library client does its own HTTP, so the response cache of the base
+        class never sees these requests. Results that ``complete`` rejects are
+        returned but not stored.
+        """
+        if not (use_cache and self._cache.config.enabled):
+            return request()
+        cache_key = f"{self.BASE_URL}:{key!r}"
+        cached: _T | None = self._cache.get(cache_key)
+        if cached is not None:
+            return copy.deepcopy(cached)
+        result = request()
+        if complete(result):
+            self._cache.set(cache_key, copy.deepcopy(result))
+        return result
 
     def _normalize_recommendation_limit(self, limit: int | None) -> int:
         """Validate and normalize recommendation limit to API boundaries."""
@@ -188,12 +218,14 @@ class SemanticScholarClient(BaseEnrichmentClient):
 
         try:
             # Use professional client for recommendations
-            papers = self._pro_client.get_recommendations(
-                paper_id=validated_paper_id,
-                fields=fields,
-                limit=self._normalize_recommendation_limit(limit),
+            capped = self._normalize_recommendation_limit(limit)
+            return self._cached(
+                use_cache,
+                ("recommendations", validated_paper_id, fields, capped),
+                lambda: self._pro_client.get_recommendations(
+                    paper_id=validated_paper_id, fields=fields, limit=capped
+                ),
             )
-            return papers
 
         except Exception as e:
             logger.error(f"Failed to get recommendations for paper {validated_paper_id}: {e}")
@@ -240,13 +272,17 @@ class SemanticScholarClient(BaseEnrichmentClient):
 
         try:
             # Use professional client for recommendations from lists
-            papers = self._pro_client.get_recommendations_from_lists(
-                positive_paper_ids=validated_positive,
-                negative_paper_ids=validated_negative or None,
-                fields=fields,
-                limit=self._normalize_recommendation_limit(limit),
+            capped = self._normalize_recommendation_limit(limit)
+            return self._cached(
+                use_cache,
+                ("recommendations", validated_positive, validated_negative, fields, capped),
+                lambda: self._pro_client.get_recommendations_from_lists(
+                    positive_paper_ids=validated_positive,
+                    negative_paper_ids=validated_negative or None,
+                    fields=fields,
+                    limit=capped,
+                ),
             )
-            return papers
 
         except Exception as e:
             logger.error(
@@ -313,30 +349,33 @@ class SemanticScholarClient(BaseEnrichmentClient):
             raise ValueError("paper_id cannot be None")
 
         # Call professional client
-        result = self._pro_client.get_paper(
-            paper_id=paper_id,
-            fields=[
-                "title",
-                "abstract",
-                "venue",
-                "year",
-                "citationCount",
-                "influentialCitationCount",
-                "authors",
-                "authors.affiliations",
-                "fieldsOfStudy",
-                "externalIds",
-                "paperId",
-                "corpusId",
-                "referenceCount",
-                "openAccessPdf",
-                "publicationTypes",
-                "publicationDate",
-                "journal",
-                "tldr",
-                "s2FieldsOfStudy",
-            ],
-        )
+        def request() -> dict[str, Any] | None:
+            return self._pro_client.get_paper(
+                paper_id=paper_id,
+                fields=[
+                    "title",
+                    "abstract",
+                    "venue",
+                    "year",
+                    "citationCount",
+                    "influentialCitationCount",
+                    "authors",
+                    "authors.affiliations",
+                    "fieldsOfStudy",
+                    "externalIds",
+                    "paperId",
+                    "corpusId",
+                    "referenceCount",
+                    "openAccessPdf",
+                    "publicationTypes",
+                    "publicationDate",
+                    "journal",
+                    "tldr",
+                    "s2FieldsOfStudy",
+                ],
+            )
+
+        result = self._cached(use_cache, ("paper", paper_id), request)
 
         if result is None:
             logger.warning(f"No data found for: {paper_id}")
@@ -367,44 +406,53 @@ class SemanticScholarClient(BaseEnrichmentClient):
 
         Returns
         -------
-        dict[str, dict | None]
-            Dictionary mapping identifiers to enrichment results
+        dict[str, dict]
+            Records keyed by the identifiers as passed in. An identifier is left
+            out when its batch request fails or no returned record carries it:
+            records are matched on the Semantic Scholar paper ID, a bare DOI, or
+            a ``DOI:``, ``ARXIV:``, ``MAG:``, ``ACL:``, ``PMID:``, ``PMCID:`` or
+            ``CorpusId:`` prefixed ID (case-insensitive), so ``URL:`` IDs are not
+            matched.
         """
         if not identifiers:
             return {}
 
         # Limit batch size to API constraints (500 papers max)
         batch_size = 500
-        results = {}
+        results: dict[str, dict[str, Any]] = {}
 
         for i in range(0, len(identifiers), batch_size):
             batch = identifiers[i : i + batch_size]
 
             # Use professional client for batch retrieval
             try:
-                papers_result = self._pro_client.get_papers(
-                    paper_ids=batch,
-                    fields=[
-                        "title",
-                        "abstract",
-                        "venue",
-                        "year",
-                        "citationCount",
-                        "influentialCitationCount",
-                        "authors",
-                        "authors.affiliations",
-                        "fieldsOfStudy",
-                        "externalIds",
-                        "paperId",
-                        "corpusId",
-                        "referenceCount",
-                        "openAccessPdf",
-                        "publicationTypes",
-                        "publicationDate",
-                        "journal",
-                        "tldr",
-                        "s2FieldsOfStudy",
-                    ],
+                papers_result = self._cached(
+                    use_cache,
+                    ("papers", batch),
+                    lambda batch=batch: self._pro_client.get_papers(
+                        paper_ids=batch,
+                        fields=[
+                            "title",
+                            "abstract",
+                            "venue",
+                            "year",
+                            "citationCount",
+                            "influentialCitationCount",
+                            "authors",
+                            "authors.affiliations",
+                            "fieldsOfStudy",
+                            "externalIds",
+                            "paperId",
+                            "corpusId",
+                            "referenceCount",
+                            "openAccessPdf",
+                            "publicationTypes",
+                            "publicationDate",
+                            "journal",
+                            "tldr",
+                            "s2FieldsOfStudy",
+                        ],
+                    ),
                 )
 
                 # Handle both return types: list (default) or tuple (return_not_found=True)
@@ -413,16 +461,44 @@ class SemanticScholarClient(BaseEnrichmentClient):
                 else:
                     papers_list = papers_result
 
-                for paper in papers_list:
-                    if paper:
-                        paper_id = paper.get("s2_paper_id")
-                        doi = paper.get("external_ids", {}).get("DOI")
-                        results[paper_id or doi] = paper
+                # Records carry no request ID and missing papers are dropped from
+                # the list, so match on the record's own IDs, not on position.
+                records_by_normalised_id = {
+                    key: paper for paper in papers_list for key in self._paper_ids(paper)
+                }
+                # Only the lookup is lower-cased; the result key is the caller's own string.
+                for original_identifier in batch:
+                    record = records_by_normalised_id.get(original_identifier.lower())
+                    if record is not None:
+                        results[original_identifier] = record
 
             except Exception as e:
                 logger.warning(f"Batch request failed for batch starting at index {i}: {e}")
 
         return results
+
+    @staticmethod
+    def _paper_ids(paper: dict[str, Any]) -> set[str]:
+        """Return the lower-cased identifiers under which a caller may have asked for a paper."""
+        prefixes = {
+            "DOI": "doi",
+            "ArXiv": "arxiv",
+            "MAG": "mag",
+            "ACL": "acl",
+            "PubMed": "pmid",
+            "PubMedCentral": "pmcid",
+        }
+        external_ids = paper.get("external_ids") or {}
+        ids = {
+            f"{prefix}:{external_ids[k]}" for k, prefix in prefixes.items() if k in external_ids
+        }
+        if "DOI" in external_ids:
+            ids.add(external_ids["DOI"])
+        if corpus_id := paper.get("corpus_id") or external_ids.get("CorpusId"):
+            ids.add(f"corpusid:{corpus_id}")
+        if paper_id := paper.get("s2_paper_id"):
+            ids.add(paper_id)
+        return {i.lower() for i in ids}
 
     def enrich_author(
         self, author_id: str, use_cache: bool = True, **kwargs: Any
@@ -454,20 +530,23 @@ class SemanticScholarClient(BaseEnrichmentClient):
             - external_ids: External identifiers
         """
         try:
-            result = self._pro_client.get_author(
-                author_id=author_id,
-                fields=[
-                    "name",
-                    "url",
-                    "affiliations",
-                    "homepage",
-                    "paperCount",
-                    "citationCount",
-                    "hIndex",
-                    "externalIds",
-                ],
+            return self._cached(
+                use_cache,
+                ("author", author_id),
+                lambda: self._pro_client.get_author(
+                    author_id=author_id,
+                    fields=[
+                        "name",
+                        "url",
+                        "affiliations",
+                        "homepage",
+                        "paperCount",
+                        "citationCount",
+                        "hIndex",
+                        "externalIds",
+                    ],
+                ),
             )
-            return result
 
         except Exception as e:
             logger.error(f"Error enriching author {author_id}: {e}")
@@ -524,15 +603,17 @@ class SemanticScholarClient(BaseEnrichmentClient):
             if key in valid_keys:
                 params[key] = value
 
-        try:
-            results = self._pro_client.search_paper(
+        capped = min(limit, 1000)
+
+        def request() -> list[dict[str, Any]]:
+            return self._pro_client.search_paper(
                 query=query,
                 year=kwargs.get("year"),
                 venue=kwargs.get("venue"),
                 fields_of_study=kwargs.get("fieldsOfStudy"),
                 min_citation_count=kwargs.get("minCitationCount"),
                 publication_date_or_year=kwargs.get("publicationDateOrYear"),
-                limit=min(limit, 1000),
+                limit=capped,
                 fields=[
                     "title",
                     "abstract",
@@ -547,7 +628,18 @@ class SemanticScholarClient(BaseEnrichmentClient):
                 ],
                 bulk=bulk,
             )
-            return results
+
+        try:
+            # A failed later page only shortens the list, so a short result of a
+            # multi-page search is not cached.
+            return self._cached(
+                use_cache,
+                ("search", query, capped, bulk, sorted(kwargs.items())),
+                request,
+                lambda found: (
+                    bool(found) and (capped <= _SEARCH_PAGE_SIZE or len(found) >= capped)
+                ),
+            )
 
         except Exception as e:
             logger.error(f"Error searching papers for query '{query}': {e}")

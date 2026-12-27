@@ -44,6 +44,7 @@ python -m pyeuropepmc.mcp.server --help      # full CLI reference
 | `--port` | `PYEUROPEPMC_MCP_PORT` | `8000` | bind port for `sse`/`streamable-http` |
 | `--allowed-host` | `PYEUROPEPMC_MCP_ALLOWED_HOSTS` | none | bare host names to accept on `sse`/`streamable-http` as `Host` and as `http`/`https` `Origin`; repeatable, comma separated in the variable (spaces are ignored). SDK 2.x only (see below) |
 | `--log-level` | `PYEUROPEPMC_MCP_LOG_LEVEL` | `INFO` | written to stderr, never stdout |
+| `--idle-timeout` | `PYEUROPEPMC_MCP_IDLE_TIMEOUT` | `0` (off) | seconds without a request after which the `stdio` server exits with status 0; [details](../../../docs/features/mcp-server.md#idle-timeout) |
 
 `stdio` is what process-managed clients like Claude Desktop expect. Use
 `streamable-http` (or `sse`) to run the server as a standalone network service
