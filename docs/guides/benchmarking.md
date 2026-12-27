@@ -67,7 +67,9 @@ pyeuropepmc benchmark dataset-info PMC_sample_1943
 pyeuropepmc benchmark download PMC_sample_1943
 ```
 
-`PMC_sample_1943`, `eLife_984` and `biorxiv-10k-test-2000` store their articles as `*.nxml` files and `PLOS_1000` as `*.xml`. `run` and `download` treat a dataset as downloaded when its directory holds files with that dataset's extension.
+`PMC_sample_1943` stores its articles as `*.nxml` files; `PLOS_1000`, `eLife_984` and `biorxiv-10k-test-2000` store them as `*.xml`. `run` and `download` treat a dataset as downloaded when its directory holds files with that dataset's extension.
+
+A Hugging Face token is read from `HUGGINGFACE_API_KEY` or `HF_TOKEN`. Either can be set in the environment or in a `.env` file in the current directory, one of its parents, or `~/.config/pyeuropepmc/`; a variable that is already set keeps its value.
 
 ## Metrics
 
@@ -318,8 +320,8 @@ print(sample.info.article_count, sample.info.size_gb)
 
 | Member | Returns | Description |
 |---|---|---|
-| `download(force=False, progress_callback=None)` | `Path` | Downloads a standard dataset; raises `ValueError` for `"local"` and `ConnectionError` when no download method succeeds |
-| `iter_articles()` | iterator of `Path` | Files matching the dataset's pattern (`*.xml`, or `*.nxml` for three standard datasets); raises `FileNotFoundError` if the directory does not exist |
+| `download(force=False, progress_callback=None)` | `Path` | Downloads a standard dataset; raises `ValueError` for `"local"` and `ConnectionError` when no download method delivers article files or an archive. A Hugging Face download without `.xml` or `.nxml` files, the `datasets` index-only fallback and a web page served instead of an archive count as failures |
+| `iter_articles()` | iterator of `Path` | Files matching the dataset's pattern (`*.xml`, or `*.nxml` for `PMC_sample_1943`); raises `FileNotFoundError` if the directory does not exist |
 | `get_article_paths(limit=None)` | `list[Path]` | The same files as a list |
 | `article_count` | `int` | Number of matching files on disk |
 | `is_downloaded` | `bool` | Whether the directory contains files matching the dataset's pattern |
@@ -438,6 +440,14 @@ pytest tests/benchmark_article_client.py::test_modular_benchmark_system \
 The options override the project's default pytest settings, which deselect `benchmark` tests, block network access and stop a test after 120 seconds. The test writes `MODULAR_PERFORMANCE_REPORT.md` and `MODULAR_BENCHMARK_RESULTS.json` to the current directory.
 
 The Weekly Benchmarks workflow (`.github/workflows/benchmark.yml`) runs this test every Monday at 02:00 UTC. It uploads both files as the `benchmark-results` artifact (kept for 90 days) and opens a pull request that refreshes the Performance section of the repository README and `.github/benchmark-history.json`.
+
+## Import time, memory, hot paths and package size
+
+`benchmarks/perf_report.py` measures the package itself, offline: import time, resident memory, the parsing, query, cache, export and deduplication paths with cProfile, the test suite and the size of the distributions. The [performance report](../development/performance-report.md) explains the sections and records one run.
+
+```bash
+python benchmarks/perf_report.py all
+```
 
 ## Module layout
 

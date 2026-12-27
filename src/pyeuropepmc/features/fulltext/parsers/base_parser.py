@@ -233,6 +233,18 @@ class BaseParser:
         """Extract flat text fields from XML."""
         return self._helper.extract_flat_texts(parent, pattern, filter_empty, use_full_text)
 
+    def _extract_first_text_from_element(
+        self, element: ET.Element, patterns: dict[str, str]
+    ) -> str | None:
+        """Extract the first text value for a pattern from a given element."""
+        for _key, pattern in patterns.items():
+            texts = self._extract_flat_texts(
+                element, pattern, filter_empty=True, use_full_text=True
+            )
+            if texts:
+                return texts[0]
+        return None
+
     def _extract_with_fallbacks(
         self, element: ET.Element, patterns: list[str], use_full_text: bool = False
     ) -> str | None:

@@ -211,11 +211,10 @@ def verify(
         typer.echo("Error: text cannot be empty", err=True)
         raise typer.Exit(code=1) from None
 
-    if output != "quiet":
+    if output not in ("json", "quiet"):
         _show_header(resolved)
-
-    if llm_enabled:
-        typer.echo("  LLM: enabled")
+        if llm_enabled:
+            typer.echo("  LLM: enabled")
 
     # --- Run pipeline with progress spinner ---
     show_progress = output != "json" and output != "quiet" and console
@@ -542,6 +541,7 @@ def serve(
     """
     try:
         from pyeuropepmc.ui import create_app
+        from pyeuropepmc.ui.app import LOCAL_HOSTS
     except ImportError:
         typer.echo(
             "Flask is required for the web UI.\nInstall with: pip install pyeuropepmc[ui]",
@@ -550,6 +550,9 @@ def serve(
         raise typer.Exit(code=1) from None
 
     app = create_app()
+    if host not in LOCAL_HOSTS:
+        # Bound beyond this machine on request: its host names are not known here.
+        app.config["UI_ALLOWED_HOSTS"] = None
     url = f"http://{host}:{port}"
 
     if console:
@@ -559,7 +562,8 @@ def serve(
     else:
         typer.echo(f"Starting pyEuropePMC Claim UI at {url}")
 
-    app.run(host=host, port=port, debug=debug)
+    # The CLI has loaded .env already; Flask would load it again without the allow-list.
+    app.run(host=host, port=port, debug=debug, load_dotenv=False)
 
 
 # ------------------------------------------------------------------ #

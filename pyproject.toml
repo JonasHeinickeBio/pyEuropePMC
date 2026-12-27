@@ -31,6 +31,8 @@ urls = { Homepage = "https://github.com/JonasHeinickeBio/pyEuropePMC", Documenta
 [tool.poetry]
 packages = [{ include = "pyeuropepmc", from = "src" }]
 include = [{ path = "src/pyeuropepmc/py.typed", format = ["sdist", "wheel"] }]
+# The MCP tool reference is read on GitHub and by the tests, never at run time.
+exclude = ["src/pyeuropepmc/mcp/README.md"]
 
 # PEP 735 dependency group. Both uv and Poetry 2.x read this; the previous
 # [tool.poetry.group.dev.dependencies] form was Poetry-only, so uv could not
@@ -77,7 +79,6 @@ rapidfuzz = ">=2.15.0,<5.0"
 rdflib = ">=6.0"
 requests = ">=2.32.5,<4.0"
 search-query = ">=0.15.0,<0.17"
-tenacity = ">=9.1.4,<11.0"
 tqdm = ">=4.67.1,<6.0"
 typer = ">=0.12.5"
 
@@ -163,6 +164,11 @@ testpaths = ["tests"]
 # tests/mcp/mcp_wire.py: version-neutral reads of MCP SDK objects (mcp 1.x and 2.x)
 pythonpath = ["tests/mcp"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# pytest-asyncio warns at startup when the option above is unset; fail the run instead
+filterwarnings = [
+  'error:The configuration option "asyncio_default_fixture_loop_scope" is unset:pytest.PytestDeprecationWarning',
+]
 markers = [
   "slow: mark test as slow (use '-m \"not slow\"' to skip)",
   "integration: mark test as integration (requires --run-integration)",
