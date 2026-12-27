@@ -124,6 +124,8 @@ All notable changes to PyEuropePMC are documented here.
 - **fulltext:** `MathMLConverter.to_html()` HTML-escapes the LaTeX it puts into the fragment.
   `to_svg()` compiles LaTeX built from the presentation MathML only: TeX annotations are ignored,
   document text is escaped and `latex` runs with `-no-shell-escape`.
+- **fulltext:** `to_markdown()` puts a code listing's `language` after the fence only when it is a
+  plain name. Any other value is left out.
 
 ### Changed
 
