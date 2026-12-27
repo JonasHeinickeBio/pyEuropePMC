@@ -81,6 +81,15 @@ All notable changes to PyEuropePMC are documented here.
   no longer takes `--prisma-output`/`-o`; `knowledge-graph` takes `--domain`/`-d` instead of
   `--papers`/`-p`; `clinical-trials` takes `--condition`/`-c` and `--intervention`/`-i` instead of
   `--query`/`-q` and `--paper-id`/`-p`. `LLM_CACHE_ENABLED` is no longer read.
+- **pipeline:** `process_paper()` returns `enrichment_error` with the message when enrichment fails,
+  and the extraction timestamp in the RDF output is UTC. It used to be local time marked as UTC.
+- **benchmark:** `BenchmarkDataset.download()` raises `ConnectionError` when a download leaves no
+  article files or returns something that is not an archive. It used to report success.
+- **pipeline:** backslashes in an identifier are replaced by `_` in the RDF output filename.
+- **agentic:** `ResearchPipeline` marks a step `failed` or `skipped` when its agent or tool did not
+  run successfully, does not copy such a result to the global state, sets `completed_at` only for
+  completed steps and reports `steps_skipped`. An agent result with an `error` and no `status` now
+  stops the run.
 
 ### Added
 
