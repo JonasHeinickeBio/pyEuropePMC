@@ -4,6 +4,54 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **search:** Crossref is a `UnifiedSearch` source (`sources=["crossref"]`, or
+  `CrossrefSearchClient` on its own), with paging, `doi`, `title` and `author` filters and the
+  polite pool through `credentials={"email": ...}` or `CROSSREF_EMAIL`.
+
+- **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
+  or investigator, and `get_publications()` returns the articles linked to an award. See
+  [GrantsClient](docs/api/grants-client.md).
+- **search:** `biorxiv` and `medrxiv` sources for `UnifiedSearch` (`BioRxivClient`, `MedRxivClient`). The
+  bioRxiv API has no keyword search, so they filter title and abstract of the preprints in a date
+  window (last 30 days by default, `date_from`/`date_to`), newest first and at most 600 records per
+  search; a DOI query is looked up directly.
+- **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
+  (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
+  `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
+- **search:** `SearchClient.export_stream()` writes all results of a query to JSONL or CSV one page
+  at a time, with a fixed field list and optional deduplication by source and ID.
+  `SearchClient.iter_pages()` yields the pages, and `pyeuropepmc.utils.export_pages()` writes any
+  iterable of record lists.
+- **annotations:** `AnnotationsClient.get_annotations_batch()` retrieves the text-mining annotations
+  for a list of PMIDs or PMCIDs, 8 per request, grouped by article ID.
+- **article:** `ArticleClient.get_article_details_batch()` takes PMIDs, PMCIDs and DOIs, asks Europe
+  PMC for them in groups of 50 and returns one item per input, in input order, with a status of
+  `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
+  offline example in `examples/03-article-client/02-batch-metadata.py`.
+- **search:** `UnifiedSearch.search(diagnostics=True)` adds `provenance` to every merged record, a
+  `{"source", "source_id"}` for each input record merged into it, and `successful_sources` and
+  `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
+  merged by title similarity alone. Without `diagnostics` the result is unchanged.
+- **citations:** `CitationWalker.walk_graph()` returns a `CitationGraph` with nodes, directed citing
+  to cited edges, depths, merged duplicate IDs and the requests that failed. `to_json()` and
+  `to_graphml()` export it for network tools.
+- **zotero:** `ZoteroClient` can be imported from `pyeuropepmc`. The import works without the
+  `zotero` extra; creating a client then raises `ImportError`. New
+  [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
+  `examples/12-zotero/`.
+- **fulltext:** `FullTextClient.download_supplementary_files()` and `download_supplementary_file()`
+  save the supplementary files of an open-access article. The ZIP that Europe PMC serves is cached
+  and unpacked with a size cap, and member paths are reduced to file names. `clear_cache()` and the
+  cache statistics now include the `zip` folder.
+- **search:** `IdentifierResolver` looks up a DOI, PMID, PMCID or arXiv id in Europe PMC or arXiv and returns the
+  record's identifiers and the source that answered, with separate `resolved`, `ambiguous`, `unresolved` and
+  `failed` outcomes. `ArticleClient`, `FullTextClient` and `UnifiedSearch` offer it as `resolve_identifier()`.
+- **mcp:** `--idle-timeout SECONDS` and `PYEUROPEPMC_MCP_IDLE_TIMEOUT` make the stdio server exit
+  with status 0 when no request has arrived for that long; a running call is completed first. Off
+  by default.
+
 ### Fixed
 
 - **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
@@ -153,50 +201,6 @@ All notable changes to PyEuropePMC are documented here.
 - **zotero:** `ZoteroClient.add_paper()` returns the write response when the item was created but
   could not be added to the collection, and logs a warning with the collection key. It used to
   return `None`, so that a retry created a duplicate.
-
-### Added
-
-- **grants:** `GrantsClient` looks up awards in the Europe PMC Grants API by query, grant ID, funder
-  or investigator, and `get_publications()` returns the articles linked to an award. See
-  [GrantsClient](docs/api/grants-client.md).
-- **search:** `biorxiv` and `medrxiv` sources for `UnifiedSearch` (`BioRxivClient`, `MedRxivClient`). The
-  bioRxiv API has no keyword search, so they filter title and abstract of the preprints in a date
-  window (last 30 days by default, `date_from`/`date_to`), newest first and at most 600 records per
-  search; a DOI query is looked up directly.
-- **enrich:** `OrcidClient` can be imported from `pyeuropepmc`. New methods: `validate_orcid()`
-  (format and check digit), `get_author()`, which returns an `OrcidAuthor` record, and
-  `iter_work_pages()`. The client sends a bearer token from `access_token=` or `ORCID_ACCESS_TOKEN`.
-- **search:** `SearchClient.export_stream()` writes all results of a query to JSONL or CSV one page
-  at a time, with a fixed field list and optional deduplication by source and ID.
-  `SearchClient.iter_pages()` yields the pages, and `pyeuropepmc.utils.export_pages()` writes any
-  iterable of record lists.
-- **annotations:** `AnnotationsClient.get_annotations_batch()` retrieves the text-mining annotations
-  for a list of PMIDs or PMCIDs, 8 per request, grouped by article ID.
-- **article:** `ArticleClient.get_article_details_batch()` takes PMIDs, PMCIDs and DOIs, asks Europe
-  PMC for them in groups of 50 and returns one item per input, in input order, with a status of
-  `found`, `not_found`, `invalid` or `failed`. New types `BatchArticleResult` and `BatchArticleItem`;
-  offline example in `examples/03-article-client/02-batch-metadata.py`.
-- **search:** `UnifiedSearch.search(diagnostics=True)` adds `provenance` to every merged record, a
-  `{"source", "source_id"}` for each input record merged into it, and `successful_sources` and
-  `failed_sources` to `report.metadata`. `matched_sources` now also names a source whose record was
-  merged by title similarity alone. Without `diagnostics` the result is unchanged.
-- **citations:** `CitationWalker.walk_graph()` returns a `CitationGraph` with nodes, directed citing
-  to cited edges, depths, merged duplicate IDs and the requests that failed. `to_json()` and
-  `to_graphml()` export it for network tools.
-- **zotero:** `ZoteroClient` can be imported from `pyeuropepmc`. The import works without the
-  `zotero` extra; creating a client then raises `ImportError`. New
-  [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
-  `examples/12-zotero/`.
-- **fulltext:** `FullTextClient.download_supplementary_files()` and `download_supplementary_file()`
-  save the supplementary files of an open-access article. The ZIP that Europe PMC serves is cached
-  and unpacked with a size cap, and member paths are reduced to file names. `clear_cache()` and the
-  cache statistics now include the `zip` folder.
-- **search:** `IdentifierResolver` looks up a DOI, PMID, PMCID or arXiv id in Europe PMC or arXiv and returns the
-  record's identifiers and the source that answered, with separate `resolved`, `ambiguous`, `unresolved` and
-  `failed` outcomes. `ArticleClient`, `FullTextClient` and `UnifiedSearch` offer it as `resolve_identifier()`.
-- **mcp:** `--idle-timeout SECONDS` and `PYEUROPEPMC_MCP_IDLE_TIMEOUT` make the stdio server exit
-  with status 0 when no request has arrived for that long; a running call is completed first. Off
-  by default.
 
 ### Security
 

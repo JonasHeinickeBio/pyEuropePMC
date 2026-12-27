@@ -293,6 +293,12 @@ _BUILTINS: tuple[SourceSpec, ...] = (
         credential_kwargs=("email",),
     ),
     SourceSpec(
+        "crossref",
+        f"{_S}.crossref:CrossrefSearchClient",
+        capabilities=frozenset({CAP_SEARCH, CAP_GET_PAPER}),
+        credential_kwargs=("email",),
+    ),
+    SourceSpec(
         "zenodo",
         f"{_S}.zenodo:ZenodoClient",
         capabilities=frozenset({CAP_SEARCH, CAP_GET_PAPER}),
