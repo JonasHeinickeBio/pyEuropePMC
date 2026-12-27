@@ -129,6 +129,10 @@ All notable changes to PyEuropePMC are documented here.
 - **core:** the `VALID001` message says that an argument is invalid. It told `ArticleClient` and
   `AnnotationsClient` callers that both arguments must be dictionaries; `deep_merge_dicts()` keeps
   that wording for its own check.
+- **benchmark:** `eLife_984` and `biorxiv-10k-test-2000` match `*.xml`. Their pattern was `*.nxml`,
+  so their downloads matched no articles.
+- **benchmark:** the Hugging Face token is loaded with the package's `.env` loader. It searches the
+  current directory, its parents and `~/.config/pyeuropepmc/`, and leaves set variables as they are.
 
 ### Added
 
