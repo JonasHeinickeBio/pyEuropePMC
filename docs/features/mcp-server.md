@@ -108,6 +108,8 @@ The sample metrics need `pip install "pyeuropepmc[analytics]"` (pandas and numpy
 
 `export_papers` writes BibTeX, RIS, CSL-JSON, CSV, JSON or Markdown for a search `query` or a list of `ids`. Nothing is written to disk; the text comes back in the response.
 
+In CSV, a text value that a spreadsheet would read as a formula starts with an apostrophe. In Markdown tables and in the Markdown full text of `get_paper_fulltext`, text from the record or article is escaped with backslashes and code blocks are fenced; DOIs stay as they are.
+
 ```text
 export_papers  query="malaria AND TITLE:vaccine", format="bibtex", limit=50
 export_papers  ids=["16004729", "PMC5321187", "10.1038/s41579-019-0296-0"], format="ris"

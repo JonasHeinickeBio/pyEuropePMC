@@ -141,6 +141,13 @@ All notable changes to PyEuropePMC are documented here.
   workflows run at once (HTTP 429 otherwise), only the newest 100 workflows are kept, and a body
   that is not a JSON object with a text string gets HTTP 400.
 - **ui:** the BibTeX download TeX-escapes text fields and percent-encodes unbalanced braces.
+- **mcp, export:** CSV from `export_papers`, `to_csv()` and `export_results(format="csv")` prefixes
+  an apostrophe to text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, so a
+  spreadsheet shows it instead of evaluating it (plain numbers are unchanged). Excel output stores
+  such text as text, without the apostrophe.
+- **mcp:** record and article text is Markdown-escaped in `export_papers` tables (DOIs stay as they
+  are), in the `markdown` format of `get_paper_fulltext` and its batch form, and in the title of the
+  `epmc://paper/{pmcid}` resource. Code blocks in that full text are now fenced.
 
 ### Changed
 
