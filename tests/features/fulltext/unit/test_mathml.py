@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import subprocess
 from unittest.mock import MagicMock, patch
 from xml.etree import ElementTree as ET
@@ -223,6 +224,12 @@ class TestToHtml:
         assert 'class="math-display"' in html
         assert "\\[x\\]" in html
 
+    def test_article_text_is_html_escaped(self, conv):
+        elem = _mml("<math><mrow>&lt;b&gt;x&lt;/b&gt; &amp; y</mrow></math>")
+        assert conv.to_html(elem) == (
+            '<span class="math-inline">\\(&lt;b&gt;x&lt;/b&gt; &amp; y\\)</span>'
+        )
+
 
 class TestToSvg:
     def test_latex_not_found_raises(self, conv):
@@ -268,6 +275,45 @@ class TestToSvg:
         with patch("subprocess.run", side_effect=[latex_ok, svg_result]):
             result = conv.to_svg(elem)
         assert result == "<svg>ok</svg>"
+
+    @staticmethod
+    def _compiled_source(conv, elem):
+        sources = []
+
+        def fake_run(command, **kwargs):
+            if command[0] == "latex":
+                sources.append(Path(command[-2], command[-1]).read_text())
+            return MagicMock(stdout=b"<svg/>")
+
+        with patch("subprocess.run", side_effect=fake_run) as run:
+            conv.to_svg(elem)
+        assert "-no-shell-escape" in run.call_args_list[0].args[0]
+        return sources[0]
+
+    def test_tex_annotation_is_not_compiled(self, conv):
+        elem = _mml(
+            "<math><semantics><mi>x</mi>"
+            '<annotation encoding="application/x-tex">\\input{notes}</annotation>'
+            "</semantics></math>"
+        )
+        source = self._compiled_source(conv, elem)
+        assert "\\input" not in source
+        assert "$x$" in source
+        assert conv.convert_to_latex(elem) == "\\input{notes}"
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "\\input{notes}",
+            "<mrow>\\input{notes}</mrow>",
+            "<mi>x</mi>\\input{notes}",
+            "<ms>\\input{notes}</ms>",
+        ],
+    )
+    def test_loose_text_is_escaped_before_compiling(self, conv, body):
+        source = self._compiled_source(conv, _mml(f"<math>{body}</math>"))
+        assert "\\input" not in source
+        assert "\\backslash" in source
 
 
 MML = "http://www.w3.org/1998/Math/MathML"
