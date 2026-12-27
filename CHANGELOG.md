@@ -200,6 +200,10 @@ All notable changes to PyEuropePMC are documented here.
 - **zotero:** `ZoteroClient.add_paper()` returns the write response when the item was created but
   could not be added to the collection, and logs a warning with the collection key. It used to
   return `None`, so that a retry created a duplicate.
+- **search:** `QueryBuilder(validate=True)` accepts the Europe PMC syntax the builder writes: ranges
+  from `date_range()` and `citation_count()`, quoted phrases and `AND NOT`. These raised `QUERY004`.
+  `build()` now returns the query unchanged; it used to return PubMed syntax such as `cancer[all]`,
+  which Europe PMC does not accept. Reversed or malformed ranges are rejected.
 
 ### Security
 

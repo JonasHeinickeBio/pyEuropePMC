@@ -9,10 +9,12 @@ Tests cover:
 - Edge cases and validation
 """
 
+from collections.abc import Callable
 from datetime import datetime
 
 import pytest
 
+from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import QueryBuilderError
 from pyeuropepmc.features.literature.query_builder import QueryBuilder
 
@@ -697,6 +699,79 @@ class TestValidation:
         qb = QueryBuilder(validate=False)
         query = qb.keyword("cancer").build(validate=False)
         assert query == "cancer"
+
+
+# One query per public builder method, each valid Europe PMC syntax.
+BUILDER_QUERIES: dict[str, Callable[[QueryBuilder], QueryBuilder]] = {
+    "years": lambda qb: qb.date_range(start_year=2020, end_year=2023),
+    "start_year": lambda qb: qb.date_range(start_year=2020),
+    "end_year": lambda qb: qb.date_range(end_year=2020),
+    "dates": lambda qb: qb.date_range(start_date="2020-01-01", end_date="2023-12-31"),
+    "start_date": lambda qb: qb.date_range(start_date="2020-01-01"),
+    "end_date": lambda qb: qb.date_range(end_date="2023-12-31"),
+    "citation_range": lambda qb: qb.citation_count(min_count=10, max_count=100),
+    "citation_open": lambda qb: qb.citation_count(min_count=10),
+    "keyword": lambda qb: qb.keyword("cancer"),
+    "keyword_phrase_in_field": lambda qb: qb.keyword("gene editing", field="abstract"),
+    "keyword_parentheses": lambda qb: qb.keyword("p53 (human)"),
+    "keyword_quotes": lambda qb: qb.keyword('the "guardian" gene'),
+    "field_phrase": lambda qb: qb.field("author", "Smith J"),
+    "field_underscore": lambda qb: qb.field("grant_agency", "Wellcome"),
+    "field_bool": lambda qb: qb.field("open_access", True),
+    "pmcid": lambda qb: qb.pmcid("1234567"),
+    "source": lambda qb: qb.source("med"),
+    "accession_type": lambda qb: qb.accession_type("pdb"),
+    "cites": lambda qb: qb.cites("8521067"),
+    "or": lambda qb: qb.keyword("cancer").or_().keyword("tumor"),
+    "and_not": lambda qb: qb.keyword("cancer").and_().not_().keyword("review"),
+    "group": lambda qb: qb.group(QueryBuilder().field("author", "Smith J")),
+    "raw": lambda qb: qb.raw("(cancer OR tumor) AND CITED:[* TO 5]"),
+}
+
+
+@pytest.mark.unit
+class TestValidationOfEuropePmcSyntax:
+    """``validate=True`` accepts Europe PMC syntax and still rejects broken queries."""
+
+    @pytest.fixture(autouse=True)
+    def _require_search_query(self) -> None:
+        pytest.importorskip("search_query")
+
+    @pytest.mark.parametrize("add", BUILDER_QUERIES.values(), ids=BUILDER_QUERIES.keys())
+    def test_builder_output_passes_validation_unchanged(
+        self, add: Callable[[QueryBuilder], QueryBuilder]
+    ) -> None:
+        expected = add(QueryBuilder()).build()
+
+        assert add(QueryBuilder(validate=True)).build() == expected
+
+    @pytest.mark.parametrize(
+        "query",
+        [
+            "cancer AND (tumor",
+            "cancer)",
+            "cancer AND",
+            "cancer AND AND NOT review",
+            "cancer OR NOT review",
+            "cancer AND NOT",
+            '"cancer',
+            '"lung"cancer',
+            "PUB_YEAR:[2023 TO 2020]",
+            "FIRST_PDATE:[2023-01-02 TO 2023-01-01]",
+            "FIRST_PDATE:[2023-02-30 TO *]",
+            "PUB_YEAR:[2020 TO 2023-01-01]",
+            "PUB_YEAR:[2020 TO ]",
+            "PUB_YEAR:[2020 2023]",
+            "PUB_YEAR:[2020 TO 2023",
+            "PUB_YEAR:[2020 TO 2023]]",
+            "PUB_YEAR:[abc TO def]",
+        ],
+    )
+    def test_invalid_query_is_still_rejected(self, query: str) -> None:
+        with pytest.raises(QueryBuilderError) as exc_info:
+            QueryBuilder(validate=True).raw(query).build()
+
+        assert exc_info.value.error_code == ErrorCodes.QUERY004
 
 
 # Field validation tests

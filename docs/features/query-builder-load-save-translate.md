@@ -185,7 +185,7 @@ print(wos.build())
 
 - Europe PMC query syntax is not a `search-query` platform. Ranges and Europe PMC field prefixes built with `QueryBuilder` cannot be saved, translated or evaluated; save or translate the platform-specific strings you run elsewhere.
 - `evaluate()` works on titles and unfielded terms only.
-- `QueryBuilder(validate=True)` rewrites queries in PubMed syntax and rejects ranges; leave it off for Europe PMC queries.
+- `QueryBuilder(validate=True)` only checks the query structure in `build()`; see the [constructor reference](../api/query-builder.md#constructor).
 
 ## References
 
