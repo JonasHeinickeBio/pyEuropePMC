@@ -1,0 +1,335 @@
+{
+ "orcid-identifier": {
+  "uri": "https://orcid.org/0000-0002-1825-0097",
+  "path": "0000-0002-1825-0097",
+  "host": "orcid.org"
+ },
+ "person": {
+  "name": {
+   "given-names": {
+    "value": "Josiah"
+   },
+   "family-name": {
+    "value": "Carberry"
+   },
+   "credit-name": null,
+   "visibility": "public",
+   "path": "0000-0002-1825-0097"
+  },
+  "other-names": {
+   "other-name": [
+    {
+     "content": "Josiah Stinkney Carberry",
+     "visibility": "public",
+     "path": "/0000-0002-1825-0097/other-names/732317",
+     "put-code": 732317,
+     "display-index": 3
+    },
+    {
+     "content": "J. Carberry",
+     "visibility": "public",
+     "path": "/0000-0002-1825-0097/other-names/565981",
+     "put-code": 565981,
+     "display-index": 2
+    },
+    {
+     "content": "J. S. Carberry",
+     "visibility": "public",
+     "path": "/0000-0002-1825-0097/other-names/732318",
+     "put-code": 732318,
+     "display-index": 1
+    }
+   ],
+   "path": "/0000-0002-1825-0097/other-names"
+  },
+  "biography": {
+   "content": "Josiah Carberry is a fictitious person.",
+   "visibility": "public",
+   "path": "/0000-0002-1825-0097/biography"
+  },
+  "researcher-urls": {
+   "researcher-url": [
+    {
+     "url-name": "Brown University Page",
+     "url": {
+      "value": "http://library.brown.edu/about/hay/carberry.php"
+     },
+     "visibility": "public",
+     "path": "/0000-0002-1825-0097/researcher-urls/568395",
+     "put-code": 568395,
+     "display-index": 2
+    },
+    {
+     "url-name": "Wikipedia Entry",
+     "url": {
+      "value": "http://en.wikipedia.org/wiki/Josiah_Carberry"
+     },
+     "visibility": "public",
+     "path": "/0000-0002-1825-0097/researcher-urls/568394",
+     "put-code": 568394,
+     "display-index": 1
+    }
+   ],
+   "path": "/0000-0002-1825-0097/researcher-urls"
+  },
+  "keywords": {
+   "keyword": [
+    {
+     "content": "psychoceramics",
+     "visibility": "public",
+     "path": "/0000-0002-1825-0097/keywords/434187",
+     "put-code": 434187,
+     "display-index": 3
+    },
+    {
+     "content": "ionian philology",
+     "visibility": "public",
+     "path": "/0000-0002-1825-0097/keywords/434184",
+     "put-code": 434184,
+     "display-index": 2
+    }
+   ],
+   "path": "/0000-0002-1825-0097/keywords"
+  },
+  "path": "/0000-0002-1825-0097/person"
+ },
+ "activities-summary": {
+  "educations": {
+   "affiliation-group": [],
+   "path": "/0000-0002-1825-0097/educations"
+  },
+  "employments": {
+   "affiliation-group": [
+    {
+     "external-ids": {
+      "external-id": []
+     },
+     "summaries": [
+      {
+       "employment-summary": {
+        "put-code": 4288,
+        "department-name": "Psychoceramics",
+        "role-title": "Professor",
+        "start-date": {
+         "year": {
+          "value": "1930"
+         },
+         "month": {
+          "value": "02"
+         },
+         "day": {
+          "value": "29"
+         }
+        },
+        "end-date": null,
+        "organization": {
+         "name": "Wesleyan University",
+         "address": {
+          "city": "Middletown",
+          "region": "CT",
+          "country": "US"
+         }
+        },
+        "url": null,
+        "external-ids": null,
+        "display-index": "0",
+        "visibility": "public",
+        "path": "/0000-0002-1825-0097/employment/4288"
+       }
+      }
+     ]
+    },
+    {
+     "external-ids": {
+      "external-id": []
+     },
+     "summaries": [
+      {
+       "employment-summary": {
+        "put-code": 4278,
+        "department-name": "Psychoceramics",
+        "role-title": "Professor",
+        "start-date": {
+         "year": {
+          "value": "1929"
+         },
+         "month": {
+          "value": "02"
+         },
+         "day": {
+          "value": "29"
+         }
+        },
+        "end-date": null,
+        "organization": {
+         "name": "Brown University",
+         "address": {
+          "city": "Providence",
+          "region": "RI",
+          "country": "US"
+         }
+        },
+        "url": null,
+        "external-ids": null,
+        "display-index": "0",
+        "visibility": "public",
+        "path": "/0000-0002-1825-0097/employment/4278"
+       }
+      }
+     ]
+    }
+   ],
+   "path": "/0000-0002-1825-0097/employments"
+  },
+  "works": {
+   "group": [
+    {
+     "external-ids": {
+      "external-id": [
+       {
+        "external-id-type": "doi",
+        "external-id-value": "10.5555/12345680",
+        "external-id-url": null,
+        "external-id-relationship": "self"
+       }
+      ]
+     },
+     "work-summary": [
+      {
+       "put-code": 9543020,
+       "title": {
+        "title": {
+         "value": "A Methodology for the Emulation of Architecture"
+        },
+        "subtitle": {
+         "value": "Journal of Psychoceramics"
+        },
+        "translated-title": null
+       },
+       "external-ids": {
+        "external-id": [
+         {
+          "external-id-type": "issn",
+          "external-id-value": "0264-3561",
+          "external-id-url": null,
+          "external-id-relationship": "part-of"
+         },
+         {
+          "external-id-type": "doi",
+          "external-id-value": "10.5555/12345680",
+          "external-id-url": null,
+          "external-id-relationship": "self"
+         }
+        ]
+       },
+       "url": null,
+       "type": "journal-article",
+       "publication-date": {
+        "year": {
+         "value": "2012"
+        },
+        "month": null,
+        "day": null
+       },
+       "journal-title": null,
+       "visibility": "public",
+       "path": "/0000-0002-1825-0097/work/9543020",
+       "display-index": "2"
+      },
+      {
+       "put-code": 18777963,
+       "title": {
+        "title": {
+         "value": "A Methodology for the Emulation of Architecture"
+        },
+        "subtitle": {
+         "value": "Journal of Psychoceramics"
+        },
+        "translated-title": null
+       },
+       "external-ids": {
+        "external-id": [
+         {
+          "external-id-type": "doi",
+          "external-id-value": "10.5555/12345680",
+          "external-id-url": null,
+          "external-id-relationship": "self"
+         }
+        ]
+       },
+       "url": null,
+       "type": "journal-article",
+       "publication-date": {
+        "year": {
+         "value": "2012"
+        },
+        "month": null,
+        "day": null
+       },
+       "journal-title": null,
+       "visibility": "public",
+       "path": "/0000-0002-1825-0097/work/18777963",
+       "display-index": "1"
+      }
+     ]
+    },
+    {
+     "external-ids": {
+      "external-id": [
+       {
+        "external-id-type": "doi",
+        "external-id-value": "10.5555/666655554444",
+        "external-id-url": null,
+        "external-id-relationship": "self"
+       }
+      ]
+     },
+     "work-summary": [
+      {
+       "put-code": 4562455,
+       "title": {
+        "title": {
+         "value": "The Memory Bus Considered Harmful"
+        },
+        "subtitle": {
+         "value": "Journal of Psychoceramics"
+        },
+        "translated-title": null
+       },
+       "external-ids": {
+        "external-id": [
+         {
+          "external-id-type": "issn",
+          "external-id-value": "0264-3561",
+          "external-id-url": null,
+          "external-id-relationship": "part-of"
+         },
+         {
+          "external-id-type": "doi",
+          "external-id-value": "10.5555/666655554444",
+          "external-id-url": null,
+          "external-id-relationship": "self"
+         }
+        ]
+       },
+       "url": null,
+       "type": "journal-article",
+       "publication-date": {
+        "year": {
+         "value": "2012"
+        },
+        "month": null,
+        "day": null
+       },
+       "journal-title": null,
+       "visibility": "public",
+       "path": "/0000-0002-1825-0097/work/4562455",
+       "display-index": "0"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "path": "/0000-0002-1825-0097"
+}

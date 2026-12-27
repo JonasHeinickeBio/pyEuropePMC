@@ -25,6 +25,7 @@ _LAZY = {
     "DataCiteClient": "pyeuropepmc.features.enrich.sources.datacite:DataCiteClient",
     "ICiteClient": "pyeuropepmc.features.enrich.sources.icite:ICiteClient",
     "OpenAlexClient": "pyeuropepmc.features.enrich.sources.openalex:OpenAlexClient",
+    "OrcidAuthor": "pyeuropepmc.features.enrich.sources.orcid:OrcidAuthor",
     "OrcidClient": "pyeuropepmc.features.enrich.sources.orcid:OrcidClient",
     "RorClient": "pyeuropepmc.features.enrich.sources.ror:RorClient",
     "SemanticScholarClient": (
@@ -49,7 +50,10 @@ if TYPE_CHECKING:
     from pyeuropepmc.features.enrich.sources.datacite import DataCiteClient as DataCiteClient
     from pyeuropepmc.features.enrich.sources.icite import ICiteClient as ICiteClient
     from pyeuropepmc.features.enrich.sources.openalex import OpenAlexClient as OpenAlexClient
-    from pyeuropepmc.features.enrich.sources.orcid import OrcidClient as OrcidClient
+    from pyeuropepmc.features.enrich.sources.orcid import (
+        OrcidAuthor as OrcidAuthor,
+        OrcidClient as OrcidClient,
+    )
     from pyeuropepmc.features.enrich.sources.ror import RorClient as RorClient
     from pyeuropepmc.features.enrich.sources.semantic_scholar import (
         SemanticScholarClient as SemanticScholarClient,

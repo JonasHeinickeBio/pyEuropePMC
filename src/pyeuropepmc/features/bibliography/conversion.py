@@ -117,7 +117,8 @@ class CitationConverter:
             lines.append(f"SN  - {ref.isbn}")
 
         lines.append("ER  - ")
-        return "\n".join(lines)
+        # RIS is line based: a line break inside a value would start a broken tag line
+        return "\n".join(" ".join(line.splitlines()) for line in lines)
 
     def _bibentry_to_ris(self, entry: BibEntry) -> str:
         ref = Reference(
@@ -135,6 +136,7 @@ class CitationConverter:
             doi=entry.fields.get("doi"),
             pmid=entry.fields.get("pmid"),
             abstract=entry.fields.get("abstract", "").strip("{} "),
+            url=entry.fields.get("url"),
             entry_type=entry.entry_type,
         )
         return self._reference_to_ris(ref)

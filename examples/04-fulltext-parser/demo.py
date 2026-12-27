@@ -18,7 +18,7 @@ def main():
     print("=== Europe PMC Full Text XML Parser Demo ===\n")
 
     # Create downloads directory
-    downloads_dir = Path("downloads")
+    downloads_dir = Path(__file__).resolve().parent / "downloads"
     downloads_dir.mkdir(exist_ok=True)
 
     # Initialize the full text client

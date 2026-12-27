@@ -7,19 +7,11 @@ needs the status, the best copy and a few alternatives.
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
-# DOIs are "10." + a registrant code + "/" + a suffix with almost no restrictions.
-_DOI_RE = re.compile(r"^10\.\d{4,9}/\S+$")
+from pyeuropepmc.features.literature._batch import clean_doi as clean_doi
+
 _MAX_ALTERNATIVES = 5
-
-
-def clean_doi(value: str) -> str:
-    """A DOI without a ``doi:`` prefix or ``https://doi.org/`` URL, or ``""`` if malformed."""
-    doi = value.strip()
-    doi = re.sub(r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", doi, flags=re.IGNORECASE)
-    return doi if _DOI_RE.match(doi) else ""
 
 
 def _text(value: Any) -> str | None:
