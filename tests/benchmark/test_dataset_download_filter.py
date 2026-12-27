@@ -58,6 +58,10 @@ def test_token_from_env_file_reaches_snapshot_download(tmp_path, monkeypatch, va
 
     def snapshot_download(*, local_dir, token, **kwargs):
         tokens.append(token)
+        # A download without article files counts as failed.
+        article = Path(local_dir) / "PLOS_1000" / "a" / "a.xml"
+        article.parent.mkdir(parents=True)
+        article.write_text("x")
         return local_dir
 
     monkeypatch.setitem(
