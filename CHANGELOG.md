@@ -148,6 +148,14 @@ All notable changes to PyEuropePMC are documented here.
 - **mcp:** record and article text is Markdown-escaped in `export_papers` tables (DOIs stay as they
   are), in the `markdown` format of `get_paper_fulltext` and its batch form, and in the title of the
   `epmc://paper/{pmcid}` resource. Code blocks in that full text are now fenced.
+- **fulltext:** the default file cache (`pyeuropepmc_cache` in the system temporary directory) is
+  now created for the current user only (mode 0700), and an existing one of yours is closed to
+  other users. Files and folders in it that belong to another user are not read. If the directory
+  itself belongs to another user, `FullTextClient` warns and runs without a file cache; pass
+  `cache_dir=` to choose another. A `cache_dir` you pass is used as before.
+- **fulltext:** the Unpaywall PDF and XML fallbacks request only http(s) links to public
+  addresses, check every redirect the same way and follow at most five. Unpaywall XML larger than
+  100 MiB is refused. A host that only a proxy can resolve is refused too.
 
 ### Changed
 
