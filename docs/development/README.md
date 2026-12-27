@@ -21,6 +21,7 @@ Related pages:
 - [XML parser internals](xml-parser-internals.md)
 - [Documentation](documentation.md)
 - [Feature Suggester workflow](feature-suggester.md)
+- [Audit remediation, December 2026](audit-remediation-2026-12.md)
 
 ## Setup
 
