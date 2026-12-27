@@ -138,15 +138,3 @@ class TableParser(BaseParser):
                 colgroups.append(colgroup_data)
 
         return colgroups
-
-    def _extract_first_text_from_element(
-        self, element: ET.Element, patterns: dict[str, str]
-    ) -> str | None:
-        """Extract the first text value for a pattern from a given element."""
-        for _key, pattern in patterns.items():
-            texts = self._extract_flat_texts(
-                element, pattern, filter_empty=True, use_full_text=True
-            )
-            if texts:
-                return texts[0]
-        return None
