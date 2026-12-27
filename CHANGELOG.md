@@ -74,6 +74,13 @@ All notable changes to PyEuropePMC are documented here.
 - **mappers:** `to_rdf()` maps each relationship once, so related entities get the caller's
   `extraction_info` in their provenance. They used to get the default method and the current time.
   `RDFMapper.map_fields()` no longer adds relationship triples; call `map_relationships()` for those.
+- **cli:** the `agentic` commands are registered as `pyeuropepmc agentic ...` and call
+  `SmartCitationAnalysis` with its real arguments; each of them raised `TypeError` before. Commands
+  that analyze papers fetch them from Europe PMC first, `--format json` prints JSON, and a missing
+  result exits with status 1. Options without a counterpart in the agent changed: `literature-review`
+  no longer takes `--prisma-output`/`-o`; `knowledge-graph` takes `--domain`/`-d` instead of
+  `--papers`/`-p`; `clinical-trials` takes `--condition`/`-c` and `--intervention`/`-i` instead of
+  `--query`/`-q` and `--paper-id`/`-p`. `LLM_CACHE_ENABLED` is no longer read.
 
 ### Added
 

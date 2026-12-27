@@ -108,6 +108,7 @@ PyEuropePMC parses every XML document it reads with [defusedxml](https://pypi.or
 | `pyeuropepmc normalize` | Turn JATS XML into clean text (`text`), sections (`sections`) or BioC JSON (`bioc`); `classify` a heading; `batch` a directory |
 | `pyeuropepmc benchmark` | Score and profile the XML parser on a local folder or a published dataset |
 | `pyeuropepmc claim` | Check the claims in a text against Europe PMC literature with LLM agents (needs the `agentic` extra and an API key) |
+| `pyeuropepmc agentic` | LLM analysis of a paper (`cite-analyze`, `analyze-preprint`), of search hits (`screen-papers`, `literature-review`) or of a topic (`analyze-question`, `knowledge-graph`, `clinical-trials`); needs the `agentic` extra and an API key |
 
 ```bash
 pyeuropepmc unified_search search "CRISPR base editing" --limit 10 --output results.json
