@@ -4,6 +4,13 @@ All notable changes to PyEuropePMC are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
+  because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
+  type or tag is given (100 results were requested), and a list of tags is sent as separate filters
+  instead of one tag joined with spaces.
+
 ## [4.8.2] - 2026-12-16
 
 ### Fixed
