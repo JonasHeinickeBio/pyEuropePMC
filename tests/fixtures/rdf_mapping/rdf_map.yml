@@ -1,0 +1,41 @@
+_@prefix:
+  ex: "http://example.org/terms/"
+  bibo: "http://purl.org/ontology/bibo/"
+  foaf: "http://xmlns.com/foaf/0.1/"
+  frapo: "http://purl.org/cerif/frapo/"
+  dcterms: "http://purl.org/dc/terms/"
+  owl: "http://www.w3.org/2002/07/owl#"
+  prov: "http://www.w3.org/ns/prov#"
+  meshv: "http://id.nlm.nih.gov/mesh/vocab#"
+
+ScholarlyWorkEntity:
+  fields:
+    title: dcterms:title
+    publication_year: {predicate: "ex:year", datatype: "xsd:gYear"}
+
+PaperEntity:
+  fields:
+    doi: ex:doi
+    is_oa: {predicate: "ex:openAccess", datatype: "xsd:boolean"}
+    abstract: ex:abstract
+  multi_value_fields:
+    keywords: ex:keyword
+  relationships:
+    authors: {predicate: "ex:writtenBy", inverse: "ex:wrote"}
+    journal: {predicate: "ex:publishedIn"}
+    grants: {predicate: "ex:fundedBy"}
+
+AuthorEntity:
+  fields:
+    full_name: ex:name
+
+JournalEntity:
+  fields:
+    title: dcterms:title
+    issn: ex:issn
+
+GrantEntity:
+  fields:
+    award_id: ex:awardId
+  relationships:
+    recipients: {predicate: "ex:recipient"}

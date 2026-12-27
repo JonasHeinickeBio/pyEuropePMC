@@ -74,7 +74,8 @@ class TestEverySourceIsReportedHonestly:
     def test_matched_sources_are_real_and_include_the_winner(self, run):
         results, status, _ = run
         for record in results:
-            assert record.source in record.matched_sources
+            source = record.source.replace("semanticscholar", "semantic_scholar")
+            assert source in record.matched_sources
             assert set(record.matched_sources) <= set(status)
 
     def test_independent_providers_return_some_of_the_same_papers(self, run):

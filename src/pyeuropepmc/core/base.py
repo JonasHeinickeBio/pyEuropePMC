@@ -8,7 +8,7 @@ from typing import Any
 import backoff
 import requests
 
-from pyeuropepmc._useragent import get_user_agent
+from pyeuropepmc._useragent import get_user_agent, mask_contact_address
 
 from . import network
 from .error_codes import ErrorCodes, error_code_for_status
@@ -72,7 +72,7 @@ def _log_backoff(details: Any) -> None:
         details.get("wait", "unknown"),
         details["tries"],
         details["target"].__name__,
-        details["kwargs"].get("url", "?"),
+        mask_contact_address(details["kwargs"].get("url", "?")),
     )
 
 
@@ -82,7 +82,7 @@ def _log_giveup(details: Any) -> None:
         "Giving up after %s tries calling %s for %s",
         details["tries"],
         details["target"].__name__,
-        details["kwargs"].get("url", "?"),
+        mask_contact_address(details["kwargs"].get("url", "?")),
     )
 
 
@@ -94,6 +94,8 @@ _retry_on_transport_error = backoff.on_exception(
     giveup=_is_not_retryable,
     on_backoff=_log_backoff,
     on_giveup=_log_giveup,
+    # backoff's own log lines repeat ours with the exception text, which holds the full URL.
+    logger=None,
 )
 
 
@@ -162,11 +164,12 @@ class BaseAPIClient:
             raise APIClientError(ErrorCodes.FULL007)
 
         url: str = self.BASE_URL + endpoint
+        safe_url = mask_contact_address(url)  # for logs and error context
         try:
             actual_timeout = timeout if timeout is not None else self.DEFAULT_TIMEOUT
             self.logger.debug(
                 "GET request to %s with params=%s, stream=%s, timeout=%s",
-                url,
+                safe_url,
                 params,
                 stream,
                 actual_timeout,
@@ -174,7 +177,9 @@ class BaseAPIClient:
             response = self._send_get(
                 self.session, url=url, params=params, stream=stream, timeout=actual_timeout
             )
-            self.logger.info(f"GET request to {url} succeeded with status {response.status_code}")
+            self.logger.info(
+                f"GET request to {safe_url} succeeded with status {response.status_code}"
+            )
             return response
         except requests.HTTPError as e:
             # Map HTTP status codes to appropriate error codes
@@ -183,9 +188,9 @@ class BaseAPIClient:
             error_code = error_code_for_status(status_code) or ErrorCodes.NET001
 
             context = {
-                "url": url,
+                "url": safe_url,
                 "status_code": status_code,
-                "endpoint": endpoint,
+                "endpoint": mask_contact_address(endpoint),
             }
             self._note_retry_after(context, e)
 
@@ -193,8 +198,8 @@ class BaseAPIClient:
             raise APIClientError(error_code, context) from e
         except requests.RequestException as e:
             context = {
-                "url": url,
-                "error": str(e),
+                "url": safe_url,
+                "error": mask_contact_address(str(e)),
             }
             self.logger.error("[BaseAPIClient] Network request failed")
             raise APIClientError(ErrorCodes.NET001, context) from e
@@ -383,8 +388,9 @@ class BaseAPIClient:
             raise APIClientError(ErrorCodes.FULL007)
 
         url: str = self.BASE_URL + endpoint
+        safe_url = mask_contact_address(url)  # for logs and error context
         try:
-            self.logger.debug(f"POST request to {url} with data={data} and headers={headers}")
+            self.logger.debug(f"POST request to {safe_url} with data={data} and headers={headers}")
             response = self._send_post(
                 self.session,
                 url=url,
@@ -392,7 +398,9 @@ class BaseAPIClient:
                 headers=headers,
                 timeout=self.DEFAULT_TIMEOUT,
             )
-            self.logger.info(f"POST request to {url} succeeded with status {response.status_code}")
+            self.logger.info(
+                f"POST request to {safe_url} succeeded with status {response.status_code}"
+            )
             return response
         except requests.HTTPError as e:
             # Map HTTP status codes to appropriate error codes. "is not None":
@@ -402,9 +410,9 @@ class BaseAPIClient:
             error_code = error_code_for_status(status_code) or ErrorCodes.NET001
 
             context = {
-                "url": url,
+                "url": safe_url,
                 "status_code": status_code,
-                "endpoint": endpoint,
+                "endpoint": mask_contact_address(endpoint),
                 "method": "POST",
             }
             self._note_retry_after(context, e)
@@ -413,8 +421,8 @@ class BaseAPIClient:
             raise APIClientError(error_code, context) from e
         except requests.RequestException as e:
             context = {
-                "url": url,
-                "error": str(e),
+                "url": safe_url,
+                "error": mask_contact_address(str(e)),
                 "method": "POST",
             }
             self.logger.error("[BaseAPIClient] Network POST request failed")

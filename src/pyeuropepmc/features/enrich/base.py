@@ -20,6 +20,7 @@ from typing import Any
 
 import requests
 
+from pyeuropepmc._useragent import mask_contact_address
 from pyeuropepmc.cache.cache import CacheConfig
 from pyeuropepmc.core.exceptions import APIClientError
 from pyeuropepmc.features.common.base import BaseHTTPClient
@@ -324,26 +325,29 @@ class BaseEnrichmentClient(BaseHTTPClient):
                     return None
 
                 status_code = e.response.status_code if e.response else "UNKNOWN"
-                logger.error(f"HTTP error for {url}: Status {status_code} - {e}")
-                raise APIClientError(message=f"HTTP {status_code} error for API: {e}") from e
+                reason = mask_contact_address(str(e))  # the request URL can carry it
+                logger.error(f"HTTP error for {url}: Status {status_code} - {reason}")
+                raise APIClientError(message=f"HTTP {status_code} error for API: {reason}") from e
 
             except requests.ConnectionError as e:
-                logger.error(f"Connection error for {url}: {e}")
+                reason = mask_contact_address(str(e))
+                logger.error(f"Connection error for {url}: {reason}")
                 raise APIClientError(
                     message=(
                         f"Failed to connect to API. "
                         f"Please check your internet connection and try again. "
-                        f"Error: {e}"
+                        f"Error: {reason}"
                     )
                 ) from e
 
             except requests.Timeout as e:
-                logger.error(f"Request timeout for {url}: {e}")
+                reason = mask_contact_address(str(e))
+                logger.error(f"Request timeout for {url}: {reason}")
                 raise APIClientError(
                     message=(
                         f"Request timed out after {self.timeout}s. "
                         f"Consider increasing the timeout parameter. "
-                        f"Error: {e}"
+                        f"Error: {reason}"
                     )
                 ) from e
 

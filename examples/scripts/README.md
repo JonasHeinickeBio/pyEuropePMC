@@ -64,6 +64,10 @@ Converts XML documents to RDF using the YAML-based RDFMapper.
 ### xml_to_rdf_rml.py
 Converts XML documents to RDF using the RML-based RMLRDFizer.
 
+### enhanced_rdf_example.py
+Converts two sample search results to RDF with `convert_search_to_rdf` and writes
+`enhanced_rdf_output.ttl`. Runs offline.
+
 ---
 
 For more information, see the main [PyEuropePMC documentation](../README.md).
