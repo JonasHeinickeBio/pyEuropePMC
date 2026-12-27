@@ -247,7 +247,7 @@ def square(x):
 print(square(4), square(4), len(calls))  # 16 16 1
 ```
 
-`cached(cache_backend, key_prefix, ttl=None, tag=None, key_func=None)` builds the key from `key_prefix`, the function name and the arguments (`general:v1:square:{hash}`), unless you pass `key_func(*args, **kwargs) -> str`. A result of `None` is never cached, and `ttl` sets the expiry in both layers, like `set(expire=...)`.
+`cached(cache_backend, key_prefix, ttl=None, tag=None, key_func=None)` builds the key from `key_prefix`, the function name and the arguments (`general:v1:square:{hash}`), unless you pass `key_func(*args, **kwargs) -> str`. Method results are kept per instance, so they are not found again in L2 by a new process. A result of `None` is never cached, and `ttl` sets the expiry in both layers, like `set(expire=...)`.
 
 ## ArtifactStore
 

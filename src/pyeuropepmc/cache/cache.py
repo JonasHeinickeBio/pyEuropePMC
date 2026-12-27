@@ -13,6 +13,7 @@ This module provides a robust, thread-safe caching layer with:
 from collections.abc import Callable
 from enum import Enum
 import hashlib
+import inspect
 import json
 import logging
 import os
@@ -22,6 +23,8 @@ import tempfile
 import threading
 import time
 from typing import Any, TypeVar
+import uuid
+import weakref
 
 from pyeuropepmc.core.error_codes import ErrorCodes
 from pyeuropepmc.core.exceptions import ConfigurationError
@@ -1608,6 +1611,38 @@ class CacheBackend:
             logger.warning(f"Error closing cache: {e}")
 
 
+_identity_tokens: dict[int, str] = {}
+
+
+def _identity_token(obj: Any) -> str:
+    """Token for one object. Unlike its address, it is not reused after the object is freed."""
+    address = id(obj)
+    token = _identity_tokens.get(address)
+    if token is None:
+        try:
+            weakref.finalize(obj, _identity_tokens.pop, address, None)
+        except TypeError:  # no weak reference support, the address is all there is
+            return str(address)
+        token = _identity_tokens.setdefault(address, uuid.uuid4().hex)
+    return token
+
+
+def _key_form(value: Any) -> Any:
+    """JSON-ready form of an argument that keeps its type and the order of sequences."""
+    name = f"{type(value).__module__}.{type(value).__qualname__}"
+    if type(value) in (list, tuple):
+        return [name, [_key_form(item) for item in value]]
+    if type(value) in (set, frozenset):
+        return [name, sorted((_key_form(item) for item in value), key=json.dumps)]
+    if type(value) is dict:
+        pairs = [[_key_form(key), _key_form(item)] for key, item in value.items()]
+        return [name, sorted(pairs, key=json.dumps)]
+    repr_method: Any = type(value).__repr__
+    if repr_method is object.__repr__:
+        return [name, _identity_token(value)]
+    return [name, repr(value)]
+
+
 def cached(
     cache_backend: CacheBackend,
     key_prefix: str,
@@ -1629,7 +1664,10 @@ def cached(
     tag : str, optional
         Tag for grouped eviction
     key_func : Callable, optional
-        Custom function to generate cache key from args/kwargs
+        Custom function to generate cache key from args/kwargs. Without it the key is
+        built from the function's qualified name and the bound arguments, defaults
+        included; a ``self`` argument is identified by instance. Other objects are
+        identified by their ``repr``, so pass ``key_func`` if that leaves out state.
 
     Returns
     -------
@@ -1647,23 +1685,27 @@ def cached(
     F = TypeVar("F", bound=Callable[..., Any])
 
     def decorator(func: F) -> F:
+        def default_key(args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
+            bound = inspect.signature(func).bind(*args, **kwargs)
+            bound.apply_defaults()
+            arguments = [
+                [name, _identity_token(value) if name == "self" else _key_form(value)]
+                for name, value in bound.arguments.items()
+            ]
+            if inspect.ismethod(func):  # a bound method: self is not among the arguments
+                arguments.append(["__self__", _identity_token(func.__self__)])
+            # hashed so that _normalize_key cannot collapse whitespace inside string arguments
+            digest = hashlib.sha256(json.dumps(arguments).encode()).hexdigest()
+            return cache_backend._normalize_key(
+                key_prefix, None, func=f"{func.__module__}.{func.__qualname__}", args=digest
+            )
+
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             if not cache_backend.config.enabled:
                 return func(*args, **kwargs)
 
             # Generate cache key
-            if key_func:
-                cache_key = key_func(*args, **kwargs)
-            else:
-                # Default: use function name + args/kwargs
-                # repr keeps argument order: _normalize_value sorts lists and tuples, which
-                # would give f(1, 2) and f(2, 1) the same key.
-                key_parts = {
-                    "func": func.__name__,
-                    "args": repr(args),
-                    "kwargs": repr(sorted(kwargs.items())),
-                }
-                cache_key = cache_backend._normalize_key(key_prefix, None, **key_parts)
+            cache_key = key_func(*args, **kwargs) if key_func else default_key(args, kwargs)
 
             # Try cache first
             result = cache_backend.get(cache_key)

@@ -17,12 +17,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 import json
 import logging
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import tarfile
 from typing import Any
 import zipfile
 
 from pyeuropepmc._optional_imports import is_package_available
+from pyeuropepmc.core.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -241,6 +242,13 @@ class BenchmarkDataset:
         -------
         Path
             Path to the local dataset directory.
+
+        Raises
+        ------
+        ValueError
+            For the ``local`` dataset.
+        ConnectionError
+            If no download method delivers article files or an archive.
         """
         if not force and self.is_downloaded:
             logger.info("Dataset %s already downloaded at %s", self.name, self._local_dir)
@@ -252,7 +260,9 @@ class BenchmarkDataset:
         logger.info("Downloading dataset %s from %s", self.name, self._source)
 
         # Try backends in order
-        if _try_huggingface_download(self.name, self._local_dir, force, progress_callback):
+        if _try_huggingface_download(
+            self.name, self._local_dir, self.info.filename_glob, force, progress_callback
+        ):
             return self._local_dir
 
         if _try_http_download(self._source, self._local_dir, self.name, force, progress_callback):
@@ -329,6 +339,7 @@ class BenchmarkDataset:
 def _try_huggingface_download(
     name: str,
     target_dir: Path,
+    filename_glob: str,
     force: bool = False,
     progress_callback: Any | None = None,
 ) -> bool:
@@ -365,12 +376,12 @@ def _try_huggingface_download(
 
         # The GROBID evaluation datasets are stored as subdirectories
         # inside the HF repo: PMC_sample_1943/, PLOS_1000/, etc.
-        # Only download .nxml files (skip PDFs and other formats).
+        # Only the article files are downloaded (skips PDFs and other formats).
         repo_id = "sciencialab/grobid-evaluation"
         downloaded_path = snapshot_download(  # nosec B615
             repo_id=repo_id,
             repo_type="dataset",
-            allow_patterns=[f"{name}/**/*.nxml"],
+            allow_patterns=[f"{name}/**/{filename_glob}"],
             local_dir=str(target_dir),
             token=token,
         )
@@ -395,6 +406,10 @@ def _try_huggingface_download(
                 else:
                     shutil.move(str(item), str(dest))
             subdir.rmdir()
+
+        if not any(p.suffix in (".xml", ".nxml") for p in target_dir.rglob("*")):
+            logger.warning("Hugging Face download of %s contains no article files", name)
+            return False
 
         return True
 
@@ -438,13 +453,13 @@ def _try_huggingface_load_dataset(
         with open(manifest_path, "w") as f:
             json.dump(manifest, f, indent=2)
 
-        logger.info(
-            "Hugging Face dataset %s indexed %d articles at %s",
+        logger.warning(
+            "Hugging Face dataset %s: indexed %d articles at %s, no article files downloaded",
             name,
             len(manifest),
             target_dir,
         )
-        return True
+        return False
     except Exception as e:
         logger.warning("Hugging Face dataset load failed: %s", e)
         return False
@@ -466,12 +481,16 @@ def _try_http_download(
         return True
     except ImportError:
         pass
+    except ValidationError:
+        raise
     except Exception as e:
         logger.debug("requests download failed: %s", e)
 
     try:
         _http_download_urllib(source_url, target_dir, name)
         return True
+    except ValidationError:
+        raise
     except Exception as e:
         logger.debug("urllib download failed: %s", e)
 
@@ -503,6 +522,7 @@ def _http_download_requests(
             if progress_callback and total:
                 progress_callback(downloaded, total)
 
+    _require_archive(archive_path)
     _extract_archive(archive_path, target_dir)
 
 
@@ -516,7 +536,17 @@ def _http_download_urllib(url: str, target_dir: Path, name: str) -> None:
     logger.info("Downloading %s → %s (urllib)", url, archive_path)
     urllib.request.urlretrieve(url, archive_path)  # nosec
 
+    _require_archive(archive_path)
     _extract_archive(archive_path, target_dir)
+
+
+def _require_archive(archive_path: Path) -> None:
+    """Delete a download that is not a zip or tar archive and raise."""
+    # zipfile and tarfile are imported at the top of this module.
+    if zipfile.is_zipfile(archive_path) or tarfile.is_tarfile(archive_path):
+        return
+    archive_path.unlink()
+    raise ValueError(f"Download is not a zip or tar archive: {archive_path.name}")
 
 
 def _extract_archive(archive_path: Path, target_dir: Path) -> None:
@@ -533,12 +563,11 @@ def _extract_archive(archive_path: Path, target_dir: Path) -> None:
             zf.extractall(target_dir)  # nosec B202
     elif tarfile.is_tarfile(archive_path):
         with tarfile.open(archive_path, "r:*") as tf:
-            # Validate all member paths before extraction
-            for member in tf.getmembers():
-                resolved = (target_dir / member.name).resolve()
-                if not resolved.is_relative_to(target_dir.resolve()):
-                    raise ValueError(f"Tar entry escapes target directory: {member.name}")
-            tf.extractall(target_dir)  # nosec B202
+            _check_tar_members(tf.getmembers(), target_dir)
+            if hasattr(tarfile, "data_filter"):
+                tf.extractall(target_dir, filter="data")  # nosec B202
+            else:
+                tf.extractall(target_dir)  # nosec B202
     else:
         logger.warning("Unknown archive format: %s", archive_path)
         return
@@ -546,3 +575,43 @@ def _extract_archive(archive_path: Path, target_dir: Path) -> None:
     # Remove archive after extraction
     archive_path.unlink()
     logger.info("Extraction complete")
+
+
+def _check_tar_members(members: list[tarfile.TarInfo], target_dir: Path) -> None:
+    """Refuse the whole archive, before extraction, if any member is unsafe.
+
+    A member must be a file, directory or link, and both its path and a link's
+    target must stay inside ``target_dir`` without passing through another link
+    of the same archive.
+    """
+    root = target_dir.resolve()
+    links = {PurePosixPath(m.name).parts for m in members if m.issym() or m.islnk()}
+
+    def is_inside(parts: tuple[str, ...], is_link_target: bool = False) -> bool:
+        walked: list[str] = []
+        for i, part in enumerate(parts):
+            if part == "..":
+                if not walked:
+                    return False
+                walked.pop()
+            else:
+                walked.append(part)
+            if (is_link_target or i < len(parts) - 1) and tuple(walked) in links:
+                return False
+        return root.joinpath(*parts).resolve().is_relative_to(root)
+
+    for member in members:
+        path = PurePosixPath(member.name)
+        safe = not path.is_absolute() and ".." not in path.parts and is_inside(path.parts)
+        if safe and (member.issym() or member.islnk()):
+            # A symlink target is relative to the link's directory, a hard link
+            # target to the archive root.
+            base = path.parts[:-1] if member.issym() else ()
+            target = PurePosixPath(member.linkname)
+            safe = not target.is_absolute() and is_inside(base + target.parts, True)
+        elif safe:
+            safe = member.isfile() or member.isdir()
+        if not safe:
+            raise ValidationError(
+                message=f"Refusing to extract tar archive: unsafe member {member.name!r}"
+            )
