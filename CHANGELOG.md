@@ -147,6 +147,10 @@ All notable changes to PyEuropePMC are documented here.
 - **citations:** `CitationWalker.walk_graph()` returns a `CitationGraph` with nodes, directed citing
   to cited edges, depths, merged duplicate IDs and the requests that failed. `to_json()` and
   `to_graphml()` export it for network tools.
+- **zotero:** `ZoteroClient` can be imported from `pyeuropepmc`. The import works without the
+  `zotero` extra; creating a client then raises `ImportError`. New
+  [documentation page](docs/api/zotero-client.md) and DOI and PMID import examples in
+  `examples/12-zotero/`.
 
 ### Security
 

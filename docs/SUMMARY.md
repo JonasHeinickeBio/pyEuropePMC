@@ -53,6 +53,7 @@
 * [ArticleClient](api/article-client.md)
 * [FullTextClient](api/fulltext-client.md)
 * [FTPDownloader](api/ftp-downloader.md)
+* [ZoteroClient](api/zotero-client.md)
 * [GrantsClient](api/grants-client.md)
 * [QueryBuilder](api/query-builder.md)
 * [EuropePMCParser](api/parser.md)

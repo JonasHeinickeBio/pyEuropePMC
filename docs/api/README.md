@@ -17,6 +17,7 @@ from pyeuropepmc import (
     QueryBuilder,
     SearchClient,
     UnifiedSearch,
+    ZoteroClient,
 )
 ```
 
@@ -29,6 +30,7 @@ from pyeuropepmc import (
 | `SearchClient` | Search Europe PMC | `search()`, `search_all()`, `export_stream()`, `get_hit_count()`, `search_and_parse()`, `search_ids_only()`, `export_results()` | [SearchClient](search-client.md) |
 | `ArticleClient` | Metadata, citations, references and links for one article | `get_article_details()`, `get_citations()`, `get_references()`, `get_citation_count()`, `get_reference_count()`, `get_supplementary_files()` | [ArticleClient](article-client.md) |
 | `FullTextClient` | Full-text XML, PDF and HTML | `get_fulltext_content()`, `check_fulltext_availability()`, `download_xml_by_pmcid()`, `download_pdf_by_pmcid()`, `download_pdf_with_provenance()`, `download_pdf_by_doi()`, `download_html_by_pmcid()`, `download_fulltext_batch()` | [FullTextClient](fulltext-client.md) |
+| `ZoteroClient` | Read a Zotero library and add papers to it (`zotero` extra) | `search()`, `get_item()`, `get_collections()`, `get_bibtex()`, `add_paper()` | [ZoteroClient](zotero-client.md) |
 | `FTPDownloader` | Bulk PDF packages from the Europe PMC FTP site | `query_pmcids_in_ftp()`, `bulk_download_and_extract()` | [FTPDownloader](ftp-downloader.md) |
 | `GrantsClient` | Grant records and the articles linked to an award | `search()`, `search_all()`, `get_grant()`, `get_publications()` | [GrantsClient](grants-client.md) |
 | `QueryBuilder` | Build query strings | `keyword()`, `field()`, `and_()`, `or_()`, `not_()`, `date_range()`, `citation_count()`, `build()`, `save()`, `translate()` | [QueryBuilder](query-builder.md) |
@@ -107,6 +109,7 @@ Behind a proxy, set `HTTPS_PROXY`, which `requests` reads.
 - [ArticleClient](article-client.md)
 - [FullTextClient](fulltext-client.md)
 - [FTPDownloader](ftp-downloader.md)
+- [ZoteroClient](zotero-client.md)
 - [GrantsClient](grants-client.md)
 - [QueryBuilder](query-builder.md), including its [field names](query-builder.md#field-names)
 - [EuropePMCParser](parser.md)
