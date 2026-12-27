@@ -14,7 +14,8 @@ def main():
     print("=== Full Text XML Parser Simple Demo ===\n")
 
     # Use fixture file from tests
-    fixtures_dir = Path(__file__).parent.parent / "tests" / "fixtures" / "fulltext_downloads"
+    repo_root = Path(__file__).resolve().parents[2]
+    fixtures_dir = repo_root / "tests" / "fixtures" / "fulltext_downloads"
     xml_file = fixtures_dir / "PMC3258128.xml"
 
     if not xml_file.exists():
