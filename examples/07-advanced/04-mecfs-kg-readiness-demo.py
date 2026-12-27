@@ -25,7 +25,7 @@ FEATURES:
 - JSON report output for downstream analysis
 
 CACHING & RESUMPTION:
-- By default, checkpoints are saved after each phase to ~/.cache/mecfs_demo/
+- By default, checkpoints are saved after each phase to data/output/.mecfs_demo_cache/
 - Use --no-cache to disable caching
 - Use --clear-cache to delete existing checkpoints and start fresh
 - Use --no-resume to ignore checkpoints and re-run all phases
@@ -324,11 +324,8 @@ class CheckpointManager:
             return None
 
     def clear(self) -> None:
-        """Clear checkpoint and cache directory."""
-        if self.cache_dir.exists():
-            import shutil
-
-            shutil.rmtree(self.cache_dir)
+        """Delete the checkpoint file; the directory and other files in it are kept."""
+        self.checkpoint_file.unlink(missing_ok=True)
 
 
 def _env_int(name: str, default: int) -> int:
@@ -819,7 +816,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--cache-dir",
-        type=Path,
+        type=lambda value: Path(value) if value else None,
         default=DEFAULT_CACHE_PATH,
         help="Directory for checkpoint cache. Set to empty string to disable caching.",
     )
