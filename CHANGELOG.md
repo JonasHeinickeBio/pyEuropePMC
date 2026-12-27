@@ -275,6 +275,9 @@ All notable changes to PyEuropePMC are documented here.
 - **search:** `QueryBuilder(validate=True)` runs the parser once for a valid query string and reuses
   that result on later `build()` calls (up to 1024 query strings per process), so the parser's warnings
   for that string are printed only the first time.
+- **cli:** LangGraph is imported by `claim verify` and `claim stream` when they run, not by every
+  command. With the `agentic` extra installed, importing the CLI takes about 300 ms instead of 670 ms
+  (measured on one Linux machine with CPython 3.10), and `pyeuropepmc mcp` starts sooner too.
 
 ### Documentation
 

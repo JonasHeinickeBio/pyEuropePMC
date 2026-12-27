@@ -9,6 +9,7 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
+from pyeuropepmc.agentic import langgraph
 from pyeuropepmc.cli import app, claim
 
 runner = CliRunner()
@@ -40,7 +41,7 @@ RESULT = {
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
-    monkeypatch.setattr(claim, "LANGGRAPH_AVAILABLE", True)
+    monkeypatch.setattr(langgraph, "LANGGRAPH_AVAILABLE", True)
     # A fixed width and no colour, so that lines are not wrapped or split by escapes.
     monkeypatch.setattr(claim, "console", Console(width=200, color_system=None))
 
@@ -48,14 +49,14 @@ def _env(monkeypatch):
 @pytest.fixture
 def run_graph(monkeypatch):
     mock = MagicMock(return_value={})
-    monkeypatch.setattr(claim, "run_supervisor_graph", mock)
+    monkeypatch.setattr(langgraph, "run_supervisor_graph", mock)
     return mock
 
 
 @pytest.fixture
 def stream_graph(monkeypatch):
     mock = MagicMock(return_value=iter([]))
-    monkeypatch.setattr(claim, "stream_supervisor_graph", mock)
+    monkeypatch.setattr(langgraph, "stream_supervisor_graph", mock)
     return mock
 
 
@@ -83,7 +84,7 @@ def test_help(args, expected):
 
 @pytest.mark.parametrize("command", ["verify", "stream"])
 def test_without_langgraph_exits_1(monkeypatch, command):
-    monkeypatch.setattr(claim, "LANGGRAPH_AVAILABLE", False)
+    monkeypatch.setattr(langgraph, "LANGGRAPH_AVAILABLE", False)
 
     result = _invoke(command, "text")
 
