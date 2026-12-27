@@ -135,7 +135,7 @@ The Europe PMC clients raise the code of every status in this table except `HTTP
 
 | Code | Meaning | Raised by | Typical fix |
 |---|---|---|---|
-| `VALID001` | Invalid argument; the message text about dictionaries is generic | `ArticleClient` checks of the source, ID, `result_type`, `format`, `page`, `page_size` and `callback`; `AnnotationsClient` argument checks; `deep_merge_dicts()` | For `ArticleClient`, `err.context["field_name"]` names the argument |
+| `VALID001` | Invalid argument: wrong type, empty or not an allowed value. `deep_merge_dicts()` has its own message text | `ArticleClient` checks of the source, ID, `result_type`, `format`, `page`, `page_size` and `callback`; `AnnotationsClient` argument checks; `deep_merge_dicts()` | For `ArticleClient`, `err.context["field_name"]` names the argument |
 | `VALID002` | Invalid value | `save_to_json()` and `load_json()` permission errors; `UnpaywallClient` without a valid email | Check the file path; pass `email=` to `UnpaywallClient` |
 | `VALID003` | Required value missing | `UnpaywallClient.lookup_by_doi()` with an empty DOI | Pass a DOI |
 | `VALID004` | JSON file not found or unreadable | `load_json()` | Check the path and the file encoding |

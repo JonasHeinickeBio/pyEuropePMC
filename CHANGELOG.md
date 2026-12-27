@@ -126,6 +126,9 @@ All notable changes to PyEuropePMC are documented here.
   the first listing or lookup of sources. Nothing called the loader, so an installed plugin was
   missing from `available_sources()` and `UnifiedSearch` unless the caller ran
   `load_entry_point_sources()`. Each group is now loaded once per process.
+- **core:** the `VALID001` message says that an argument is invalid. It told `ArticleClient` and
+  `AnnotationsClient` callers that both arguments must be dictionaries; `deep_merge_dicts()` keeps
+  that wording for its own check.
 
 ### Added
 
