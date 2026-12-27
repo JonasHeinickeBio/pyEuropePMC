@@ -1,0 +1,116 @@
+{
+  "data": [
+    {
+      "_id": "26017442",
+      "pmid": 26017442,
+      "title": "Deep learning.",
+      "doi": "10.1038/nature14539",
+      "authors": [
+        {
+          "lastName": "LeCun",
+          "fullName": "LeCun, Yann",
+          "firstName": "Yann"
+        },
+        {
+          "lastName": "Bengio",
+          "fullName": "Bengio, Yoshua",
+          "firstName": "Yoshua"
+        }
+      ],
+      "animal": 0.0,
+      "human": 0.0,
+      "apt": 0.75,
+      "citedByClinicalArticle": true,
+      "citedByPmidsByYear": [
+        {
+          "37880362": 2023
+        },
+        {
+          "41857952": 2026
+        }
+      ],
+      "year": 2015,
+      "journal": "Nature",
+      "is_research_article": false,
+      "citation_count": 18580,
+      "field_citation_rate": 5.602063656159689,
+      "expected_citations_per_year": 2.2790154242572527,
+      "citations_per_year": 1689.090909090909,
+      "relative_citation_ratio": 741.1493977235348,
+      "nih_percentile": 100.0,
+      "molecular_cellular": 0.0,
+      "x_coord": 0.0,
+      "y_coord": -0.75,
+      "is_clinical": false,
+      "cited_by_clin": [
+        30858305,
+        31541626
+      ],
+      "cited_by": [
+        37880362,
+        41857952
+      ],
+      "references": [
+        18255614,
+        25719670
+      ],
+      "provisional": false
+    },
+    {
+      "_id": "9500320",
+      "pmid": 9500320,
+      "title": "Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children.",
+      "doi": "10.1016/s0140-6736(97)11096-0",
+      "authors": [
+        {
+          "lastName": "Wakefield",
+          "fullName": "Wakefield, A J",
+          "firstName": "A J"
+        },
+        {
+          "lastName": "Murch",
+          "fullName": "Murch, S H",
+          "firstName": "S H"
+        }
+      ],
+      "animal": 0.0,
+      "human": 1.0,
+      "apt": 0.95,
+      "citedByClinicalArticle": true,
+      "citedByPmidsByYear": [
+        {
+          "36238922": 2022
+        },
+        {
+          "41141957": 2025
+        }
+      ],
+      "year": 1998,
+      "journal": "Lancet",
+      "is_research_article": false,
+      "citation_count": 1427,
+      "field_citation_rate": 4.830641617255741,
+      "expected_citations_per_year": 1.2431854175130075,
+      "citations_per_year": 50.964285714285715,
+      "relative_citation_ratio": 40.99491917805774,
+      "nih_percentile": 99.8,
+      "molecular_cellular": 0.0,
+      "x_coord": 0.0,
+      "y_coord": 1.0,
+      "is_clinical": false,
+      "cited_by_clin": [
+        18066916,
+        15673999
+      ],
+      "cited_by": [
+        36238922,
+        41141957
+      ],
+      "references": [
+        4116595,
+        8707119
+      ],
+      "provisional": false
+    }
+  ]
+}
