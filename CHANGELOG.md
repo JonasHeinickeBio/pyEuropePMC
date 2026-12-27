@@ -200,6 +200,10 @@ All notable changes to PyEuropePMC are documented here.
 - **zotero:** `ZoteroClient.add_paper()` returns the write response when the item was created but
   could not be added to the collection, and logs a warning with the collection key. It used to
   return `None`, so that a retry created a duplicate.
+- **search:** `QueryBuilder(validate=True)` accepts the Europe PMC syntax the builder writes: ranges
+  from `date_range()` and `citation_count()`, quoted phrases and `AND NOT`. These raised `QUERY004`.
+  `build()` now returns the query unchanged; it used to return PubMed syntax such as `cancer[all]`,
+  which Europe PMC does not accept. Reversed or malformed ranges are rejected.
 
 ### Security
 
@@ -261,6 +265,16 @@ All notable changes to PyEuropePMC are documented here.
   instead of 1.61 s and 113 MB (`benchmarks/benchmark_mcp_startup.py`, one Linux server).
 - **article:** the batch identifier helpers moved from `pyeuropepmc.mcp` to
   `pyeuropepmc.features.literature`, so `ArticleClient` no longer imports the MCP package.
+- **fulltext:** importing `pyeuropepmc.features.fulltext` no longer imports the pydantic models,
+  which the full-text index only needs for type hints. The import takes about 145 ms instead of
+  225 ms (measured on one Linux machine with CPython 3.10).
+- **enrich:** `LiteratureMerger.merge_results` is faster and returns the same output. The fuzzy title
+  pass normalises each title once and runs `SequenceMatcher` only on pairs whose upper bounds reach the
+  threshold. On synthetic records, 1,000 take 0.14 s instead of 16 s, 10,000 take 5.4 s instead of
+  1,671 s, and 1,000 without a publication year take 0.18 s instead of 87 s.
+- **search:** `QueryBuilder(validate=True)` runs the parser once for a valid query string and reuses
+  that result on later `build()` calls (up to 1024 query strings per process), so the parser's warnings
+  for that string are printed only the first time.
 - **cli:** LangGraph is imported by `claim verify` and `claim stream` when they run, not by every
   command. With the `agentic` extra installed, importing the CLI takes about 300 ms instead of 670 ms
   (measured on one Linux machine with CPython 3.10), and `pyeuropepmc mcp` starts sooner too.
@@ -270,6 +284,11 @@ All notable changes to PyEuropePMC are documented here.
 - API reference pages for `AnnotationsClient`, `UnifiedSearch`, `PaperEnricher`, the bibliography
   module and the agentic integrations. The annotations skill card shows the current `page_size`
   default (8) and an entity type the API accepts.
+
+### Removed
+
+- **dependencies:** `tenacity` is no longer a dependency of the base install; nothing in the package
+  imports it. Install it yourself if your own code relied on pyeuropepmc bringing it in.
 
 ## [4.8.2] - 2026-12-16
 

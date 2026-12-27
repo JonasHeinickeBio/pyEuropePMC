@@ -19,6 +19,7 @@ Related pages:
 - [Testing](testing-improvements.md)
 - [Python version support](python-version-strategy.md)
 - [XML parser internals](xml-parser-internals.md)
+- [Performance report](performance-report.md)
 - [Documentation](documentation.md)
 - [Feature Suggester workflow](feature-suggester.md)
 - [Audit remediation, December 2026](audit-remediation-2026-12.md)
@@ -333,7 +334,7 @@ A maintainer makes a release in four steps:
 | `docs/` | this documentation |
 | `examples/` | example notebooks and scripts; `examples/scripts/` holds maintenance scripts such as `check_fields.py` and `codescene_analysis.sh` |
 | `benchmark_xmls/xml/` | the JATS XML files the parser benchmark reads |
-| `benchmarks/` | pipeline benchmark scripts and sample output |
+| `benchmarks/` | pipeline benchmark scripts, sample output and `perf_report.py` ([performance report](performance-report.md)) |
 | `schemas/linkml/` | the LinkML schema for article content |
 | `shacl/` | SHACL shapes for the RDF output |
 | `server.json` | the MCP Registry entry for `pyeuropepmc-mcp` |

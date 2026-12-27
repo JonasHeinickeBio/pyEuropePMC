@@ -160,7 +160,7 @@ The Europe PMC clients raise the code of every status in this table except `HTTP
 | `QUERY001` | Empty or invalid term or field | `keyword()`, `field()`, `pmcid()`, `source()`, `accession_type()`, `cites()`, `raw()`, `group()` or `from_string()` given an empty or unknown value; `build()` on an empty builder | Pass a value and a known field name |
 | `QUERY002` | Invalid range | `date_range()` with an invalid year or date, or a start after the end; `citation_count()` with a negative count or a minimum above the maximum | Fix the range |
 | `QUERY003` | Operator in the wrong place | `and_()`, `or_()` or `not_()` where no operator is allowed, for example before the first term; `build()` when the query ends with an operator | Put operators between terms |
-| `QUERY004` | Validation or conversion failed | `build()` on `QueryBuilder(validate=True)`, which rejects range filters such as `PUB_YEAR:[2020 TO 2023]`; failures in `save()`, `from_file()`, `from_string()` and `translate()`, such as an unsupported platform | Read the reason after "Query validation failed:" |
+| `QUERY004` | Validation or conversion failed | `build()` on `QueryBuilder(validate=True)` for a syntax error such as an unbalanced bracket or a reversed range; failures in `save()`, `from_file()`, `from_string()` and `translate()`, such as an unsupported platform | Read the reason after "Query validation failed:" |
 
 ## Unpaywall: UNPAY
 

@@ -40,9 +40,9 @@ String values are wrapped in double quotes when they contain a space, one of `: 
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `validate` | `bool` | `False` | Parse the finished query with `search-query` in `build()` |
+| `validate` | `bool` | `False` | Check the query syntax with `search-query` in `build()` |
 
-With `validate=True`, `build()` parses the string with `search-query` using PubMed rules and returns the PubMed rendering, for example `cancer[all] AND therapy[all]` for `cancer AND therapy`. Europe PMC constructs such as `(PUB_YEAR:[2020 TO 2023])` then raise `QueryBuilderError` with code `QUERY004`, and the parser prints warnings to standard output. Leave `validate` off for queries you send to Europe PMC; unknown field names are rejected in either mode.
+With `validate=True`, `build()` checks the structure of the query (brackets, quotes, operators) with the PubMed parser of `search-query` and returns the query unchanged. Europe PMC syntax that this parser does not read is handled first: `FIELD:[low TO high]` ranges, quoted phrases and `AND NOT`. A range bound must be a number, a `YYYY-MM-DD` date or `*`, and the lower bound must not exceed the upper one. A failed check raises `QueryBuilderError` with code `QUERY004`, and the parser prints its messages to standard output. A query that passed is remembered (up to 1024 per process) and not parsed again, so anything the parser printed for it appears only the first time. The check does not send the query to Europe PMC; unknown field names are rejected in either mode.
 
 ## Terms
 
