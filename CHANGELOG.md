@@ -143,6 +143,9 @@ All notable changes to PyEuropePMC are documented here.
   identifiers are not matched and are left out.
 - **enrich:** `ProfessionalSemanticScholarClient.search_paper` also applies `rate_limit_delay` before
   the second and later result pages, and no longer requests a page beyond `limit`.
+- **enrich, search:** contact e-mail addresses are kept out of log records at INFO and above, including
+  logged request parameters and request error messages. The `backoff` logger no longer repeats the
+  client's own retry messages.
 
 ### Added
 
