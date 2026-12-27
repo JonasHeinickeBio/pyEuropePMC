@@ -6,6 +6,10 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Fixed
 
+- **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
+  because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
+  type or tag is given (100 results were requested), and a list of tags is sent as separate filters
+  instead of one tag joined with spaces.
 - **enrich:** `ICiteClient` reads `field_citation_rate`, the name the iCite API uses;
   `field_citation_ratio` was always `None` for live responses.
 - **enrich:** `DataCiteClient` keeps the `media` relationship, a single object in the DataCite
