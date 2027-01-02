@@ -16,7 +16,7 @@ References
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 import logging
 import re
 from typing import Any, ClassVar
@@ -313,7 +313,7 @@ class BioRxivClient(BaseLiteratureClient):
         end = (
             _parse_date_bound("date_to", date_to)
             if date_to not in (None, "")
-            else datetime.now(timezone.utc).date()
+            else datetime.now(UTC).date()
         )
         date_from = kwargs.get("date_from")
         start = (

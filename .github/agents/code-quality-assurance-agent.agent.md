@@ -134,7 +134,7 @@ pytest --cov=src/pyeuropepmc --cov-report=html
 # pyproject.toml
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = [
@@ -156,7 +156,7 @@ select = [
 ```python
 # myproject.toml
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.12"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true

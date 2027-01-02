@@ -7,7 +7,7 @@ readme = "README.md"
 authors = [
   { name = "Jonas Heinicke (HZI)", email = "jonas.heinicke@helmholtz-hzi.de" },
 ]
-requires-python = ">=3.10,<4.0"
+requires-python = ">=3.11.5,<4.0"
 # Dependencies are declared in [tool.poetry.dependencies] / [tool.poetry.extras]
 # and filled in by poetry-core at build time; PEP 621 requires saying so here.
 dynamic = ["dependencies", "optional-dependencies"]
@@ -17,7 +17,6 @@ classifiers = [
   "Intended Audience :: Science/Research",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -58,7 +57,7 @@ dev = [
 ]
 
 [tool.poetry.dependencies]
-python = ">=3.10,<4.0"
+python = ">=3.11.5,<4.0"
 
 # --- core runtime (installed by a bare `pip install pyeuropepmc`) ---
 backoff = ">=2.2.1,<4.0"
@@ -182,7 +181,7 @@ markers = [
 ]
 [tool.ruff]
 line-length = 99
-target-version = "py310"
+target-version = "py311"
 exclude = [
   ".git",
   ".venv",
@@ -218,7 +217,8 @@ select = [
   "S319",
   "TID251",
 ]
-ignore = ["E203", "E266", "E731"]
+# UP042: moving `(str, Enum)` classes to StrEnum would change what str() returns for them.
+ignore = ["E203", "E266", "E731", "UP042"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["E501"] # long XML/JSON fixture strings; code lines are wrapped by ruff format
@@ -319,19 +319,12 @@ exclude_dirs = [
 paths = ["src"]
 
 [tool.mypy]
-# NOT the minimum Python this package supports (that's 3.10 - see
-# `requires-python` above); this is the syntax mypy itself is allowed to
-# *parse*, including inside third-party stub files it follows imports into.
-# It was raised to 3.12 when poetry.lock resolved numpy 2.5.x on Python >=3.12:
-# those stubs use PEP 695 `type X = ...` / `class Foo[T]` syntax, which mypy
-# refuses to parse under python_version = "3.10", aborting the ENTIRE run.
-# follow_imports overrides don't help, because mypy always processes PEP 561
-# inline-typed packages such as numpy normally. The lock now pins numpy 2.2.6
-# for every Python (via the analytics/visualization/export extras), and mypy
-# passes under 3.10 with it; 3.12 is kept so a numpy update cannot bring the
-# abort back. python-compatibility.yml compiles every file under real
-# 3.10/3.11/3.12/3.13 interpreters, which guards src/ against syntax a
-# supported version lacks.
+# The syntax mypy is allowed to *parse*, including stub files it follows imports
+# into, and not the minimum Python this package supports (see `requires-python`).
+# It is 3.12 because the numpy 2.5 stubs, locked for Python >=3.12, use PEP 695
+# syntax that mypy rejects under an older target, aborting the whole run.
+# python-compatibility.yml compiles every file under real 3.11/3.12/3.13
+# interpreters, which guards src/ against syntax a supported version lacks.
 python_version = "3.12"
 strict = true
 ignore_missing_imports = true

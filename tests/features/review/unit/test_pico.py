@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from pyeuropepmc.features.review.pico import (
     PICOElements,
     PICOParser,
@@ -150,10 +152,33 @@ class TestModuleFunctions:
         assert isinstance(pico, PICOElements)
 
     def test_pico_to_query_boolean(self):
-        pico = PICOElements(population="adult diabetes patients", intervention="metformin drug")
+        pico = PICOElements(population="type 2 diabetes", intervention="metformin")
         query = pico_to_query(pico, use_boolean=True)
-        assert "AND" in query
-        assert "OR" in query
+        assert query == "(type AND 2 AND diabetes) AND (metformin)"
+
+    def test_pico_to_query_keeps_every_word_of_a_long_element(self):
+        pico = PICOElements(
+            population="adults over 65 with type 2 diabetes",
+            comparison="standard care without metformin",
+        )
+        assert pico_to_query(pico) == (
+            "(adults AND over AND 65 AND with AND type AND 2 AND diabetes) "
+            "AND (standard AND care AND without AND metformin)"
+        )
+
+    def test_pico_to_query_keeps_an_element_with_operators_as_written(self):
+        pico = PICOElements(intervention="metformin OR insulin")
+        assert pico_to_query(pico) == "(metformin OR insulin)"
+
+    @pytest.mark.parametrize(
+        ("element", "expected"),
+        [
+            ("metformin or insulin", "((metformin) OR (insulin))"),
+            ("type 1 or type 2 diabetes", "((type AND 1) OR (type AND 2 AND diabetes))"),
+        ],
+    )
+    def test_pico_to_query_searches_alternatives_joined_by_lower_case_or(self, element, expected):
+        assert pico_to_query(PICOElements(intervention=element)) == expected
 
     def test_pico_to_query_non_boolean(self):
         pico = PICOElements(population="adults", outcome="mortality")

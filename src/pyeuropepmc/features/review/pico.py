@@ -385,6 +385,16 @@ def pico_decompose(question: str) -> PICOElements:
     return parser.parse(question)
 
 
+def _all_words(element: str) -> str:
+    words = element.split()
+    # Europe PMC reads only upper-case AND, OR and NOT as operators.
+    if {"AND", "OR", "NOT"}.intersection(words):
+        return f"({element})"
+    # A lower-case "or" separates alternatives; requiring all of them would lose records.
+    groups = [f"({' AND '.join(part.split())})" for part in " ".join(words).split(" or ")]
+    return groups[0] if len(groups) == 1 else f"({' OR '.join(groups)})"
+
+
 def pico_to_query(pico: PICOElements, use_boolean: bool = True) -> str:
     """
     Convert PICO elements into a structured search query.
@@ -394,7 +404,10 @@ def pico_to_query(pico: PICOElements, use_boolean: bool = True) -> str:
     pico : PICOElements
         Parsed PICO elements.
     use_boolean : bool, optional
-        If True, format as boolean query with AND/OR operators.
+        If True, put each element in parentheses with its words joined by AND.
+        A lower-case "or" splits an element into alternatives joined by OR.
+        An element that already contains AND, OR or NOT is kept as written.
+        If False, join the elements as they are.
 
     Returns
     -------
@@ -402,18 +415,9 @@ def pico_to_query(pico: PICOElements, use_boolean: bool = True) -> str:
         Search query string.
     """
     parts = []
-    if pico.population:
-        terms = pico.population.split()
-        parts.append(f"({' OR '.join(terms[:5])})" if use_boolean else pico.population)
-    if pico.intervention:
-        terms = pico.intervention.split()
-        parts.append(f"({' OR '.join(terms[:5])})" if use_boolean else pico.intervention)
-    if pico.outcome:
-        terms = pico.outcome.split()
-        parts.append(f"({' OR '.join(terms[:5])})" if use_boolean else pico.outcome)
-    if pico.comparison:
-        terms = pico.comparison.split()
-        parts.append(f"({' OR '.join(terms[:3])})" if use_boolean else pico.comparison)
+    for element in (pico.population, pico.intervention, pico.outcome, pico.comparison):
+        if element:
+            parts.append(_all_words(element) if use_boolean else element)
     if pico.study_design:
         parts.append(pico.study_design)
     if pico.time_frame:

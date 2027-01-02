@@ -164,7 +164,7 @@ class TestFieldAndBooleanComposition:
         )
 
         assert pico_to_query(pico, use_boolean=True) == (
-            "(type OR 2 OR diabetes) AND (metformin) AND (mortality OR reduction) "
+            "(type AND 2 AND diabetes) AND (metformin) AND (mortality AND reduction) "
             "AND (placebo) AND RCT AND 12 months"
         )
         assert pico_to_query(pico, use_boolean=False) == (

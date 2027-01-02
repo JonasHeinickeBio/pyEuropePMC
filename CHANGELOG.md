@@ -53,6 +53,10 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Fixed
 
+- `pico_to_query()` now requires every word of an element (`type AND 2 AND diabetes`) instead of
+  any one of them and no longer drops words after the fifth (third for the comparison). A
+  lower-case `or` separates alternatives, and an element that already contains `AND`, `OR` or
+  `NOT` is kept as written.
 - **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
   because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
   type or tag is given (100 results were requested), and a list of tags is sent as separate filters
@@ -260,6 +264,10 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Changed
 
+- **BREAKING:** Python 3.10 is no longer supported, and `requires-python` is `>=3.11.5`. Python 3.10
+  reached end of life in October 2026, and the releases that fix the advisories against Pillow,
+  filelock, tornado and soupsieve do not install on it. pip on an older Python keeps installing the
+  last release that supports it.
 - **fulltext:** `FullTextClient.download_fulltext_batch_parallel()` is split into private helper
   methods. Its signature, results, statistics and log messages are unchanged.
 - **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at

@@ -119,7 +119,7 @@ class TestRetryAfter:
         import datetime
         import email.utils
 
-        due = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=7)
+        due = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=7)
         assert 5.5 <= self._wait(email.utils.format_datetime(due, usegmt=True)) <= 7.5
 
     @pytest.mark.parametrize(

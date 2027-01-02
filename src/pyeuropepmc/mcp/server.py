@@ -1425,7 +1425,7 @@ def _status_snapshot() -> dict[str, Any]:
             result, age = cached
             return {**result, "cached": True, "age_seconds": round(age)}
         results = st.probe(requests.get)
-        result = st.build_result(results, datetime.datetime.now(datetime.timezone.utc))
+        result = st.build_result(results, datetime.datetime.now(datetime.UTC))
         _status_cache.set(result)
         return {**result, "cached": False, "age_seconds": 0}
 

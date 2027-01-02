@@ -46,7 +46,7 @@ jobs:
         id: setup
         uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           extras: all
 
       - name: Ruff (lint)
@@ -81,8 +81,7 @@ jobs:
       - name: Bandit (security)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         # [tool.bandit] in pyproject.toml is the only skip list. Reading it
-        # needs a TOML parser: the standard library's tomllib on 3.11+, and on
-        # this job's 3.10 the tomli that pytest and mypy already install.
+        # is read with the standard library's tomllib.
         run: poetry run bandit -c pyproject.toml -r ./src
 
   # ---------------------------------------------------------------------------
@@ -106,7 +105,7 @@ jobs:
         id: setup
         uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           extras: all
 
       - name: Run tests with coverage

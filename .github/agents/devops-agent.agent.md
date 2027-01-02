@@ -136,7 +136,7 @@ jobs:
 
       - uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           extras: all
 
       - run: poetry run ruff check src/ tests/ --output-format=github
@@ -156,7 +156,7 @@ jobs:
 
       - uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           extras: all
 
       - name: Run tests with coverage

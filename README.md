@@ -39,7 +39,7 @@ pip install "pyeuropepmc[analytics,visualization]"   # add extras (quote the bra
 pip install "pyeuropepmc[all]"                       # every optional feature
 ```
 
-PyEuropePMC supports Python 3.10 to 3.13. The core install covers search, full-text download, XML parsing, RDF, the command line and the MCP server. The extras add:
+PyEuropePMC supports Python 3.11.5 to 3.13. The core install covers search, full-text download, XML parsing, RDF, the command line and the MCP server. The extras add:
 
 | Extra | Installs | Adds |
 |---|---|---|
