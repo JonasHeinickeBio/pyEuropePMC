@@ -668,7 +668,10 @@ class UnifiedSearch:
             queued = time.monotonic()
             with gate:
                 sent[source_name]["waited"] = time.monotonic() - queued
-                return self._search_checked(client, call)
+                results, info = self._search_checked(client, call)
+                if info is not None:
+                    sent[source_name]["search_info"] = info
+                return results
 
         if not runnable:
             return per_source, source_times, source_errors
@@ -726,6 +729,9 @@ class UnifiedSearch:
             "max_concurrency": self.max_concurrency.get(source),
             "waited_seconds": round(sent.get(source, {}).get("waited", 0.0), 3),
         }
+        search_info = sent.get(source, {}).get("search_info")
+        if search_info is not None:
+            row["search_info"] = search_info
         if exc is not None:
             row.update(_failure(exc))
         return row
@@ -735,16 +741,31 @@ class UnifiedSearch:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _search_checked(client: Any, call: dict[str, Any]) -> list[LiteratureResult]:
+    def _search_checked(
+        client: Any, call: dict[str, Any]
+    ) -> tuple[list[LiteratureResult], dict[str, Any] | None]:
         """Run ``client.search``. An empty answer that the client reached by swallowing an error
         (it records the error in ``last_error``) is raised, so it counts as a failure and is not
         mistaken for "no results"."""
         client.last_error = None
-        results = list(client.search(**call))
+        # _search_with_info returns the coverage metadata without shared state. It is used
+        # only while search() is the one defined next to it, so an override is not skipped.
+        owner = next((c for c in type(client).__mro__ if "_search_with_info" in vars(c)), None)
+        if (
+            owner is not None
+            and "search" not in vars(client)
+            and type(client).search is vars(owner).get("search")
+        ):
+            raw_results, raw_info = client._search_with_info(**call)
+            results = list(raw_results)
+            info = dict(raw_info) if isinstance(raw_info, dict) else None
+        else:
+            results = list(client.search(**call))
+            info = None
         error = getattr(client, "last_error", None)
         if error is not None and not results:
             raise error
-        return results
+        return results, info
 
     def _gate(self, source: str) -> threading.BoundedSemaphore:
         """The concurrency gate of a source, made on first use for one named only in a call."""

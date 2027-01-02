@@ -169,8 +169,8 @@ print(sorted(registry.source_capabilities("europepmc")))  # ['date_filter', 'ful
 | `europepmc` | `EuropePMCLiteratureAdapter`, wrapping [`SearchClient`](search/README.md) | Europe PMC | |
 | `pubmed` | `PubMedClient` | PubMed through NCBI E-utilities | `email` |
 | `arxiv` | `ArxivClient` | arXiv preprints; see [arXiv client](arxiv.md) | |
-| `biorxiv` | `BioRxivClient` | bioRxiv preprints from a recent date window; see [bioRxiv and medRxiv](#biorxiv-and-medrxiv) | |
-| `medrxiv` | `MedRxivClient` | medRxiv preprints, the same way | |
+| `biorxiv` | `BioRxivClient` | bioRxiv preprints across a requested date range (default last 30 days, historical back to 2013-11-07); see [bioRxiv and medRxiv](#biorxiv-and-medrxiv) | |
+| `medrxiv` | `MedRxivClient` | medRxiv preprints across a requested date range (historical back to 2019-06-06), the same way | |
 | `clinicaltrials` | `ClinicalTrialsClient` | ClinicalTrials.gov; see [ClinicalTrials.gov client](clinical-trials.md) | |
 | `semantic_scholar` | `SemanticScholarLiteratureAdapter` | Semantic Scholar; needs `pip install "pyeuropepmc[semanticscholar]"` | `api_key` |
 | `openalex` | `OpenAlexLiteratureAdapter` | OpenAlex | `email` |
@@ -331,21 +331,41 @@ from pyeuropepmc.features.search import BioRxivClient, UnifiedSearch
 
 with BioRxivClient() as client:
     recent = client.search("single cell", limit=10, date_from="2026-12-01", date_to="2026-12-02")
+    history = client.search(
+        "CRISPR",
+        limit=25,
+        date_from="2014-01-01",
+        date_to="2014-01-31",
+        max_pages=None,  # paginate through the entire window (default cap: 20 pages)
+        category="cell_biology",
+    )
+    print(client.last_search_info)
     paper = client.get_paper("10.1101/339747")
 
-with UnifiedSearch(sources=["europepmc", "biorxiv", "medrxiv"]) as searcher:
-    results, report = searcher.search("long covid", limit=10)
+# europepmc does not filter by date_from/date_to, so it is left out here.
+with UnifiedSearch(sources=["biorxiv", "medrxiv"]) as searcher:
+    results, report = searcher.search(
+        "long covid",
+        limit=10,
+        date_from="2020-01-01",
+        date_to="2020-06-30",
+        max_pages=20,
+        diagnostics=True,
+    )
 ```
 
-The [bioRxiv API](https://api.biorxiv.org/), which serves both servers, has no keyword search. It lists the preprints posted or revised in a date interval, 30 per request and oldest first, and looks one up by DOI. These two sources therefore **filter a recent date window; they do not search the whole server**. No match means none among the records that were read. For older literature use `europepmc`, which indexes preprints and has full search.
+The [bioRxiv API](https://api.biorxiv.org/), which serves both servers, has no keyword search. It lists the preprints posted or revised in a date interval, 30 per request and oldest first, and looks one up by DOI. These two sources therefore **filter preprints client-side across the requested date window** (default: last 30 days, or any historical window back to each server's earliest date). No match means none among the records that were read. For indexed Boolean/full-text search over preprints, use `europepmc`.
 
 - Every word of the query must start a word in the title or abstract, ignoring case. Boolean operators, phrases and field tags are not supported.
-- The window is the last 30 days unless you pass `date_from` and `date_to` (`YYYY-MM-DD`). `UnifiedSearch.search` forwards both to the sources that accept them.
-- One search makes at most 20 requests, so it reads at most about 600 records, newest first. On bioRxiv that is only the last few days (about 5,000 records were listed for 1 to 20 December 2026; medRxiv lists about a quarter as many). A warning is logged when the cap leaves records unread. To go further back, move `date_to`, one short window at a time.
+- Pass `date_from` and `date_to` as `YYYY-MM-DD` strings or `datetime.date` objects (inclusive). When omitted, `date_to` defaults to today (UTC) and `date_from` to 30 days before `date_to`. `UnifiedSearch.search` forwards both to the sources that accept them; `europepmc` accepts them but does not filter by them.
+- **Provider history bounds (`MIN_DATE`):** bioRxiv starts on `2013-11-07` and medRxiv on `2019-06-06`. A `date_from` before `MIN_DATE` is clamped to `MIN_DATE` (`date_clamped: true`); a window ending before `MIN_DATE` returns `[]` without making any HTTP request (`before_min_date: true`).
+- **Pagination (`max_pages`):** By default a search makes at most 20 requests (about 600 records, newest first) so wide modern windows do not stall. Pass `max_pages=<int>` (`>= 2`, one discovery request at cursor `0` plus at least one newest page; single-page intervals still make only one request) on `BioRxivClient(...)` / `MedRxivClient(...)` or per call in `search(...)` to adjust the cap, or `max_pages=None` to scan every page in the interval. When the cap leaves older records unread, a warning is logged and `truncated: true` with `unread_records` is recorded.
+- **Optional `category` filter:** Passed directly to the API's `category` query parameter (spaces converted to underscores, e.g. `"cell biology"` -> `"cell_biology"`). The API ignores a name it does not know, so the client raises `ValueError` then. Use the names the records report in `extra_metadata["category"]`.
+- **Coverage metadata:** After each search, `client.last_search_info` records the effective/requested dates, `date_clamped`, `before_min_date`, `pages_fetched`, `total_records`, `records_scanned`, `unread_records`, `truncated` (page-cap truncation), and `stop_reason` (`"complete"`, `"limit_reached"`, `"page_cap"`, or `"before_min_date"`). `unread_records` reports all unexamined records whether the scan stopped at `limit` or `max_pages`. With `UnifiedSearch.search(..., diagnostics=True)`, this dict is copied into `report.metadata["source_status"][source]["search_info"]`. A DOI lookup reads no window: it sets `mode` to `"doi"` and leaves the dates and record counts `None`.
 - A query that is a single DOI is looked up directly, whatever its date. The DOI of the published journal article is not found.
 - Results are newest first whatever `sort` says, and each DOI appears once, with its newest version in the window.
 - `extra_metadata` holds `preprint_server`, `date` (when that version was posted, ISO), `version`, `category`, `license` and `published_doi` (the journal article, or `None`). `publication_year` is the year of that version, `journal` is the server's name, and there is no citation count.
-- The API states no rate limit. The clients wait 1 second between requests (1.2 under `UnifiedSearch`), so a full 20-request search takes half a minute or more. The request timeout is 60 seconds; `UnifiedSearch` passes its own `timeout` (30 by default).
+- The API states no rate limit. The clients wait 1 second between requests (1.2 under `UnifiedSearch`), so a 20-request search takes half a minute or more (and unbounded scans over busy intervals can take much longer). The request timeout is 60 seconds; `UnifiedSearch` passes its own `timeout` (30 by default).
 
 ### Semantic Scholar and OpenAlex
 
