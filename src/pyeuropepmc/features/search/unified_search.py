@@ -748,9 +748,15 @@ class UnifiedSearch:
         (it records the error in ``last_error``) is raised, so it counts as a failure and is not
         mistaken for "no results"."""
         client.last_error = None
-        search_with_info = getattr(type(client), "_search_with_info", None)
-        if callable(search_with_info) and "search" not in vars(client):
-            raw_results, raw_info = search_with_info(client, **call)
+        # _search_with_info returns the coverage metadata without shared state. It is used
+        # only while search() is the one defined next to it, so an override is not skipped.
+        owner = next((c for c in type(client).__mro__ if "_search_with_info" in vars(c)), None)
+        if (
+            owner is not None
+            and "search" not in vars(client)
+            and type(client).search is vars(owner).get("search")
+        ):
+            raw_results, raw_info = client._search_with_info(**call)
             results = list(raw_results)
             info = dict(raw_info) if isinstance(raw_info, dict) else None
         else:

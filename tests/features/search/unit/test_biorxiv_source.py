@@ -485,11 +485,11 @@ class TestHistoricalDateRanges:
         body = _response(_fixture("no_posts.json"))
         with patch.object(bio.session, "get", return_value=body) as get:
             assert bio.search("paper", date_from="2010-01-01", date_to="2014-01-01") == []
-        assert "/2013-11-11/2014-01-01/0/json" in get.call_args.args[0]
+        assert "/2013-11-07/2014-01-01/0/json" in get.call_args.args[0]
         assert bio.last_search_info is not None
         assert bio.last_search_info["date_clamped"] is True
         assert bio.last_search_info["requested_date_from"] == "2010-01-01"
-        assert bio.last_search_info["date_from"] == "2013-11-11"
+        assert bio.last_search_info["date_from"] == "2013-11-07"
 
         med = MedRxivClient(rate_limit_delay=0)
         with patch.object(med.session, "get", return_value=body) as get:
@@ -512,14 +512,14 @@ class TestHistoricalDateRanges:
         self, client: BioRxivClient
     ) -> None:
         records = [
-            {"doi": "10.1101/before", "title": "alpha", "date": "2013-11-10", "version": "1"},
-            {"doi": "10.1101/start", "title": "alpha", "date": "2013-11-11", "version": "1"},
-            {"doi": "10.1101/end", "title": "alpha", "date": "2013-11-12", "version": "1"},
-            {"doi": "10.1101/after", "title": "alpha", "date": "2013-11-13", "version": "1"},
+            {"doi": "10.1101/before", "title": "alpha", "date": "2013-11-06", "version": "1"},
+            {"doi": "10.1101/start", "title": "alpha", "date": "2013-11-07", "version": "1"},
+            {"doi": "10.1101/end", "title": "alpha", "date": "2013-11-08", "version": "1"},
+            {"doi": "10.1101/after", "title": "alpha", "date": "2013-11-09", "version": "1"},
         ]
         body = _response({"messages": [{"status": "ok", "total": 4}], "collection": records})
         with patch.object(client.session, "get", return_value=body):
-            results = client.search("alpha", date_from="2013-11-11", date_to="2013-11-12")
+            results = client.search("alpha", date_from="2013-11-07", date_to="2013-11-08")
         assert [r.doi for r in results] == ["10.1101/end", "10.1101/start"]
 
     def test_accepts_date_objects_and_rejects_datetime(self, client: BioRxivClient) -> None:
@@ -589,3 +589,72 @@ class TestHistoricalDateRanges:
         assert status["biorxiv"]["search_info"]["truncated"] is True
         assert status["biorxiv"]["search_info"]["pages_fetched"] == 2
         assert status["biorxiv"]["search_info"]["unread_records"] == 30
+
+    def test_unknown_category_raises(self, client: BioRxivClient) -> None:
+        message = {"status": "ok", "total": 1, "category": "all"}
+        body = _response({"messages": [message], "collection": [{"title": "alpha"}]})
+        with (
+            patch.object(client.session, "get", return_value=body),
+            pytest.raises(ValueError, match="unknown bioRxiv category 'cell_biol'"),
+        ):
+            client.search("alpha", category="cell_biol", **WINDOW)
+        assert client.last_search_info is None
+
+    def test_echoed_category_is_accepted(self, client: BioRxivClient) -> None:
+        message = {"status": "ok", "total": 1, "category": "cell biology"}
+        record = {"doi": "10.1101/1", "title": "alpha", "version": "1"}
+        body = _response({"messages": [message], "collection": [record]})
+        with patch.object(client.session, "get", return_value=body):
+            assert len(client.search("alpha", category="Cell Biology", **WINDOW)) == 1
+
+    @pytest.mark.parametrize("first_response", [("<html>", 200), ("not found", 404)])
+    def test_failed_first_page_raises(
+        self, client: BioRxivClient, first_response: tuple[str, int]
+    ) -> None:
+        with (
+            patch.object(client.session, "get", return_value=_response(*first_response)),
+            pytest.raises(ParsingError, match="Unexpected bioRxiv API response"),
+        ):
+            client.search("paper", **WINDOW)
+        assert client.last_search_info is None
+
+    def test_overridden_max_pages_constant_applies(self, client: BioRxivClient) -> None:
+        client.MAX_PAGES = 3
+        with patch.object(client.session, "get", side_effect=_listing(3000)) as get:
+            client.search("paper", limit=10_000, **WINDOW)
+        assert get.call_count == 3
+
+    def test_unified_search_calls_an_overridden_search(self) -> None:
+        class Empty(BioRxivClient):
+            def search(
+                self, query: str, limit: int = 25, sort: str | None = None, **kwargs: Any
+            ) -> list[LiteratureResult]:
+                return []
+
+        with (
+            UnifiedSearch(sources=["biorxiv"], rate_limit_delay=0) as searcher,
+            patch.object(searcher, "_get_or_init_clients", return_value={"biorxiv": Empty()}),
+            patch("requests.Session.get") as get,
+        ):
+            results, _ = searcher.search("paper", **WINDOW)
+        assert results == []
+        get.assert_not_called()
+
+    def test_empty_date_strings_mean_not_set(self, client: BioRxivClient) -> None:
+        body = _response(_fixture("no_posts.json"))
+        with patch.object(client.session, "get", return_value=body) as get:
+            client.search("alpha", date_from="", date_to="")
+        assert client.last_search_info is not None
+        start = client.last_search_info["date_from"]
+        end = client.last_search_info["date_to"]
+        assert f"/{start}/{end}/0/json" in get.call_args.args[0]
+
+    def test_doi_lookup_reports_the_same_keys(self, client: BioRxivClient) -> None:
+        body = _response(_fixture("no_posts.json"))
+        with patch.object(client.session, "get", return_value=body):
+            client.search("alpha", **WINDOW)
+            window_keys = set(client.last_search_info or {})
+            client.search("10.1101/339747")
+        assert client.last_search_info is not None
+        assert set(client.last_search_info) == window_keys | {"mode"}
+        assert client.last_search_info["date_clamped"] is None

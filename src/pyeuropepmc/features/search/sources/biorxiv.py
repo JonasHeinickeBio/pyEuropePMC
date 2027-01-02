@@ -6,7 +6,7 @@ posted or revised in a date interval (30 per page, oldest first) and looks one
 up by DOI. A keyword query is therefore answered by reading the requested date
 range, newest page first, and filtering title and abstract on the client. Pass
 ``date_from`` and ``date_to`` to search historical intervals back to each
-server's launch date (2013-11-11 for bioRxiv, 2019-06-06 for medRxiv), and
+server's earliest date (2013-11-07 for bioRxiv, 2019-06-06 for medRxiv), and
 configure ``max_pages`` (default 20; ``None`` for full-window pagination).
 
 References
@@ -72,6 +72,11 @@ def _normalize_category(value: Any) -> str | None:
     return normalized or None
 
 
+def _category_key(value: Any) -> str:
+    """A category as the API echoes it: spaces for underscores, any case."""
+    return str(value).replace("_", " ").strip().casefold()
+
+
 class BioRxivClient(BaseLiteratureClient):
     """
     Client for bioRxiv preprints.
@@ -96,8 +101,8 @@ class BioRxivClient(BaseLiteratureClient):
     BASE_URL = "https://api.biorxiv.org"
     SERVER = "biorxiv"
     SERVER_NAME = "bioRxiv"
-    #: Earliest date with records on this server (launch date).
-    MIN_DATE: ClassVar[date] = date(2013, 11, 11)
+    #: Earliest date with records on this server.
+    MIN_DATE: ClassVar[date] = date(2013, 11, 7)
     #: Length of the window that ``search`` reads when no ``date_from`` is given.
     DEFAULT_WINDOW_DAYS = 30
     #: Default maximum requests one keyword search makes (30 records each).
@@ -108,7 +113,7 @@ class BioRxivClient(BaseLiteratureClient):
         rate_limit_delay: float = 1.0,
         timeout: int = 60,
         cache_config: CacheConfig | None = None,
-        max_pages: int | None = MAX_PAGES,
+        max_pages: Any = _UNSET,
     ) -> None:
         super().__init__(
             base_url=self.BASE_URL,
@@ -116,8 +121,19 @@ class BioRxivClient(BaseLiteratureClient):
             timeout=timeout,
             cache_config=cache_config,
         )
-        self.max_pages = _validate_max_pages(max_pages)
+        self._max_pages: Any = _UNSET
+        if max_pages is not _UNSET:
+            self.max_pages = max_pages
         self.last_search_info: dict[str, Any] | None = None
+
+    @property
+    def max_pages(self) -> int | None:
+        """Page cap of a search: the ``max_pages`` given, else ``MAX_PAGES``."""
+        return self.MAX_PAGES if self._max_pages is _UNSET else self._max_pages
+
+    @max_pages.setter
+    def max_pages(self, value: int | None) -> None:
+        self._max_pages = _validate_max_pages(value)
 
     def search(
         self,
@@ -163,8 +179,8 @@ class BioRxivClient(BaseLiteratureClient):
         Raises
         ------
         ValueError
-            For an invalid date, reversed interval, invalid ``max_pages``, or
-            non-string ``category``.
+            For an invalid date, reversed interval, invalid ``max_pages``, or a
+            ``category`` that is not a string or that the server does not know.
         APIClientError
             If a request fails.
         ParsingError
@@ -188,13 +204,30 @@ class BioRxivClient(BaseLiteratureClient):
             return [], None
         if _DOI_QUERY.fullmatch(query):
             paper = self.get_paper(query)
-            info: dict[str, Any] = {
-                "server": self.SERVER,
-                "mode": "doi",
-                "pages_fetched": 1,
-                "truncated": False,
-                "stop_reason": "complete",
-            }
+            # No window is read, so its dates and record counts stay None.
+            info: dict[str, Any] = dict.fromkeys(
+                (
+                    "requested_date_from",
+                    "requested_date_to",
+                    "date_from",
+                    "date_to",
+                    "date_clamped",
+                    "before_min_date",
+                    "category",
+                    "max_pages",
+                    "total_records",
+                    "records_scanned",
+                    "unread_records",
+                )
+            )
+            info.update(
+                server=self.SERVER,
+                mode="doi",
+                min_date=self.MIN_DATE.isoformat(),
+                pages_fetched=1,
+                truncated=False,
+                stop_reason="complete",
+            )
             return ([paper] if paper else []), info
 
         raw_max_pages = kwargs.get("max_pages", _UNSET)
@@ -211,7 +244,7 @@ class BioRxivClient(BaseLiteratureClient):
 
         if requested_end < self.MIN_DATE:
             logger.info(
-                "%s: requested window %s..%s ends before launch date %s; returning no records",
+                "%s: requested window %s..%s ends before earliest date %s; returning no records",
                 self.SERVER_NAME,
                 requested_start,
                 requested_end,
@@ -240,7 +273,7 @@ class BioRxivClient(BaseLiteratureClient):
         date_clamped = effective_start != requested_start
         if date_clamped:
             logger.info(
-                "%s: date_from %s clamped to launch date %s",
+                "%s: date_from %s clamped to the earliest date %s",
                 self.SERVER_NAME,
                 requested_start,
                 self.MIN_DATE,
@@ -279,13 +312,13 @@ class BioRxivClient(BaseLiteratureClient):
         date_to = kwargs.get("date_to")
         end = (
             _parse_date_bound("date_to", date_to)
-            if date_to is not None
+            if date_to not in (None, "")
             else datetime.now(timezone.utc).date()
         )
         date_from = kwargs.get("date_from")
         start = (
             _parse_date_bound("date_from", date_from)
-            if date_from is not None
+            if date_from not in (None, "")
             else end - timedelta(days=cls.DEFAULT_WINDOW_DAYS)
         )
         if start > end:
@@ -306,7 +339,7 @@ class BioRxivClient(BaseLiteratureClient):
     ) -> tuple[list[LiteratureResult], dict[str, Any]]:
         endpoint = f"details/{self.SERVER}/{start}/{end}"
         params = {"category": category} if category else None
-        first_page, total = self._fetch(f"{endpoint}/0/json", params=params)
+        first_page, total = self._fetch(f"{endpoint}/0/json", params=params, allow_none=False)
         results: list[LiteratureResult] = []
         seen: set[str] = set()
         pages = 1
@@ -421,6 +454,14 @@ class BioRxivClient(BaseLiteratureClient):
         # The API reports its own errors with HTTP 200 and a status text.
         if status not in ("ok", "no posts found"):
             raise self._bad_response(endpoint, f"status {status!r}")
+        # An unknown category is ignored: the answer then covers "all".
+        wanted = (params or {}).get("category")
+        echoed = message.get("category")
+        if wanted and echoed is not None and _category_key(echoed) != _category_key(wanted):
+            raise ValueError(
+                f"unknown {self.SERVER_NAME} category {wanted!r}: the API answered for "
+                f"{echoed!r}. Use a category name as the records report it."
+            )
         return records, total
 
     def _bad_response(self, endpoint: str, reason: str) -> ParsingError:
