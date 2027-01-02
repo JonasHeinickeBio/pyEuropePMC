@@ -14,7 +14,7 @@ References
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 import logging
 import re
 from typing import Any
@@ -149,7 +149,7 @@ class BioRxivClient(BaseLiteratureClient):
     @classmethod
     def _window(cls, kwargs: dict[str, Any]) -> tuple[date, date]:
         date_to = kwargs.get("date_to")
-        end = date.fromisoformat(date_to) if date_to else datetime.now(timezone.utc).date()
+        end = date.fromisoformat(date_to) if date_to else datetime.now(UTC).date()
         date_from = kwargs.get("date_from")
         start = (
             date.fromisoformat(date_from)

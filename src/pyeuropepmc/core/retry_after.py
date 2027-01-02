@@ -38,8 +38,8 @@ def parse_retry_after(value: str | None, now: datetime.datetime | None = None) -
         except (TypeError, ValueError):
             return None
         if due.tzinfo is None:
-            due = due.replace(tzinfo=datetime.timezone.utc)
-        current = now or datetime.datetime.now(datetime.timezone.utc)
+            due = due.replace(tzinfo=datetime.UTC)
+        current = now or datetime.datetime.now(datetime.UTC)
         seconds = (due - current).total_seconds()
     return min(seconds, _CEILING) if math.isfinite(seconds) and seconds >= 0 else None
 

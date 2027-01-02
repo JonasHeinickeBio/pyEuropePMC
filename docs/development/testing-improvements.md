@@ -97,11 +97,11 @@ poetry run pytest tests/benchmark_article_client.py::test_modular_benchmark_syst
 
 | Job | Workflow | Python | Dependencies | Command |
 |---|---|---|---|---|
-| `Tests & coverage` | `cdci.yml` | 3.10 | all extras | `pytest --cov`, then `coverage report` with `fail_under = 75` |
-| `Unit tests (core deps only)` | `unit-tests.yml` | 3.10 | core only | `pytest -q` |
-| `Tests (Python 3.12 on windows-latest)` and the other matrix legs | `python-compatibility.yml` | 3.10 and 3.12 | core only | `pytest -q --tb=short` |
-| `Functional Tests` | `integration-tests.yml` | 3.10 | all extras | `pytest -v -m functional --run-integration` |
-| `Run modular benchmarks (weekly)` | `benchmark.yml` | 3.10 | core only | the benchmark command above |
+| `Tests & coverage` | `cdci.yml` | 3.11 | all extras | `pytest --cov`, then `coverage report` with `fail_under = 75` |
+| `Unit tests (core deps only)` | `unit-tests.yml` | 3.11 | core only | `pytest -q` |
+| `Tests (Python 3.12 on windows-latest)` and the other matrix legs | `python-compatibility.yml` | 3.11 and 3.12 | core only | `pytest -q --tb=short` |
+| `Functional Tests` | `integration-tests.yml` | 3.11 | all extras | `pytest -v -m functional --run-integration` |
+| `Run modular benchmarks (weekly)` | `benchmark.yml` | 3.11 | core only | the benchmark command above |
 | `Verify` | `release.yml` | 3.12 | all extras | `pytest -q` |
 
 Every job also installs the `dev` group. The functional tests run nightly and on pushes to `main`; when they fail, the workflow opens or updates a single issue labelled `functional-test-failure`.

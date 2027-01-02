@@ -41,7 +41,7 @@ jobs:
       - name: Set up Python + Poetry
         uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           # The analysis runs ruff/mypy/bandit/pytest, so it needs the same
           # surface the coverage gate uses.
           extras: all

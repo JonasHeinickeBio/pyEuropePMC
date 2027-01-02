@@ -14,7 +14,7 @@ pyEuropePMC is a Python client for Europe PMC and related literature services.
 It searches, retrieves open access full text, parses JATS XML and walks citations.
 It also builds bibliographies, maps articles to RDF and checks claims against the literature.
 The same code is reachable as a library, a command line, a local review web page and an MCP server.
-It is published on PyPI as `pyeuropepmc` under the MIT licence and supports Python 3.10 to 3.13.
+It is published on PyPI as `pyeuropepmc` under the MIT licence and supports Python 3.11.5 to 3.13.
 
 ```mermaid
 flowchart LR

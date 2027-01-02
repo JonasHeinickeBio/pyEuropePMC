@@ -47,7 +47,7 @@ class TestParseRetryAfter:
         assert parse_retry_after(" 2.5 ") == 2.5
 
     def test_http_date(self):
-        now = datetime.datetime(2026, 10, 27, 12, 0, 0, tzinfo=datetime.timezone.utc)
+        now = datetime.datetime(2026, 10, 27, 12, 0, 0, tzinfo=datetime.UTC)
         due = email.utils.format_datetime(now + datetime.timedelta(seconds=45), usegmt=True)
         assert parse_retry_after(due, now=now) == 45.0
 
@@ -62,7 +62,7 @@ class TestParseRetryAfter:
         assert parse_retry_after("inf") is None  # not a delay-seconds
 
     def test_a_date_already_past_counts_as_absent(self):
-        now = datetime.datetime(2026, 10, 27, 12, 0, 0, tzinfo=datetime.timezone.utc)
+        now = datetime.datetime(2026, 10, 27, 12, 0, 0, tzinfo=datetime.UTC)
         past = email.utils.format_datetime(now - datetime.timedelta(minutes=5), usegmt=True)
         assert parse_retry_after(past, now=now) is None
 

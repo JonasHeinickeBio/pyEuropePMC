@@ -1,6 +1,6 @@
 """PaperProcessingPipeline reports failed steps and writes UTC timestamps."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
@@ -39,13 +39,13 @@ def test_successful_run_has_no_enrichment_error(pipeline):
 def test_extraction_timestamp_is_utc(pipeline):
     paper = MagicMock(pmcid=None)
     entities = {key: [] for key in ("authors", "sections", "tables", "figures", "references")}
-    before = datetime.now(timezone.utc).replace(microsecond=0)
+    before = datetime.now(UTC).replace(microsecond=0)
 
     pipeline._convert_to_rdf({"paper": paper, **entities})
 
     stamp = paper.to_rdf.call_args.kwargs["extraction_info"]["timestamp"]
-    written = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    assert before <= written <= datetime.now(timezone.utc)
+    written = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    assert before <= written <= datetime.now(UTC)
 
 
 def test_backslashes_are_replaced_in_the_output_filename(pipeline):

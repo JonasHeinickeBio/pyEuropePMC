@@ -23,7 +23,7 @@ The job has `contents: read`, `issues: write` and `copilot-requests: write`.
 ## What the workflow does
 
 1. **Checkout** with full git history. Credentials are not persisted in `.git/config`.
-2. **Set up Python 3.10 and Poetry** through `.github/actions/setup-python-env`, installing all extras.
+2. **Set up Python 3.11 and Poetry** through `.github/actions/setup-python-env`, installing all extras.
 3. **Install analysis tools**: `scc` 3.1.0 (a failed download only produces a warning) and the CodeScene CLI.
 4. **Run repository analysis**, writing to `analysis_output/`:
    - `ruff check src/ tests/` (JSON and text)

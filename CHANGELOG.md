@@ -264,6 +264,10 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Changed
 
+- **BREAKING:** Python 3.10 is no longer supported, and `requires-python` is `>=3.11.5`. Python 3.10
+  reached end of life in October 2026, and the releases that fix the advisories against Pillow,
+  filelock, tornado and soupsieve do not install on it. pip on an older Python keeps installing the
+  last release that supports it.
 - **fulltext:** `FullTextClient.download_fulltext_batch_parallel()` is split into private helper
   methods. Its signature, results, statistics and log messages are unchanged.
 - **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at

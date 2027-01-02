@@ -4,7 +4,7 @@ This section takes you from installation to a first search, a downloaded full-te
 
 ## Before you start
 
-- Python 3.10, 3.11, 3.12 or 3.13
+- Python 3.11.5 or later 3.11, 3.12 or 3.13
 - `pip`, or Poetry if you want to work on pyEuropePMC itself
 - No account or API key: the Europe PMC API is open
 

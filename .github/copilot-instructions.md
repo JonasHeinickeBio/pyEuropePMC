@@ -4,7 +4,7 @@
 
 ## Project overview
 - **PyEuropePMC** searches, downloads, parses and analyses scientific literature from Europe PMC and other sources (PubMed, arXiv, ClinicalTrials.gov and more).
-- Python 3.10–3.13, fully type-annotated; the package lives in `src/pyeuropepmc/`.
+- Python 3.11.5–3.13, fully type-annotated; the package lives in `src/pyeuropepmc/`.
 - Public names are exported lazily from `src/pyeuropepmc/__init__.py`: `SearchClient`, `ArticleClient`, `FullTextClient`, `FTPDownloader`, `FullTextXMLParser`, `QueryBuilder`, `UnifiedSearch` and others.
 
 ## Layout
@@ -30,7 +30,7 @@
 ## Workflow
 - Set up with `poetry install --all-extras`; the `dev` dependency group is included.
 - Before a pull request: `poetry run pytest`, `poetry run ruff check src/ tests/`, `poetry run ruff format --check src/ tests/`, `poetry run mypy src/`, and `poetry run pre-commit run --all-files`.
-- CI: `cdci.yml` (lint, types, bandit and the tests with coverage), `unit-tests.yml` (core dependencies only), `python-compatibility.yml` (Python 3.10–3.13) and `zizmor.yml`. Pull requests merge only when the required checks pass.
+- CI: `cdci.yml` (lint, types, bandit and the tests with coverage), `unit-tests.yml` (core dependencies only), `python-compatibility.yml` (Python 3.11–3.13) and `zizmor.yml`. Pull requests merge only when the required checks pass.
 - Releases: pushing a `vX.Y.Z` tag runs `release.yml`, which publishes to PyPI with trusted publishing; see `docs/development/ci-and-release-workflow.md`.
 
 ## Examples and documentation

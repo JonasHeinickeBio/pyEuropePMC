@@ -7,7 +7,7 @@ structured JSON format suitable for comparing parser versions and datasets.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import json
 import logging
 from pathlib import Path
@@ -35,7 +35,7 @@ class BenchmarkReport:
 
     def __init__(self, title: str = "pyEuropePMC Benchmark Report"):
         self.title = title
-        self.created_at = datetime.now(timezone.utc).isoformat()
+        self.created_at = datetime.now(UTC).isoformat()
         self.article_results: list[dict[str, Any]] = []
         self.dataset_summaries: dict[str, dict[str, Any]] = {}
         self.metadata: dict[str, Any] = {}

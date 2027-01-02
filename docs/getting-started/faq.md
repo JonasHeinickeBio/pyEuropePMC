@@ -14,7 +14,7 @@ No. The Europe PMC API needs no registration or key. Some optional services used
 
 ### Which Python versions are supported?
 
-Python 3.10, 3.11, 3.12 and 3.13.
+Python 3.11 (3.11.5 or later), 3.12 and 3.13.
 
 ## Installation
 

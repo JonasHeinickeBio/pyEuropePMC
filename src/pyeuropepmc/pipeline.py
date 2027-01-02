@@ -5,6 +5,7 @@ This module provides a streamlined workflow that combines XML parsing,
 metadata enrichment, and RDF conversion into a single, easy-to-use pipeline.
 """
 
+from datetime import UTC
 import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -502,7 +503,7 @@ class PaperProcessingPipeline:
         annotations_data: dict[str, Any] | list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Convert entities to RDF with relationships."""
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         from rdflib import Graph
 
@@ -518,7 +519,7 @@ class PaperProcessingPipeline:
 
         # Prepare extraction info
         extraction_info = {
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "timestamp": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "method": "pyeuropepmc_unified_pipeline",
             "quality": {
                 "validation_passed": True,
