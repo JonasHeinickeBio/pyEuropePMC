@@ -36,19 +36,8 @@ The upstream dates come from the [Python Developer's Guide](https://devguide.pyt
 
 ## Plan: Python 3.14 and 3.15
 
-Python 3.14 is neither declared nor tested. Two locked dependencies publish no Python 3.14 wheels, so installing on 3.14 builds them from source:
+Python 3.14 is neither declared nor tested in CI. The versions of `numpy` and `rapidfuzz` in `poetry.lock` publish 3.14 wheels.
 
-- `rapidfuzz`, a core dependency, is constrained to `>=2.15.0,<3.0`. The locked 2.15.2 has CPython wheels up to 3.12 only, so installs on 3.13 already build it from source. Current rapidfuzz releases have 3.14 wheels and require Python 3.11 or later.
-- `numpy`, used by the `analytics`, `visualization`, `export`, `standard` and `all` extras, is locked at 2.2.6, which has wheels up to 3.13. numpy releases from 2.3 on require Python 3.11 or later, and 2.5 requires 3.12.
-
-To add 3.14:
-
-1. Widen the `rapidfuzz` upper bound. `poetry lock` keeps the versions already locked where they still fit, so move both packages explicitly:
-
-   ```bash
-   poetry update rapidfuzz numpy
-   ```
-
-2. Add `'3.14'` to the `syntax-check` matrix in `python-compatibility.yml`. The composite action sets `allow-prereleases: true`, so 3.15 release candidates can be added the same way.
-3. When the default test suite passes on 3.14, add the classifier and consider moving the second fully tested version from 3.12 to a newer one.
-4. Add Python 3.15 to the `syntax-check` matrix once it is released.
+1. Add `'3.14'` to the `syntax-check` matrix in `python-compatibility.yml`. The composite action sets `allow-prereleases: true`, so 3.15 release candidates can be added the same way.
+2. When the default test suite passes on 3.14, add the classifier and consider moving the second fully tested version from 3.12 to a newer one.
+3. Add Python 3.15 to the `syntax-check` matrix once it is released.

@@ -82,7 +82,7 @@ uvx --from poetry==2.3.2 --with poetry-plugin-export==1.10.0 poetry export --wit
 Create the environment and install into it:
 
 ```bash
-uv venv .venv --python 3.11
+uv venv .venv --python ">=3.11.5,<3.12"
 ```
 
 ```bash
