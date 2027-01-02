@@ -260,6 +260,5 @@ with FullTextClient() as client:
 ## Known limitations
 
 - The `fulltextRepo` step requests `https://www.ebi.ac.uk/europepmc/webservices/rest/PMC{id}/fulltextRepo`. That path has not been checked against the live service; the file endpoint the Europe PMC website loads, `https://europepmc.org/api/fulltextRepo`, takes a file name and MIME type rather than only a PMC ID.
-- The Unpaywall steps do not find anything yet: `UnpaywallClient` requests the Unpaywall API base URL twice (`https://api.unpaywall.org/v2/https://api.unpaywall.org/v2/{doi}`), so every lookup fails and the step counts the article as not found.
 - The FTP archive step guesses the archive name from the PMC ID. From an archive that holds the article it saves only that article.
 - `download_html_by_pmcid()` saves the article's Europe PMC web page as served, not a rendering of the article alone.
