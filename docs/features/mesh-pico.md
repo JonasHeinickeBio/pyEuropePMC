@@ -127,7 +127,7 @@ The parser matches regular expressions for cue words such as "patients with", "c
 | `pico_decompose(question)` | `PICOElements` for a question, using `PICOParser` |
 | `PICOParser(patterns=None)` | `parse(question)` returns `PICOElements`; `patterns` replaces the built-in regular expressions |
 | `PICOElements` | Dataclass with `population`, `intervention`, `comparison`, `outcome`, `study_design`, `time_frame`, `setting`, `original_question`, `confidence` (0.0 to 1.0) and `identifiers_used`; `is_complete()` is `True` when population, intervention and outcome are set; `to_dict()` |
-| `pico_to_query(pico, use_boolean=True)` | All words of an element joined with `AND` (an element that already contains `AND`, `OR` or `NOT` is kept as written), elements joined with `AND` |
+| `pico_to_query(pico, use_boolean=True)` | All words of an element joined with `AND`; a lower-case `or` splits it into alternatives joined with `OR`; an element that already contains `AND`, `OR` or `NOT` is kept as written. Elements are joined with `AND` |
 | `pico_to_pubmed_query(pico, use_mesh=True)` | Each element tagged `[MeSH]`, or `[tiab]` with `use_mesh=False`, joined with `AND` |
 | `PICOSDecomposer`, `PICOTDecomposer` | Same behaviour as `PICOParser`; `study_design` is filled by every parser |
 | `SPIDERDecomposer` | `parse(question)` returns a dict with the SPIDER elements it finds (`sample`, `phenomenon_of_interest`, `design`, `evaluation`, `research_type`) and `original_question` |

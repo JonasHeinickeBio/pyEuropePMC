@@ -390,7 +390,9 @@ def _all_words(element: str) -> str:
     # Europe PMC reads only upper-case AND, OR and NOT as operators.
     if {"AND", "OR", "NOT"}.intersection(words):
         return f"({element})"
-    return f"({' AND '.join(words)})"
+    # A lower-case "or" separates alternatives; requiring all of them would lose records.
+    groups = [f"({' AND '.join(part.split())})" for part in " ".join(words).split(" or ")]
+    return groups[0] if len(groups) == 1 else f"({' OR '.join(groups)})"
 
 
 def pico_to_query(pico: PICOElements, use_boolean: bool = True) -> str:
@@ -403,6 +405,7 @@ def pico_to_query(pico: PICOElements, use_boolean: bool = True) -> str:
         Parsed PICO elements.
     use_boolean : bool, optional
         If True, put each element in parentheses with its words joined by AND.
+        A lower-case "or" splits an element into alternatives joined by OR.
         An element that already contains AND, OR or NOT is kept as written.
         If False, join the elements as they are.
 
