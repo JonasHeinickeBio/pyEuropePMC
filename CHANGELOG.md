@@ -53,6 +53,9 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Fixed
 
+- `pico_to_query()` now requires every word of an element (`type AND 2 AND diabetes`) instead of
+  any one of them, no longer drops words after the fifth (third for the comparison), and keeps an
+  element that already contains `AND`, `OR` or `NOT` as written.
 - **zotero:** `ZoteroClient.get_bibtex` returns BibTeX. It returned the items as printed Python dicts,
   because pyzotero replaced the requested format with JSON. `search` keeps `limit` when a query, item
   type or tag is given (100 results were requested), and a list of tags is sent as separate filters
