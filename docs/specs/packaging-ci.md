@@ -15,7 +15,7 @@ Build, dependencies, release, automated checks and test layout.
 | Item | Value |
 |---|---|
 | Name, version | `pyeuropepmc` 4.8.2 |
-| Python | `>=3.10,<4.0` |
+| Python | `>=3.11.5,<4.0` |
 | Build backend | `poetry-core`; dependencies in `[tool.poetry.dependencies]` |
 | Scripts | `pyeuropepmc`, `pyeuropepmc-mcp` ([cli.md](cli.md)) |
 | Dev tools | PEP 735 group `dev` |
@@ -43,9 +43,9 @@ Core dependencies: backoff, beautifulsoup4, cachetools, click, defusedxml, diskc
 
 | File | Trigger | Jobs |
 |---|---|---|
-| `cdci.yml` | push main, PR, merge group, manual | quality, test (Python 3.10, all extras, coverage), code-health |
+| `cdci.yml` | push main, PR, merge group, manual | quality, test (Python 3.11, all extras, coverage), code-health |
 | `unit-tests.yml` | push main, PR, merge group, manual | light-core, mcp-sdk-1x |
-| `python-compatibility.yml` | push main, PR, merge group, weekly, manual | syntax check and tests, Python 3.10-3.13, OS matrix |
+| `python-compatibility.yml` | push main, PR, merge group, weekly, manual | syntax check and tests, Python 3.11-3.13, OS matrix |
 | `integration-tests.yml` | push main, daily, manual | functional tests (`-m functional --run-integration`) |
 | `release.yml` | tag `v*`, manual (testpypi or pypi) | verify, build, attest, publish, github-release, publish-mcp-registry |
 | `changelog.yml` | tag `v*.*.*`, manual | changelog entry |

@@ -4,7 +4,7 @@ This page covers installing pyEuropePMC from PyPI, choosing extras for optional 
 
 ## Requirements
 
-- Python 3.10–3.13
+- Python 3.11.5–3.13
 - Windows, macOS or Linux
 
 ## Install from PyPI

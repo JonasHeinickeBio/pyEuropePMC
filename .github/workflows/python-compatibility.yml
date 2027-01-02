@@ -161,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13']
+        python-version: ['3.11', '3.12', '3.13']
 
     steps:
       - name: Checkout code
@@ -241,12 +241,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.10', '3.12']
+        python-version: ['3.11', '3.12']
         os: ${{ fromJSON(needs.config.outputs.os-matrix) }}
         exclude:
           # macOS runners are the most expensive; 3.12 there is representative.
           - os: macos-latest
-            python-version: '3.10'
+            python-version: '3.11'
 
     steps:
       - name: Checkout code
@@ -322,17 +322,17 @@ jobs:
             echo
             echo "| Stage | Coverage | Result |"
             echo "|-------|----------|--------|"
-            echo "| Syntax, imports & CLI | Python 3.10, 3.11, 3.12, 3.13 (ubuntu) | \`${SYNTAX_RESULT}\` |"
-            echo "| Full test suite | Python 3.10, 3.12 on ${PLATFORMS} | \`${CORE_RESULT}\` |"
+            echo "| Syntax, imports & CLI | Python 3.11, 3.12, 3.13 (ubuntu) | \`${SYNTAX_RESULT}\` |"
+            echo "| Full test suite | Python 3.11, 3.12 on ${PLATFORMS} | \`${CORE_RESULT}\` |"
             echo
             echo "Results are per stage. \`failure\` means at least one matrix leg"
             echo "failed - open the job list above to see which."
             echo
             echo "### Support policy"
             echo
-            echo "- **Minimum supported**: Python 3.10 (\`requires-python = \">=3.10,<4.0\"\`)"
-            echo "- **Fully tested**: Python 3.10 and 3.12, on Linux, Windows and macOS"
-            echo "- **Verified importable**: Python 3.11 and 3.13"
+            echo "- **Minimum supported**: Python 3.11.5 (\`requires-python = \">=3.11.5,<4.0\"\`)"
+            echo "- **Fully tested**: Python 3.11 and 3.12, on Linux, Windows and macOS"
+            echo "- **Verified importable**: Python 3.13"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail if any stage failed

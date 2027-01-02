@@ -21,7 +21,7 @@ pyEuropePMC is a Python library for searching Europe PMC, downloading full-text 
 pip install pyeuropepmc
 ```
 
-pyEuropePMC supports Python 3.10–3.13. The base install covers search, full text, parsing, the command line and the MCP server. Analytics, plots, Excel export, JSON-LD, LLM agents and some enrichment clients need extras, for example `pip install "pyeuropepmc[analytics]"`. See [Installation](getting-started/installation.md) for the full list.
+pyEuropePMC supports Python 3.11.5–3.13. The base install covers search, full text, parsing, the command line and the MCP server. Analytics, plots, Excel export, JSON-LD, LLM agents and some enrichment clients need extras, for example `pip install "pyeuropepmc[analytics]"`. See [Installation](getting-started/installation.md) for the full list.
 
 ## Search
 

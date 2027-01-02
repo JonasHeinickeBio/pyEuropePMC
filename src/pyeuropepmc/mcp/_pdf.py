@@ -115,7 +115,7 @@ def manifest_record(
     (normalized); ``null`` means the source did not say, not that the paper is closed.
     """
     return {
-        "saved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "saved_at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "file": target.name,
         "pmcid": pmcid or None,
         "doi": doi or None,

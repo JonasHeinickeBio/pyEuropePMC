@@ -263,7 +263,7 @@ class CustomSearchLoader(BulkSearchLoader):
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.11.5+
 - PyEuropePMC library
 - Internet connection for API access
 - Sufficient disk space for XML cache and RDF output

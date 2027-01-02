@@ -28,7 +28,7 @@ Related pages:
 
 ### Prerequisites
 
-- Python 3.10 or later, the minimum in `requires-python`.
+- Python 3.11.5 or later, the minimum in `requires-python`.
 - Git with [Git LFS](https://git-lfs.com/). The full-text fixtures in `tests/fixtures/fulltext_downloads/` are stored with LFS.
 - [Poetry](https://python-poetry.org/) 2.3.2, the version CI and the pre-commit hooks pin. Poetry manages `pyproject.toml` and `poetry.lock`.
 - Optionally [uv](https://docs.astral.sh/uv/), which CI uses to install the locked dependencies.
@@ -82,7 +82,7 @@ uvx --from poetry==2.3.2 --with poetry-plugin-export==1.10.0 poetry export --wit
 Create the environment and install into it:
 
 ```bash
-uv venv .venv --python 3.10
+uv venv .venv --python 3.11
 ```
 
 ```bash
@@ -119,7 +119,7 @@ poetry run ruff format --check src/ tests/
 
 The configuration in `[tool.ruff]`:
 
-- line length 99 and target version Python 3.10;
+- line length 99 and target version Python 3.11;
 - the rule sets E, F, W, C90 (maximum complexity 15), I (with `pyeuropepmc` as first-party), UP, B and SIM, with E203, E266 and E731 ignored;
 - the XML rules described in the next section;
 - per-file ignores for tests, `__init__.py` files, the CLI and a few modules with long prompts or complex parsing;
@@ -157,7 +157,7 @@ poetry run mypy src/
 poetry run bandit -c pyproject.toml -r ./src
 ```
 
-`[tool.bandit]` in `pyproject.toml` is the only configuration: CI, `make quality` and the pre-commit hook all read it. It skips B101 (`assert`) and B303 (weak hash functions). Bandit reads TOML with the standard library's `tomllib` on Python 3.11 and later, and with `tomli`, which pytest and mypy install, on 3.10.
+`[tool.bandit]` in `pyproject.toml` is the only configuration: CI, `make quality` and the pre-commit hook all read it. It skips B101 (`assert`) and B303 (weak hash functions). Bandit reads TOML with the standard library's `tomllib`.
 
 ### Pre-commit hooks
 
@@ -192,7 +192,7 @@ poetry run make quality
 
 ### tox (optional)
 
-`tox.ini` runs the same checks in isolated environments: `py310` to `py313` run the default test suite, `lint` runs ruff, `type-check` runs mypy, and `integration` runs `tests/integration` against the live services. Each installs the package with every extra and the `dev` dependency group from `pyproject.toml`, which needs tox 4.22 or later. CI does not use tox.
+`tox.ini` runs the same checks in isolated environments: `py311` to `py313` run the default test suite, `lint` runs ruff, `type-check` runs mypy, and `integration` runs `tests/integration` against the live services. Each installs the package with every extra and the `dev` dependency group from `pyproject.toml`, which needs tox 4.22 or later. CI does not use tox.
 
 ```bash
 uvx tox -e py312
@@ -305,9 +305,9 @@ A pull request can merge only when these five required checks pass on a branch t
 | Check | Workflow | What it runs |
 |---|---|---|
 | `Lint, types & security` | `cdci.yml` | ruff, mypy, bandit, `poetry check --lock` and the `requirements.txt` sync check |
-| `Tests & coverage` | `cdci.yml` | the default suite with all extras on Python 3.10, and the 75% coverage threshold |
+| `Tests & coverage` | `cdci.yml` | the default suite with all extras on Python 3.11, and the 75% coverage threshold |
 | `Unit tests (core deps only)` | `unit-tests.yml` | the default suite with no extras installed |
-| `Compatibility Summary` | `python-compatibility.yml` | compilation and imports on Python 3.10 to 3.13, and the suite on Python 3.10 and 3.12 |
+| `Compatibility Summary` | `python-compatibility.yml` | compilation and imports on Python 3.11 to 3.13, and the suite on Python 3.11 and 3.12 |
 | `zizmor` | `zizmor.yml` | a security audit of the workflow files |
 
 Jobs that need the project install it through `.github/actions/setup-python-env`, where Poetry 2.3.2 exports the locked versions and uv installs them. [CI, branch protection and releases](ci-and-release-workflow.md) lists every workflow and explains the branch protection rules.

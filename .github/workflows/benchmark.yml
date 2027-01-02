@@ -44,7 +44,7 @@ jobs:
       - name: Set up Python + Poetry
         uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           extras: none
 
       # Three of the default addopts in pyproject.toml have to be overridden

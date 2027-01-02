@@ -40,7 +40,7 @@ jobs:
       - name: Set up Python + Poetry
         uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           # `extras: none` is the whole point of this workflow - do not add any.
           extras: none
 
@@ -90,7 +90,7 @@ jobs:
       - name: Set up Python + Poetry
         uses: $/.github/actions/setup-python-env
         with:
-          python-version: '3.10'
+          python-version: '3.11'
           extras: none
 
       - name: Replace the locked MCP SDK with the newest 1.x

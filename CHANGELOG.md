@@ -260,6 +260,10 @@ All notable changes to PyEuropePMC are documented here.
 
 ### Changed
 
+- **BREAKING:** Python 3.10 is no longer supported, and `requires-python` is `>=3.11.5`. Python 3.10
+  reached end of life in October 2026, and the releases that fix the advisories against Pillow,
+  filelock, tornado and soupsieve do not install on it. pip on an older Python keeps installing the
+  last release that supports it.
 - **fulltext:** `FullTextClient.download_fulltext_batch_parallel()` is split into private helper
   methods. Its signature, results, statistics and log messages are unchanged.
 - **mcp:** the server loads LangChain and the OpenAI SDK on the first use of an LLM tool instead of at
@@ -354,8 +358,7 @@ All notable changes to PyEuropePMC are documented here.
 ### Changed
 
 - **deps:** `poetry update`: the lock file moves every package to its latest release, except
-  `uuid-utils`, which `langchain-core` keeps below 1.0. `cachetools` 8 (Python 3.11 and later;
-  Python 3.10 stays on 7.3) and `cryptography` 51 are allowed, and every upper bound on the
+  `uuid-utils`, which `langchain-core` keeps below 1.0. `cachetools` 8 and `cryptography` 51 are allowed, and every upper bound on the
   runtime, extra and development dependencies is one major version higher (one minor for 0.x
   packages), so a new major of a dependency is no longer held back by the declared range.
 - **deps:** `ruff` is 0.17.7 in the lock file and in the pre-commit hook. `bibtexparser` 2.x is
