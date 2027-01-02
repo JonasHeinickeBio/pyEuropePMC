@@ -78,7 +78,7 @@ class DataCiteClient(BaseEnrichmentClient):
         # Add email to user agent if provided
         if email:
             self.session.headers.update({"User-Agent": get_user_agent(email)})
-            logger.info(f"DataCite client initialized with email: {email}")
+            logger.info("DataCite client initialized with a contact address")
 
     def enrich(
         self, identifier: str | None = None, use_cache: bool = True, **kwargs: Any
@@ -390,6 +390,9 @@ class DataCiteClient(BaseEnrichmentClient):
         for rel_type in relationship_types:
             if rel_type in relationships:
                 data_list = relationships[rel_type].get("data", [])
+                # "media" is a single object, the other relationships are lists
+                if isinstance(data_list, dict):
+                    data_list = [data_list]
                 if data_list:
                     extracted[rel_type.lower()] = [  # type: ignore[assignment]
                         cast(dict[str, Any], {"id": item.get("id"), "type": item.get("type")})

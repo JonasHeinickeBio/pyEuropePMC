@@ -171,7 +171,7 @@ jobs:
           set -euo pipefail
           # README.md is the long description; PyPI rejects a description it
           # cannot render, and only readme_renderer[md] can tell us here.
-          python -m pip install --quiet 'twine>=6.2,<7' 'readme_renderer[md]>=44'
+          python -m pip install --quiet 'twine==6.2.0' 'readme_renderer[md]==46.0'
           python -m twine check --strict dist/*
 
       - name: Extract release notes from CHANGELOG
@@ -306,7 +306,7 @@ jobs:
           name: dist-packages
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           body_path: RELEASE_NOTES.md
           files: dist/*

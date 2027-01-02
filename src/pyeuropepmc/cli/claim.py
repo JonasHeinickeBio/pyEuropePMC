@@ -62,12 +62,6 @@ except ImportError:
     Syntax = None  # type: ignore[assignment]
     Text = None  # type: ignore[assignment]
 
-from pyeuropepmc.agentic.langgraph import (
-    LANGGRAPH_AVAILABLE,
-    run_supervisor_graph,
-    stream_supervisor_graph,
-)
-
 claim_app = typer.Typer(
     name="claim",
     help="Multi-agent claim verification from Europe PMC literature",
@@ -79,6 +73,9 @@ console = Console() if Console else None
 
 def _require_langgraph() -> None:
     """Exit with error if LangGraph is not installed."""
+    # LangGraph and LangChain are slow to import, so only the commands that run them do.
+    from pyeuropepmc.agentic.langgraph import LANGGRAPH_AVAILABLE
+
     if not LANGGRAPH_AVAILABLE:
         msg = (
             "LangGraph is required for the claim verification workflow.\n"
@@ -205,17 +202,17 @@ def verify(
     or piped through stdin.
     """
     _require_langgraph()
+    from pyeuropepmc.agentic.langgraph import run_supervisor_graph
 
     resolved = _read_text(text, file)
     if not resolved.strip():
         typer.echo("Error: text cannot be empty", err=True)
         raise typer.Exit(code=1) from None
 
-    if output != "quiet":
+    if output not in ("json", "quiet"):
         _show_header(resolved)
-
-    if llm_enabled:
-        typer.echo("  LLM: enabled")
+        if llm_enabled:
+            typer.echo("  LLM: enabled")
 
     # --- Run pipeline with progress spinner ---
     show_progress = output != "json" and output != "quiet" and console
@@ -434,6 +431,7 @@ def stream(
     phase routing and sub-agent results in real time.
     """
     _require_langgraph()
+    from pyeuropepmc.agentic.langgraph import stream_supervisor_graph
 
     resolved = _read_text(text, file)
     if not resolved.strip():
@@ -542,6 +540,7 @@ def serve(
     """
     try:
         from pyeuropepmc.ui import create_app
+        from pyeuropepmc.ui.app import LOCAL_HOSTS
     except ImportError:
         typer.echo(
             "Flask is required for the web UI.\nInstall with: pip install pyeuropepmc[ui]",
@@ -550,6 +549,9 @@ def serve(
         raise typer.Exit(code=1) from None
 
     app = create_app()
+    if host not in LOCAL_HOSTS:
+        # Bound beyond this machine on request: its host names are not known here.
+        app.config["UI_ALLOWED_HOSTS"] = None
     url = f"http://{host}:{port}"
 
     if console:
@@ -559,7 +561,8 @@ def serve(
     else:
         typer.echo(f"Starting pyEuropePMC Claim UI at {url}")
 
-    app.run(host=host, port=port, debug=debug)
+    # The CLI has loaded .env already; Flask would load it again without the allow-list.
+    app.run(host=host, port=port, debug=debug, load_dotenv=False)
 
 
 # ------------------------------------------------------------------ #

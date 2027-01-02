@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
 from pyeuropepmc.cache.cache import CacheBackend, CacheDataType
 from pyeuropepmc.mappers.config_utils import (
+    create_named_graph as create_named_graph,
     load_rdf_config,
     setup_dataset,
 )
@@ -542,45 +543,6 @@ def convert_incremental_to_rdf(
 
 
 # Helper functions for data extraction and entity creation
-
-
-def create_named_graph(name: str, title: str, description: str) -> Graph:
-    """
-    Create a named graph for better organization of RDF data.
-
-    Parameters
-    ----------
-    name : str
-        Name identifier for the graph
-    title : str
-        Human-readable title
-    description : str
-        Description of the graph's contents
-
-    Returns
-    -------
-    Graph
-        Configured named graph
-    """
-    from rdflib import Graph, Namespace
-    from rdflib.namespace import RDF, RDFS, XSD
-
-    ng = Graph()
-
-    # Load RDF config for ontologies
-    config = load_rdf_config()
-    ontologies = config.get("ontologies", {})
-
-    # Bind ontologies from config
-    for prefix, uri in ontologies.items():
-        ng.bind(prefix, Namespace(uri))
-
-    # Bind standard namespaces
-    ng.bind("rdf", RDF)
-    ng.bind("rdfs", RDFS)
-    ng.bind("xsd", XSD)
-
-    return ng
 
 
 def convert_to_rdf(  # noqa: C901

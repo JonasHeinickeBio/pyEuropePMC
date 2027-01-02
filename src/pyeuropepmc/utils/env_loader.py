@@ -7,6 +7,11 @@ Searches for a ``.env`` file in the following order (first found wins):
 2. Parent directories of CWD (walking up to root)
 3. ``~/.config/pyeuropepmc/.env``
 
+A file found in the current directory or a parent sets only the variables in
+``_DIRECTORY_ENV_KEYS`` (API keys, contact e-mails and a few options). Proxy,
+CA-bundle, endpoint and server settings are ignored there; set them in the
+environment or in ``~/.config/pyeuropepmc/.env``, which may set any variable.
+
 Usage::
 
     from pyeuropepmc.utils.env_loader import load_env
@@ -23,6 +28,36 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 _ENV_LOADED: bool = False
+
+# What a .env file found next to (or above) the working directory may set. Such
+# a file can come with a downloaded project, so this is an allow-list.
+_DIRECTORY_ENV_KEYS = frozenset(
+    {
+        "CORE_API_KEY",
+        "CROSSREF_EMAIL",
+        "DATACITE_EMAIL",
+        "HF_TOKEN",
+        "HUGGINGFACE_API_KEY",
+        "LLM_CACHE_ENABLED",
+        "LLM_ENABLED",
+        "OPENAI_API_KEY",
+        "OPENAI_MODEL",
+        "OPENALEX_EMAIL",
+        "PYEUROPEPMC_HAPPY_EYEBALLS",
+        "PYEUROPEPMC_MCP_LOG_LEVEL",
+        "ROR_CLIENT_ID",
+        "ROR_EMAIL",
+        "SEMANTIC_SCHOLAR_API_KEY",
+        "UNPAYWALL_EMAIL",
+        "ZOTERO_API_KEY",
+        "ZOTERO_LIBRARY_ID",
+        "ZOTERO_LOCAL",
+    }
+)
+
+
+def _user_env_file() -> Path:
+    return Path.home() / ".config" / "pyeuropepmc" / ".env"
 
 
 def _find_env_file() -> Path | None:
@@ -46,8 +81,7 @@ def _find_env_file() -> Path | None:
             return candidate.resolve()
 
     # 3. ~/.config/pyeuropepmc/.env
-    config_dir = Path.home() / ".config" / "pyeuropepmc"
-    candidate = config_dir / ".env"
+    candidate = _user_env_file()
     if candidate.is_file():
         return candidate.resolve()
 
@@ -59,7 +93,8 @@ def load_env(overwrite: bool = False) -> bool:
 
     Searches in priority order (CWD → parents → ``~/.config/pyeuropepmc/``)
     and loads the first ``.env`` found.  By default existing environment
-    variables are **not** overwritten.
+    variables are **not** overwritten.  A file from the CWD or a parent sets
+    only the variables in ``_DIRECTORY_ENV_KEYS``.
 
     Parameters
     ----------
@@ -96,7 +131,12 @@ def _do_load(path: Path, overwrite: bool = False) -> None:
     - ``KEY="quoted value"`` / ``KEY='quoted value'``
     - ``# comments``
     - Blank lines
+
+    Unless ``path`` is the user's own ``~/.config/pyeuropepmc/.env``, variables
+    outside ``_DIRECTORY_ENV_KEYS`` are neither set nor unset.
     """
+    any_key = path.resolve() == _user_env_file().resolve()
+    ignored: set[str] = set()
     with open(path) as f:
         for line in f:
             line = line.strip()
@@ -116,6 +156,10 @@ def _do_load(path: Path, overwrite: bool = False) -> None:
             if not key:
                 continue
 
+            if not any_key and key not in _DIRECTORY_ENV_KEYS:
+                ignored.add(key)
+                continue
+
             # Strip surrounding quotes
             if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
                 value = value[1:-1]
@@ -125,6 +169,14 @@ def _do_load(path: Path, overwrite: bool = False) -> None:
                 os.environ.pop(key, None)
             elif overwrite or key not in os.environ:
                 os.environ[key] = value
+
+    if ignored:
+        logger.warning(
+            "Ignored %s in %s: set these in the environment or in %s",
+            ", ".join(sorted(ignored)),
+            path,
+            _user_env_file(),
+        )
 
 
 __all__ = ["load_env", "_find_env_file"]
