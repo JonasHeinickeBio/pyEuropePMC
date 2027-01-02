@@ -668,7 +668,11 @@ class UnifiedSearch:
             queued = time.monotonic()
             with gate:
                 sent[source_name]["waited"] = time.monotonic() - queued
-                return self._search_checked(client, call)
+                results = self._search_checked(client, call)
+                info = getattr(client, "last_search_info", None)
+                if isinstance(info, dict):
+                    sent[source_name]["search_info"] = dict(info)
+                return results
 
         if not runnable:
             return per_source, source_times, source_errors
@@ -726,6 +730,9 @@ class UnifiedSearch:
             "max_concurrency": self.max_concurrency.get(source),
             "waited_seconds": round(sent.get(source, {}).get("waited", 0.0), 3),
         }
+        search_info = sent.get(source, {}).get("search_info")
+        if search_info is not None:
+            row["search_info"] = search_info
         if exc is not None:
             row.update(_failure(exc))
         return row
@@ -740,6 +747,8 @@ class UnifiedSearch:
         (it records the error in ``last_error``) is raised, so it counts as a failure and is not
         mistaken for "no results"."""
         client.last_error = None
+        if hasattr(client, "last_search_info"):
+            client.last_search_info = None
         results = list(client.search(**call))
         error = getattr(client, "last_error", None)
         if error is not None and not results:

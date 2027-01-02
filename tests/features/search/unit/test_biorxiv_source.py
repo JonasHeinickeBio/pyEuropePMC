@@ -258,3 +258,171 @@ class TestRegistration:
         [paper] = results
         assert paper.matched_sources == ["europepmc", "biorxiv"]  # type: ignore[attr-defined]
         assert report.metadata["source_status"]["biorxiv"]["sort"] is None
+
+
+class TestHistoricalDateRanges:
+    def test_unbounded_pagination_scans_full_historical_window(
+        self, client: BioRxivClient
+    ) -> None:
+        with patch.object(client.session, "get", side_effect=_listing(750)) as get:
+            results = client.search(
+                "paper",
+                limit=1000,
+                date_from="2014-01-01",
+                date_to="2014-01-31",
+                max_pages=None,
+            )
+
+        assert get.call_count == 25
+        assert len(results) == 750
+        assert "/2014-01-01/2014-01-31/" in get.call_args_list[0].args[0]
+        assert client.last_search_info is not None
+        assert client.last_search_info["truncated"] is False
+        assert client.last_search_info["unread_records"] == 0
+        assert client.last_search_info["pages_fetched"] == 25
+        assert client.last_search_info["total_records"] == 750
+
+    def test_custom_max_pages_init_and_override(self) -> None:
+        client = BioRxivClient(rate_limit_delay=0, max_pages=3)
+        with patch.object(client.session, "get", side_effect=_listing(300)) as get:
+            results = client.search(
+                "paper",
+                limit=1000,
+                date_from="2015-01-01",
+                date_to="2015-01-31",
+            )
+        assert get.call_count == 3
+        assert len(results) == 90
+        assert client.last_search_info is not None
+        assert client.last_search_info["truncated"] is True
+        assert client.last_search_info["unread_records"] == 210
+
+        with patch.object(client.session, "get", side_effect=_listing(300)) as get:
+            full = client.search(
+                "paper",
+                limit=1000,
+                date_from="2015-01-01",
+                date_to="2015-01-31",
+                max_pages=None,
+            )
+        assert get.call_count == 10
+        assert len(full) == 300
+        assert client.last_search_info["truncated"] is False
+
+    @pytest.mark.parametrize("bad", [0, -1, True, 1.5])
+    def test_invalid_max_pages_raises(self, bad: Any) -> None:
+        with pytest.raises(ValueError, match="max_pages"):
+            BioRxivClient(max_pages=bad)
+        client = BioRxivClient(rate_limit_delay=0)
+        with pytest.raises(ValueError, match="max_pages"):
+            client.search("paper", max_pages=bad)
+
+    def test_clamps_date_from_before_launch_date(self) -> None:
+        bio = BioRxivClient(rate_limit_delay=0)
+        body = _response(_fixture("no_posts.json"))
+        with patch.object(bio.session, "get", return_value=body) as get:
+            assert bio.search("paper", date_from="2010-01-01", date_to="2014-01-01") == []
+        assert "/2013-11-11/2014-01-01/0/json" in get.call_args.args[0]
+        assert bio.last_search_info is not None
+        assert bio.last_search_info["date_clamped"] is True
+        assert bio.last_search_info["requested_date_from"] == "2010-01-01"
+        assert bio.last_search_info["date_from"] == "2013-11-11"
+
+        med = MedRxivClient(rate_limit_delay=0)
+        with patch.object(med.session, "get", return_value=body) as get:
+            assert med.search("paper", date_from="2018-01-01", date_to="2019-07-01") == []
+        assert "/2019-06-06/2019-07-01/0/json" in get.call_args.args[0]
+        assert med.last_search_info is not None
+        assert med.last_search_info["date_clamped"] is True
+
+    def test_window_entirely_before_launch_makes_no_request(self) -> None:
+        med = MedRxivClient(rate_limit_delay=0)
+        with patch.object(med.session, "get") as get:
+            results = med.search("paper", date_from="2018-01-01", date_to="2019-06-05")
+        get.assert_not_called()
+        assert results == []
+        assert med.last_search_info is not None
+        assert med.last_search_info["before_min_date"] is True
+        assert med.last_search_info["pages_fetched"] == 0
+
+    def test_inclusive_date_boundary_and_out_of_range_filtering(
+        self, client: BioRxivClient
+    ) -> None:
+        records = [
+            {"doi": "10.1101/before", "title": "alpha", "date": "2013-11-10", "version": "1"},
+            {"doi": "10.1101/start", "title": "alpha", "date": "2013-11-11", "version": "1"},
+            {"doi": "10.1101/end", "title": "alpha", "date": "2013-11-12", "version": "1"},
+            {"doi": "10.1101/after", "title": "alpha", "date": "2013-11-13", "version": "1"},
+        ]
+        body = _response({"messages": [{"status": "ok", "total": 4}], "collection": records})
+        with patch.object(client.session, "get", return_value=body):
+            results = client.search("alpha", date_from="2013-11-11", date_to="2013-11-12")
+        assert [r.doi for r in results] == ["10.1101/end", "10.1101/start"]
+
+    def test_accepts_date_objects_and_rejects_datetime(self, client: BioRxivClient) -> None:
+        from datetime import date, datetime
+
+        body = _response(_fixture("no_posts.json"))
+        with patch.object(client.session, "get", return_value=body) as get:
+            client.search("alpha", date_from=date(2019, 1, 1), date_to=date(2019, 1, 1))
+        assert "/2019-01-01/2019-01-01/0/json" in get.call_args.args[0]
+
+        with pytest.raises(ValueError, match="datetime"):
+            client.search(
+                "alpha",
+                date_from=datetime(2019, 1, 1, 0, 0),
+                date_to="2019-01-02",
+            )
+
+    def test_category_filter_forwarded_as_query_param(self, client: BioRxivClient) -> None:
+        body = _response(_fixture("no_posts.json"))
+        with patch.object(client.session, "get", return_value=body) as get:
+            client.search(
+                "alpha",
+                date_from="2020-01-01",
+                date_to="2020-01-02",
+                category="cell biology",
+            )
+        assert get.call_args.kwargs["params"] == {"category": "cell_biology"}
+
+    def test_unified_search_reports_coverage_info_per_server(self) -> None:
+        def fake_get(url: str, **kwargs: Any) -> requests.Response:
+            return _response(
+                {
+                    "messages": [{"status": "ok", "total": "90"}],
+                    "collection": [
+                        {
+                            "doi": f"10.1101/{i}",
+                            "title": "long covid",
+                            "date": "2019-07-01",
+                            "version": "1",
+                        }
+                        for i in range(30)
+                    ],
+                }
+            )
+
+        with (
+            UnifiedSearch(sources=["biorxiv", "medrxiv"], rate_limit_delay=0) as searcher,
+            patch("requests.Session.get", side_effect=fake_get) as get,
+        ):
+            _, report = searcher.search(
+                "long covid",
+                limit=200,
+                date_from="2018-01-01",
+                date_to="2019-12-31",
+                max_pages=2,
+                diagnostics=True,
+            )
+
+        urls = [c.args[0] for c in get.call_args_list]
+        assert any("/biorxiv/2018-01-01/2019-12-31/" in u for u in urls)
+        assert any("/medrxiv/2019-06-06/2019-12-31/" in u for u in urls)
+
+        status = report.metadata["source_status"]
+        json.dumps(status)
+        assert status["biorxiv"]["search_info"]["date_clamped"] is False
+        assert status["medrxiv"]["search_info"]["date_clamped"] is True
+        assert status["biorxiv"]["search_info"]["truncated"] is True
+        assert status["biorxiv"]["search_info"]["pages_fetched"] == 2
+        assert status["biorxiv"]["search_info"]["unread_records"] == 30

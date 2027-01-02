@@ -59,6 +59,8 @@ def translate_query(query: str, source: str) -> str
 | `europepmc` | `literature/adapters.py:650 EuropePMCLiteratureAdapter` | `search_client=None, rate_limit_delay=1.0, timeout=15` | search, get_paper, fulltext, date_filter |
 | `pubmed` | `search/sources/pubmed.py PubMedClient` | `rate_limit_delay=0.35, timeout=15, cache_config=None, email=None, tool_name="pyeuropepmc"` | search, get_paper, date_filter |
 | `arxiv` | `sources/arxiv.py ArxivClient` | `rate_limit_delay=3.0, timeout=30, cache_config=None` | search, get_paper |
+| `biorxiv` | `sources/biorxiv.py BioRxivClient` | `rate_limit_delay=1.0, timeout=60, cache_config=None, max_pages=20` | search, get_paper, date_filter |
+| `medrxiv` | `sources/biorxiv.py MedRxivClient` | `rate_limit_delay=1.0, timeout=60, cache_config=None, max_pages=20` | search, get_paper, date_filter |
 | `clinicaltrials` | `sources/clinicaltrials.py ClinicalTrialsClient` | `rate_limit_delay=0.5, timeout=30, cache_config=None` | search, get_paper |
 | `semantic_scholar` | `literature/adapters.py:47 SemanticScholarLiteratureAdapter` | `enrichment_client=None, api_key=None, rate_limit_delay=1.2, timeout=15` | search, get_paper, citations |
 | `openalex` | `literature/adapters.py:338 OpenAlexLiteratureAdapter` | `enrichment_client=None, rate_limit_delay=1.0, timeout=15, cache_config=None, email=None` | search, get_paper, citations, date_filter |
@@ -153,7 +155,6 @@ No measured figure.
 ## Known gaps on main
 
 - `load_entry_point_sources` (`registry.py:180`) has no caller in the package, so entry points in `pyeuropepmc.sources` are not loaded unless the application calls it. `docs/development/README.md` says sources can register through that group.
-- No bioRxiv/medRxiv search client; only an XML fetch strategy (`fulltext/xml_strategies.py`).
 - `dblp` has `search` only.
 
 See ARCHITECTURE.md, section [2.8 Partial or broken on main](../ARCHITECTURE.md#28-partial-or-broken-on-main).
