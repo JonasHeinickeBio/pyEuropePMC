@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 from pathlib import Path
+import threading
 from typing import Any
 from unittest.mock import patch
 
@@ -309,13 +311,174 @@ class TestHistoricalDateRanges:
         assert len(full) == 300
         assert client.last_search_info["truncated"] is False
 
-    @pytest.mark.parametrize("bad", [0, -1, True, 1.5])
+    @pytest.mark.parametrize("bad", [0, 1, -1, True, 1.5])
     def test_invalid_max_pages_raises(self, bad: Any) -> None:
         with pytest.raises(ValueError, match="max_pages"):
             BioRxivClient(max_pages=bad)
         client = BioRxivClient(rate_limit_delay=0)
-        with pytest.raises(ValueError, match="max_pages"):
+        with (
+            patch.object(client.session, "get") as get,
+            pytest.raises(ValueError, match="max_pages"),
+        ):
             client.search("paper", max_pages=bad)
+        get.assert_not_called()
+
+    def test_max_pages_two_reads_newest_page_and_single_page_interval_fetches_once(
+        self, client: BioRxivClient
+    ) -> None:
+        with patch.object(client.session, "get", side_effect=_listing(90)) as get:
+            results = client.search("paper", limit=5, max_pages=2, **WINDOW)
+        assert _cursors(get) == [0, 60]
+        assert [r.doi for r in results] == [f"10.1101/{i}" for i in (89, 88, 87, 86, 85)]
+
+        with patch.object(client.session, "get", side_effect=_listing(20)) as get:
+            single = client.search("paper", limit=25, max_pages=2, **WINDOW)
+        assert _cursors(get) == [0]
+        assert len(single) == 20
+        assert client.last_search_info is not None
+        assert client.last_search_info["stop_reason"] == "complete"
+        assert client.last_search_info["unread_records"] == 0
+
+    @pytest.mark.parametrize("middle_response", [("<html>", 200), ("not found", 404)])
+    def test_failed_middle_page_raises_parsing_error(
+        self, client: BioRxivClient, middle_response: tuple[str, int]
+    ) -> None:
+        listing = _listing(90)
+        body, status = middle_response
+
+        def fake_get(url: str, **kwargs: Any) -> requests.Response:
+            if int(url.split("/")[-2]) == 30:
+                return _response(body, status)
+            return listing(url, **kwargs)
+
+        with (
+            patch.object(client.session, "get", side_effect=fake_get),
+            pytest.raises(ParsingError, match="Unexpected bioRxiv API response"),
+        ):
+            client.search("paper", limit=100, max_pages=None, **WINDOW)
+        assert client.last_search_info is None
+
+    def test_non_json_middle_page_is_reported_as_error_by_unified_search(self) -> None:
+        listing = _listing(90)
+
+        def fake_get(url: str, **kwargs: Any) -> requests.Response:
+            if int(url.split("/")[-2]) == 30:
+                return _response("<html>", 200)
+            return listing(url, **kwargs)
+
+        with (
+            patch("requests.Session.get", side_effect=fake_get),
+            UnifiedSearch(sources=["biorxiv"], rate_limit_delay=0) as searcher,
+        ):
+            results, report = searcher.search(
+                "paper", limit=100, max_pages=None, diagnostics=True, **WINDOW
+            )
+
+        assert results == []
+        assert "biorxiv" in report.metadata["source_errors"]
+        row = report.metadata["source_status"]["biorxiv"]
+        assert row["status"] == "error"
+        assert "search_info" not in row
+
+    @pytest.mark.parametrize(
+        ("total", "limit", "max_pages", "scanned", "unread", "truncated", "stop_reason"),
+        [
+            (90, 30, 2, 30, 60, False, "limit_reached"),
+            (90, 5, 20, 5, 85, False, "limit_reached"),
+            (90, 40, 2, 40, 50, True, "page_cap"),
+            (75, 100, None, 75, 0, False, "complete"),
+        ],
+    )
+    def test_coverage_metadata_across_exit_paths(
+        self,
+        client: BioRxivClient,
+        total: int,
+        limit: int,
+        max_pages: int | None,
+        scanned: int,
+        unread: int,
+        truncated: bool,
+        stop_reason: str,
+    ) -> None:
+        with patch.object(client.session, "get", side_effect=_listing(total)):
+            client.search("paper", limit=limit, max_pages=max_pages, **WINDOW)
+
+        info = client.last_search_info
+        assert info is not None
+        assert info["records_scanned"] == scanned
+        assert info["unread_records"] == unread
+        assert info["truncated"] is truncated
+        assert info["stop_reason"] == stop_reason
+
+    def test_unified_search_concurrent_search_info_isolated(self) -> None:
+        barrier = threading.Barrier(2, timeout=5)
+
+        def fake_get(url: str, **kwargs: Any) -> requests.Response:
+            cursor = int(url.split("/")[-2])
+            if cursor == 0:
+                barrier.wait()
+            if "/2014-01-01/2014-01-31/" in url:
+                total = 90
+                posted = "2014-01-15"
+            else:
+                total = 30
+                posted = "2020-05-05"
+            page = [
+                {
+                    "doi": f"10.1101/{posted}-{i}",
+                    "title": "concurrent paper",
+                    "date": posted,
+                    "version": "1",
+                }
+                for i in range(cursor, min(cursor + 30, total))
+            ]
+            return _response(
+                {"messages": [{"status": "ok", "total": str(total)}], "collection": page}
+            )
+
+        with (
+            UnifiedSearch(
+                sources=["biorxiv"], rate_limit_delay=0, source_concurrency=2
+            ) as searcher,
+            patch("requests.Session.get", side_effect=fake_get),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            fut_a = pool.submit(
+                searcher.search,
+                "concurrent",
+                limit=100,
+                date_from="2014-01-01",
+                date_to="2014-01-31",
+                max_pages=2,
+                diagnostics=True,
+            )
+            fut_b = pool.submit(
+                searcher.search,
+                "concurrent",
+                limit=100,
+                date_from="2020-05-01",
+                date_to="2020-05-10",
+                max_pages=None,
+                diagnostics=True,
+            )
+            _, report_a = fut_a.result()
+            _, report_b = fut_b.result()
+
+        info_a = report_a.metadata["source_status"]["biorxiv"]["search_info"]
+        assert info_a["requested_date_from"] == "2014-01-01"
+        assert info_a["requested_date_to"] == "2014-01-31"
+        assert info_a["pages_fetched"] == 2
+        assert info_a["truncated"] is True
+        assert info_a["unread_records"] == 30
+        assert info_a["stop_reason"] == "page_cap"
+
+        info_b = report_b.metadata["source_status"]["biorxiv"]["search_info"]
+        assert info_b["requested_date_from"] == "2020-05-01"
+        assert info_b["requested_date_to"] == "2020-05-10"
+        assert info_b["pages_fetched"] == 1
+        assert info_b["truncated"] is False
+        assert info_b["unread_records"] == 0
+        assert info_b["stop_reason"] == "complete"
 
     def test_clamps_date_from_before_launch_date(self) -> None:
         bio = BioRxivClient(rate_limit_delay=0)

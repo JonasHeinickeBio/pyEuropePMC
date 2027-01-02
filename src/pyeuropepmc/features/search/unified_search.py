@@ -668,10 +668,9 @@ class UnifiedSearch:
             queued = time.monotonic()
             with gate:
                 sent[source_name]["waited"] = time.monotonic() - queued
-                results = self._search_checked(client, call)
-                info = getattr(client, "last_search_info", None)
-                if isinstance(info, dict):
-                    sent[source_name]["search_info"] = dict(info)
+                results, info = self._search_checked(client, call)
+                if info is not None:
+                    sent[source_name]["search_info"] = info
                 return results
 
         if not runnable:
@@ -742,18 +741,25 @@ class UnifiedSearch:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _search_checked(client: Any, call: dict[str, Any]) -> list[LiteratureResult]:
+    def _search_checked(
+        client: Any, call: dict[str, Any]
+    ) -> tuple[list[LiteratureResult], dict[str, Any] | None]:
         """Run ``client.search``. An empty answer that the client reached by swallowing an error
         (it records the error in ``last_error``) is raised, so it counts as a failure and is not
         mistaken for "no results"."""
         client.last_error = None
-        if hasattr(client, "last_search_info"):
-            client.last_search_info = None
-        results = list(client.search(**call))
+        search_with_info = getattr(type(client), "_search_with_info", None)
+        if callable(search_with_info) and "search" not in vars(client):
+            raw_results, raw_info = search_with_info(client, **call)
+            results = list(raw_results)
+            info = dict(raw_info) if isinstance(raw_info, dict) else None
+        else:
+            results = list(client.search(**call))
+            info = None
         error = getattr(client, "last_error", None)
         if error is not None and not results:
             raise error
-        return results
+        return results, info
 
     def _gate(self, source: str) -> threading.BoundedSemaphore:
         """The concurrency gate of a source, made on first use for one named only in a call."""

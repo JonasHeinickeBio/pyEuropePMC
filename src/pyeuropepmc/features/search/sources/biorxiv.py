@@ -48,8 +48,8 @@ _UNSET = object()
 def _validate_max_pages(max_pages: Any) -> int | None:
     if max_pages is None:
         return None
-    if isinstance(max_pages, bool) or not isinstance(max_pages, int) or max_pages <= 0:
-        raise ValueError(f"max_pages must be a positive integer or None, got {max_pages!r}")
+    if isinstance(max_pages, bool) or not isinstance(max_pages, int) or max_pages < 2:
+        raise ValueError(f"max_pages must be an integer >= 2 or None, got {max_pages!r}")
     return max_pages
 
 
@@ -146,8 +146,10 @@ class BioRxivClient(BaseLiteratureClient):
             ``date_from`` to 30 days before ``date_to``. Dates earlier than
             :attr:`MIN_DATE` are clamped (or short-circuited without HTTP calls
             when ``date_to < MIN_DATE``).
-            ``max_pages``: overrides ``self.max_pages`` for this call; pass
-            ``None`` to paginate through the entire interval.
+            ``max_pages``: overrides ``self.max_pages`` for this call. Must be
+            an integer ``>= 2`` (one discovery request at cursor ``0`` plus at
+            least one newest page; single-page intervals still make only one
+            request), or ``None`` to paginate through the entire interval.
             ``category``: optional provider subject category filter (spaces are
             converted to underscores).
 
@@ -169,18 +171,31 @@ class BioRxivClient(BaseLiteratureClient):
             If the response does not have the documented shape.
         """
         self.last_search_info = None
+        results, info = self._search_with_info(query, limit=limit, sort=sort, **kwargs)
+        self.last_search_info = info
+        return results
+
+    def _search_with_info(
+        self,
+        query: str,
+        limit: int = 25,
+        sort: str | None = None,
+        **kwargs: Any,
+    ) -> tuple[list[LiteratureResult], dict[str, Any] | None]:
+        """Execute ``search`` and return ``(results, info)`` without shared state."""
         query = query.strip()
         if not query or limit <= 0:
-            return []
+            return [], None
         if _DOI_QUERY.fullmatch(query):
             paper = self.get_paper(query)
-            self.last_search_info = {
+            info: dict[str, Any] = {
                 "server": self.SERVER,
                 "mode": "doi",
                 "pages_fetched": 1,
                 "truncated": False,
+                "stop_reason": "complete",
             }
-            return [paper] if paper else []
+            return ([paper] if paper else []), info
 
         raw_max_pages = kwargs.get("max_pages", _UNSET)
         max_pages = (
@@ -192,7 +207,7 @@ class BioRxivClient(BaseLiteratureClient):
         words = [w.strip("\"'()[],.;:") for w in query.split()]
         patterns = [re.compile(rf"(?<!\w){re.escape(w)}", re.IGNORECASE) for w in words if w]
         if not patterns:
-            return []
+            return [], None
 
         if requested_end < self.MIN_DATE:
             logger.info(
@@ -202,7 +217,7 @@ class BioRxivClient(BaseLiteratureClient):
                 requested_end,
                 self.MIN_DATE,
             )
-            self.last_search_info = {
+            return [], {
                 "server": self.SERVER,
                 "min_date": self.MIN_DATE.isoformat(),
                 "requested_date_from": requested_start.isoformat(),
@@ -218,8 +233,8 @@ class BioRxivClient(BaseLiteratureClient):
                 "records_scanned": 0,
                 "unread_records": 0,
                 "truncated": False,
+                "stop_reason": "before_min_date",
             }
-            return []
 
         effective_start = max(requested_start, self.MIN_DATE)
         date_clamped = effective_start != requested_start
@@ -288,7 +303,7 @@ class BioRxivClient(BaseLiteratureClient):
         date_clamped: bool,
         max_pages: int | None,
         category: str | None,
-    ) -> list[LiteratureResult]:
+    ) -> tuple[list[LiteratureResult], dict[str, Any]]:
         endpoint = f"details/{self.SERVER}/{start}/{end}"
         params = {"category": category} if category else None
         first_page, total = self._fetch(f"{endpoint}/0/json", params=params)
@@ -296,33 +311,43 @@ class BioRxivClient(BaseLiteratureClient):
         seen: set[str] = set()
         pages = 1
         records_scanned = 0
-        unread_remaining = 0
+        skipped_by_cap = 0
+        unexamined_in_page = 0
         truncated = False
         # Records [0, unread) are still to be filtered; the API lists oldest first.
-        unread = max(total, len(first_page))
+        total_records = max(total, len(first_page))
+        unread = total_records
         while unread > 0 and len(results) < limit:
             if unread <= len(first_page):
                 records, unread = first_page[:unread], 0
             elif max_pages is None or pages < max_pages:
+                prev_unread = unread
                 cursor = max(unread - _PAGE_SIZE, len(first_page))
-                records, _ = self._fetch(f"{endpoint}/{cursor}/json", params=params)
+                records, _ = self._fetch(
+                    f"{endpoint}/{cursor}/json", params=params, allow_none=False
+                )
+                step = prev_unread - cursor
+                if len(records) > step:
+                    records = records[:step]
                 unread = cursor
                 pages += 1
             else:
-                unread_remaining = unread - len(first_page)
+                skipped_by_cap = unread - len(first_page)
                 truncated = True
                 logger.warning(
                     "%s: page cap of %d reached, %d older records between %s and %s not searched",
                     self.SERVER_NAME,
                     max_pages,
-                    unread_remaining,
+                    skipped_by_cap,
                     start,
                     end,
                 )
                 # The first page is already here, so filter it too.
                 records, unread = first_page, 0
 
+            scanned_in_page = 0
             for record in reversed(records):
+                scanned_in_page += 1
                 records_scanned += 1
                 raw_date = record.get("date")
                 if raw_date:
@@ -341,8 +366,17 @@ class BioRxivClient(BaseLiteratureClient):
                     results.append(self._normalize_result(record))
                     if len(results) >= limit:
                         break
+            unexamined_in_page = len(records) - scanned_in_page
 
-        self.last_search_info = {
+        unread_remaining = skipped_by_cap + unread + unexamined_in_page
+        if truncated:
+            stop_reason = "page_cap"
+        elif unread_remaining > 0 and len(results) >= limit:
+            stop_reason = "limit_reached"
+        else:
+            stop_reason = "complete"
+
+        info: dict[str, Any] = {
             "server": self.SERVER,
             "min_date": self.MIN_DATE.isoformat(),
             "requested_date_from": requested_start.isoformat(),
@@ -354,19 +388,26 @@ class BioRxivClient(BaseLiteratureClient):
             "category": category,
             "max_pages": max_pages,
             "pages_fetched": pages,
-            "total_records": max(total, len(first_page)),
+            "total_records": total_records,
             "records_scanned": records_scanned,
             "unread_records": unread_remaining,
             "truncated": truncated,
+            "stop_reason": stop_reason,
         }
-        return results[:limit]
+        return results[:limit], info
 
     def _fetch(
-        self, endpoint: str, params: dict[str, Any] | None = None
+        self,
+        endpoint: str,
+        params: dict[str, Any] | None = None,
+        *,
+        allow_none: bool = True,
     ) -> tuple[list[dict[str, Any]], int]:
         """One API page as ``(records, total records in the interval)``."""
         data = self._make_request(endpoint, params=params)
         if data is None:  # 404, or a body that is not JSON (kept in last_error)
+            if not allow_none:
+                raise self._bad_response(endpoint, "failed to decode JSON or received HTTP 404")
             return [], 0
         try:
             message = data["messages"][0]
